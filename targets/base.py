@@ -30,3 +30,6 @@ class Target:
     metadata_map: Callable          # () -> DataFrame(column,label,group,frequency,delay)
     baseline: str = "RW"
     adaptive_index: str = "info_index"
+    # monthly columns consumed ONLY by scoreboard challengers: kept out of the
+    # information index so adding a challenger can never move a headline bin
+    index_exclude: tuple = ()

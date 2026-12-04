@@ -151,6 +151,10 @@ def inei_flash_block(indicators=INEI_FLASH, delay_days: int = INEI_FLASH_DELAY_D
 
 SECTOR_LEVELS = {"pbim_prim_sa": "pbim_prim", "pbim_noprim_sa": "pbim_noprim"}
 
+# every column the challenger-only blocks add; the information index of the
+# headline ignores them (Target.index_exclude)
+CHALLENGER_ONLY_COLUMNS = tuple(f"inei_{c}" for c in INEI_FLASH) + tuple(SECTOR_LEVELS)
+
 
 def sector_level_block(m_sa: pd.DataFrame | None = None):
     """SA LEVELS of primary / non-primary monthly GDP (BCRP PN01771AM / PN01772AM,
@@ -322,4 +326,5 @@ SPEC = Target(
     selected_leads=SELECTED_LEADS, subperiods=SUBPERIODS,
     backtest_start=BACKTEST_START, backtest_end=BACKTEST_END,
     load_panel=load_panel, metadata_map=metadata_map,
+    index_exclude=CHALLENGER_ONLY_COLUMNS,
 )

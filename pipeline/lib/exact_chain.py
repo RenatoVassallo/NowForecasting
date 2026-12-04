@@ -211,7 +211,8 @@ class ChainContext:
         import targets
         from pipeline.config import metadata
 
-        from nowcast.release_cycle import add_information_index, combine_release_cycle
+        from nowcast.release_cycle import (add_information_index, combine_release_cycle,
+                                           index_panel)
         from pipeline.blocks._peru_panel import (build_panel, make_cond,
                                                  nowcast_lookup)
 
@@ -227,7 +228,8 @@ class ChainContext:
         ladder = pd.read_parquet(asset_path("peru_ladder_full"))
         self.ladder = ladder
         members = metadata.ADAPTIVE_MEMBERS["peru_gdp"]
-        rc = add_information_index(ladder, self.panel, window_months=6)
+        rc = add_information_index(ladder, index_panel(self.panel, self.spec.index_exclude),
+                                   window_months=6)
         combo, _ = combine_release_cycle(rc, [m for m in members
                                               if m in ladder.model.unique()],
                                          index_col="info_index", n_bins=4,

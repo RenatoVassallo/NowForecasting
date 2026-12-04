@@ -86,7 +86,8 @@ def run(target, models: dict, *, panel=None, n_jobs: int = 8,
         full, mpanel, metadata.ADAPTIVE_MEMBERS[target.name],
         index_col=target.adaptive_index, n_bins=metadata.ADAPTIVE["n_bins"],
         min_train=metadata.ADAPTIVE["min_train"], method=metadata.ADAPTIVE["method"],
-        name=metadata.ADAPTIVE["name"], window_months=metadata.ADAPTIVE["window_months"])
+        name=metadata.ADAPTIVE["name"], window_months=metadata.ADAPTIVE["window_months"],
+        index_exclude=getattr(target, "index_exclude", ()))
 
     bands, pools = rcyc.conditional_bands(
         rc_all, metadata.ADAPTIVE["name"], index_col=target.adaptive_index,

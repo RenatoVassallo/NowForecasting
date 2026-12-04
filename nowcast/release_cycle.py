@@ -205,20 +205,50 @@ def live_path(panel, spec, models: dict, *, step_days: int = 7,
 
 
 # --------------------------------------------------------------------------- #
+# Information-index panel
+# --------------------------------------------------------------------------- #
+class _IndexPanel:
+    """Read-only view of a MetadataPanel without some monthly columns.
+
+    ``MIDAS.add_information_index`` reads only ``panel.monthly`` and
+    ``panel.delays()``; the view drops the excluded columns from the former and
+    leaves the delays untouched (extra keys are never looked up).
+    """
+
+    def __init__(self, panel, exclude):
+        self._panel = panel
+        self.monthly = panel.monthly.drop(columns=list(exclude), errors="ignore")
+
+    def delays(self):
+        return self._panel.delays()
+
+
+def index_panel(panel, exclude=()):
+    """The panel the information index is computed on: ``panel`` minus ``exclude``."""
+
+    exclude = [c for c in (exclude or ()) if c in panel.monthly.columns]
+    return _IndexPanel(panel, exclude) if exclude else panel
+
+
+# --------------------------------------------------------------------------- #
 # Adaptive combination (+ info-index propagation)
 # --------------------------------------------------------------------------- #
 def adaptive_combine(bt: pd.DataFrame, panel, members: list[str], *,
                      index_col: str = "info_index", n_bins: int = 4, min_train: int = 6,
                      method: str = "inv_mse", name: str = "Adaptive-IC",
-                     window_months: int = 6) -> tuple[pd.DataFrame, pd.DataFrame]:
+                     window_months: int = 6,
+                     index_exclude=()) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Information index + Adaptive-IC on top of a backtest (or backtest+live) frame.
 
     Returns ``(rc_all, weights)`` where ``rc_all`` = members + combination, with
     ``info_index`` carried onto the combined rows (``combine_release_cycle`` drops
     it, which would silently collapse the bands to one global bin).
+    ``index_exclude`` lists panel columns kept out of the information index
+    (challenger-only inputs, ``Target.index_exclude``).
     """
 
-    rc = add_information_index(bt, panel, window_months=window_months)
+    rc = add_information_index(bt, index_panel(panel, index_exclude),
+                               window_months=window_months)
     members = [m for m in members if m in bt["model"].unique()]
     combo, weights = combine_release_cycle(rc, members, index_col=index_col, n_bins=n_bins,
                                            min_train=min_train, method=method, name=name)
@@ -303,5 +333,5 @@ def latest_nowcast(rc_all: pd.DataFrame, bands: pd.DataFrame, adaptive_name: str
     return latest.sort_values("model").reset_index(drop=True)
 
 
-__all__ = ["run_horse_race", "live_path", "adaptive_combine", "conditional_bands",
+__all__ = ["run_horse_race", "live_path", "adaptive_combine", "index_panel", "conditional_bands",
            "latest_nowcast", "SLOW_MODELS"]

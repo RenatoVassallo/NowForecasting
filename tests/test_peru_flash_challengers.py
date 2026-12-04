@@ -137,3 +137,34 @@ def test_headline_input_still_blocks():
     offenders, *_ = preflight.evaluate(table, _registry())
     assert offenders and offenders[0].startswith("g_pbim_yoy")
     assert preflight.challenger_warnings(table, _registry()) == []
+
+
+def test_challenger_columns_stay_out_of_the_information_index():
+    """Adding challenger-only columns must not move the headline's information
+    index: with ``Target.index_exclude`` the index equals the one computed on the
+    panel without those columns, cell for cell."""
+    from MIDAS import add_information_index
+    from nowcast.release_cycle import index_panel
+
+    assert set(tgt.SPEC.index_exclude) == set(f"inei_{c}" for c in tgt.INEI_FLASH) | set(LEVELS)
+    rng = pd.date_range("2018-01-01", "2020-12-01", freq="MS")
+    base = pd.DataFrame({"a": np.arange(len(rng), dtype=float)}, index=rng)
+    with_ch = base.assign(**{c: 1.0 for c in tgt.SPEC.index_exclude})
+
+    class P:
+        def __init__(self, m):
+            self.monthly = m
+
+        def delays(self):
+            return pd.Series(10, index=self.monthly.columns.union(list(tgt.SPEC.index_exclude)))
+
+    rc = pd.DataFrame({"ref_quarter": [pd.Timestamp("2020-12-01")] * 3,
+                       "origin_date": pd.to_datetime(["2020-10-15", "2020-11-15", "2020-12-20"]),
+                       "model": "RW"})
+    with_ch.loc["2020-11-01":, list(tgt.SPEC.index_exclude)] = np.nan   # challengers lag
+    ref = add_information_index(rc, P(base), window_months=6).info_index.to_numpy()
+    raw = add_information_index(rc, P(with_ch), window_months=6).info_index.to_numpy()
+    got = add_information_index(rc, index_panel(P(with_ch), tgt.SPEC.index_exclude),
+                                window_months=6).info_index.to_numpy()
+    assert not np.allclose(raw, ref)          # the coupling the exclusion removes
+    np.testing.assert_array_equal(got, ref)
