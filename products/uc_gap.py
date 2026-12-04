@@ -1,28 +1,37 @@
-"""Nowcast-anchored output gap and potential growth for Peru (Bayesian UC placeholder).
+"""Nowcast-anchored output gap and potential growth for Peru (UC-SV[c]-COVID).
 
-Model: MacroPy.UCTrendCycle, a Bayesian unobserved-components model with an AR(1)
-drift (trend growth), an AR(2) cycle and Lenza-Primiceri COVID variance scales
-(covid_t0 = 2020Q1), estimated by Gibbs sampling on y = 100*log(SA real GDP).
-It is a placeholder for the author's UC-SV-COVID model (MATLAB trend_cycle_toolbox,
-to be ported to MacroPy); the Python port has no stochastic volatility.
+Model (owner decision, 2026-12-05): UC-SV[c]-COVID of the authors' trend-cycle
+paper (MATLAB trend_cycle_toolbox), ported to ``products/ucsv.py``: local-linear
+trend with an AR(1) mean-reverting drift, an AR(2) cycle with random-walk
+stochastic volatility, and Lenza-Primiceri pandemic scales (three free factors
+from 2020Q1, then geometric decay) on the cycle, trend-level and trend-growth
+shocks. Priors follow the paper's universal rules (calibrate_priors.m;
+ucsv.RULES); 50,000 Gibbs sweeps, 10,000 burn-in, thinning 10 (4,000 kept draws),
+as in the paper. The port reproduces the published Peru 1994Q1-2025Q4 posterior
+(notebooks/peru/ucsv_replication, git-ignored).
 
-Pieces (68% bands only):
-* history: smoothed gap and potential growth (YoY % of the trend);
-* nowcast quarter: the published nowcast enters as a hard restriction on y in the
-  model's own conditional forecast; its uncertainty is integrated by pooling
-  conditional draws over draws from the published two-piece normal
-  (peru_nowcast_official.csv: value = mode, sigma_left, sigma_right). The
-  "given state" gap anchors the past states, so it isolates nowcast uncertainty
-  from trend-level uncertainty;
-* real time: the model re-estimated on samples ending at each of the last N quarters,
-  recording the end-point gap and potential growth (quasi-real-time: latest-vintage
-  data, truncated, so it measures end-point revision, not data revision).
+Sample: the project's seasonally adjusted panel, from 1994Q1 (the paper's headline
+sample start); the exported history starts in 1995Q1, the first quarter with a
+year-on-year potential growth (owner decision, 2026-12-05).
+
+Augmentation: the parameters are estimated on the published sample; for each
+posterior draw the sample is extended to T+8 with one GDP path of the published
+BVAR fan (h0 = the published nowcast density; the run's scenario payload, paired
+at random), the variance paths are continued (cycle log volatility by its random
+walk, pandemic scales by their tail) and (tau, g) are redrawn from their exact
+conditional given the extended sample (ucsv.states_given). Lab evidence for the
+device (on the earlier homoskedastic UC, notebooks/peru/uc_augment/REPORT.md): it
+lowers the RMSE of end-point revisions by 9% (pooled, p = 0.02) and of potential
+growth by 17%, but leaves the end-point bias unchanged.
+
+Pieces (68% bands): history and the nowcast quarter (gap; potential growth, the
+YoY change of the trend; potential growth averaged over the two years to the
+nowcast quarter); "given state", the nowcast's spread around the median trend
+level of its quarter; the forecast quarters T+2..T+8 (exported, not published).
 
 YoY -> level: seasonal factors cancel in four-quarter differences, so
-y_SA(Q) = y_SA(Q-4) + 100*log(1 + g/100).
-
-Environment: UCTrendCycle needs MacroPy >= 0.3.3, the pinned wheel since
-2026-12-04:
+y_SA(Q) = y_SA(Q-4) + g, because the published nowcast g is 100*(log Y_Q -
+log Y_{Q-4}) (core.backtest.yoy_from_levels), not a percent change.
 
     .venv-macos/bin/python -m products.uc_gap
 
@@ -38,114 +47,161 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from products import ucsv
+
 REPO = Path(__file__).resolve().parents[1]
 RUNS = REPO / "output" / "runs"
 SA = REPO / "input" / "peru" / "quarterly_sa_spec3.parquet"
 OUT = REPO / "output" / "uc"
 
+SAMPLE_START = "1994Q1"            # the paper's headline sample start
+COVID_T0 = "2020Q1"                # first pandemic quarter
+CHAIN = {"nloop": 50000, "burnin": 10000, "thin": 10, "seed": 12345}   # the paper's
 LV = {"lo68": .16, "median": .5, "hi68": .84}
 
 
-def bands(x, axis=0):
-    x = np.asarray(x, float)
-    return {k: np.quantile(x, q, axis=axis) for k, q in LV.items()}
+HP_LAMBDA = 1600.0                 # the quarterly convention (Hodrick and Prescott, 1997)
 
 
-def load_y(path):
-    sa = pd.read_parquet(path)["pbiq"].dropna().astype(float)
-    sa.index = pd.DatetimeIndex(sa.index)
-    y = 100.0 * np.log(sa)
-    y.index.freq = pd.infer_freq(y.index)
-    return y
-
-
-def fit(y, draws, seed=1):
-    from MacroPy import UCTrendCycle          # MacroPy >= 0.3.3 (the pinned wheel)
-    m = UCTrendCycle(y, drift="ar1", covid_t0="2020Q1",
-                     post_draws=draws, burnin=0.5, seed=seed)
-    m.sample_posterior()
-    return m
-
-
-def tpn_draws(mode, sl, sr, n, rng):
-    """Two-piece normal: left half with sd sl, right half with sd sr, common mode."""
-    left = rng.random(n) < sl / (sl + sr)
-    z = np.abs(rng.standard_normal(n))
-    return np.where(left, mode - sl * z, mode + sr * z)
+def hp_trend(y: np.ndarray, lam: float = HP_LAMBDA) -> np.ndarray:
+    """Two-sided Hodrick-Prescott trend: argmin sum (y - t)^2 + lam sum (D2 t)^2,
+    i.e. t = (I + lam D'D)^{-1} y with D the second-difference matrix."""
+    y = np.asarray(y, float)
+    n = y.size
+    D = np.zeros((n - 2, n))
+    for i in range(n - 2):
+        D[i, i:i + 3] = (1.0, -2.0, 1.0)
+    return np.linalg.solve(np.eye(n) + lam * D.T @ D, y)
 
 
 def _b(x):
-    return {k: float(v) for k, v in bands(x).items()}
+    x = np.asarray(x, float)
+    return {k: float(np.quantile(x, q)) for k, q in LV.items()}
 
 
-def estimate(y, row, draws=10000, nowcast_draws=40, since="2000Q1", realtime=16, rt_draws=4000):
+def load_y(path, start=SAMPLE_START):
+    sa = pd.read_parquet(path)["pbiq"].dropna().astype(float)
+    sa.index = pd.DatetimeIndex(sa.index)
+    y = 100.0 * np.log(sa)
+    return y[y.index.to_period("Q") >= pd.Period(start, freq="Q")]
+
+
+def growth_to_levels(y_hist: np.ndarray, g: np.ndarray) -> np.ndarray:
+    """Levels of 100*log GDP for T+1..T+H from year-on-year LOG growth paths:
+    y(T+h) = y(T+h-4) + g_h, recursively. g: (D, H)."""
+    g = np.atleast_2d(np.asarray(g, float))
+    base = np.asarray(y_hist, float)[-4:]
+    lv = np.empty_like(g)
+    for h in range(g.shape[1]):
+        lv[:, h] = (base[h] if h < 4 else lv[:, h - 4]) + g[:, h]
+    return lv
+
+
+def forecast_paths(payload: dict, quarter: str) -> np.ndarray:
+    """(D, H) year-on-year GDP growth paths for the nowcast quarter and the next
+    H-1: one simulated path per BVAR draw of the published scenario payload, with
+    the always-on conditions only (h0 pinned to the published nowcast density,
+    China's unpublished h0 to its satellite, observed data), i.e. the published
+    fan's own joint distribution (scenario.browser.Engine.solve)."""
+    from scenario.browser import Engine
+
+    if payload["quarters"][0] != quarter:
+        raise SystemExit(f"scenario payload starts at {payload['quarters'][0]}, the nowcast "
+                         f"is for {quarter}: run and payload disagree")
+    Y, _ = Engine(payload).solve()
+    return Y[:, :, payload["order"].index(payload["target"])]
+
+
+def estimate(y, row, payload, since="1995Q1", chain=CHAIN, seed=7):
+    """Gap and potential growth from UC-SV[c]-COVID on y extended with the nowcast
+    and the forecast (module docstring)."""
     per = y.index.to_period("Q")
     last = per[-1]
-    mode, sl, sr = float(row["value"]), float(row["sigma_left"]), float(row["sigma_right"])
+    if "mode" not in row or pd.isna(row["mode"]):
+        raise SystemExit("the official nowcast has no fitted mode (old format): rerun the "
+                         "nowcast stage")
+    mode, sl, sr = float(row["mode"]), float(row["sigma_left"]), float(row["sigma_right"])
     Q = pd.Period(str(row["quarter"]), freq="Q")
     if Q != last + 1:
         raise SystemExit(f"nowcast quarter {Q} must follow the last published quarter {last}")
-    base = float(y.iloc[list(per).index(Q - 4)])
+    d0 = payload.get("h0_density", {}).get(payload["target"], {})
+    if abs(float(d0.get("mode", np.nan)) - mode) > 1e-6:
+        raise SystemExit("the scenario payload's h0 density is not the official nowcast's")
 
-    t0 = time.time()
-    m = fit(y, draws)
-    secs = time.time() - t0
-    trend, cycle = np.asarray(m.draws["trend"]), np.asarray(m.draws["cycle"])   # (n, T)
-    pot_yoy = trend[:, 4:] - trend[:, :-4]                                       # % YoY (log approx)
+    yv = y.to_numpy(float)
+    T = len(yv)
+    hit = np.flatnonzero(per == pd.Period(COVID_T0, freq="Q"))
+    t0 = int(hit[0]) if hit.size else None
+    t_start = time.time()
+    f = ucsv.fit(yv, t0, verbose=False, **chain)
+    secs = time.time() - t_start
 
-    # nowcast quarter: pool conditional draws over the nowcast density
-    rng = np.random.default_rng(7)
-    gap_q, pot_q, gap_anch = [], [], []
-    for g in tpn_draws(mode, sl, sr, nowcast_draws, rng):
-        cond = {str(Q): base + 100.0 * np.log1p(g / 100.0)}
-        cf = m.conditional_forecast(fhor=1, conditions=cond)
-        gap_q.append(cf["cycle"][:, 0])
-        pot_q.append(cf["trend"][:, 0] - trend[:, -4])      # trend(Q) - trend(Q-4)
-        ca = m.conditional_forecast(fhor=1, conditions=cond, anchor_states=True)
-        gap_anch.append(ca["cycle"][:, 0])
-    gap_q, pot_q, gap_anch = map(np.concatenate, (gap_q, pot_q, gap_anch))
+    G = forecast_paths(payload, str(Q))                       # (Dv, H) log YoY %
+    H = G.shape[1]
+    L = growth_to_levels(yv, G)                               # (Dv, H) 100 log levels
+    n = len(f.draws["loglik"])
+    rng = np.random.default_rng(seed)
+    pair = rng.permutation(np.resize(np.arange(G.shape[0]), n))
+    Yx = np.concatenate([np.tile(yv, (n, 1)), L[pair]], axis=1)
+    trend, _ = ucsv.states_given(f, Yx, np.arange(n), rng)
+    cycle = Yx - trend
+    pot = trend[:, 4:] - trend[:, :-4]                        # pot[:, k-4] = tau_k - tau_{k-4}
+    aug_secs = time.time() - t_start - secs
 
-    # history
+    # benchmark: HP (lambda 1600) on the same sample, extended with the published
+    # nowcast and forecast MEDIAN path (the usual end-point fix; one path, no draws)
+    yhp = np.concatenate([yv, growth_to_levels(yv, np.median(G, axis=0))[0]])
+    thp = hp_trend(yhp)
+    hp_gap, hp_pot = yhp - thp, np.r_[[np.nan] * 4, thp[4:] - thp[:-4]]
+
+    quarters = [str(p) for p in per] + [str(Q + h) for h in range(H)]
+    gap_q, pot_q = cycle[:, T], pot[:, T - 4]
+    gap_given = L[pair, 0] - np.median(trend[:, T])
     n_h = int((per >= pd.Period(since, freq="Q")).sum())
-    hb_gap, hb_pot = bands(cycle[:, -n_h:]), bands(pot_yoy[:, -n_h:])
-    pos = {ix: k for k, ix in enumerate(y.index)}
-    hist_rows = []
-    for j, ix in enumerate(y.index[-n_h:]):
-        k = pos[ix]
-        hist_rows.append({
-            "quarter": str(ix.to_period("Q")),
-            "gdp_yoy": float(y.iloc[k] - y.iloc[k - 4]) if k >= 4 else None,
-            "gap": {kk: float(v[j]) for kk, v in hb_gap.items()},
-            "potential_yoy": {kk: float(v[j]) for kk, v in hb_pot.items()},
-        })
-
-    # quasi-real-time end points
-    rt = []
-    t1 = time.time()
-    for k in range(realtime, 0, -1):
-        yk = y.iloc[:len(y) - k + 1]
-        mk = fit(yk, rt_draws, seed=11)
-        tk = np.asarray(mk.draws["trend"])
-        rt.append({"quarter": str(yk.index[-1].to_period("Q")),
-                   "gap": _b(np.asarray(mk.draws["cycle"])[:, -1]),
-                   "potential_yoy": _b(tk[:, -1] - tk[:, -5])})
-    rt_secs = time.time() - t1
-
+    hist_rows = [{"quarter": quarters[k],
+                  "gdp_yoy": float(yv[k] - yv[k - 4]) if k >= 4 else None,
+                  "gap": _b(cycle[:, k]),
+                  "potential_yoy": _b(pot[:, k - 4]) if k >= 4 else None,
+                  "hp_gap": float(hp_gap[k]),
+                  "hp_potential_yoy": float(hp_pot[k]) if k >= 4 else None}
+                 for k in range(T - n_h, T)]
+    fc_rows = [{"quarter": quarters[k], "h": k - T,
+                "gdp_yoy": _b(Yx[:, k] - Yx[:, k - 4]),
+                "gap": _b(cycle[:, k]), "potential_yoy": _b(pot[:, k - 4])}
+               for k in range(T + 1, T + H)]
+    crit = ucsv.criteria(f)
     return {
-        "model": "Bayesian unobserved components (AR(1) trend growth, AR(2) cycle) with "
-                 "Lenza-Primiceri COVID variance scales; MacroPy.UCTrendCycle, Gibbs sampler",
-        "placeholder_for": "UC-SV-COVID (author's MATLAB trend_cycle_toolbox)",
+        "model": "UC-SV[c]-COVID: local-linear trend with AR(1) drift, AR(2) cycle with "
+                 "random-walk stochastic volatility, Lenza-Primiceri pandemic scales on "
+                 "all three shocks; Gibbs sampler (products/ucsv.py, port of the authors' "
+                 "MATLAB trend_cycle_toolbox)",
+        "covid_t0": COVID_T0, "chain": chain,
+        "priors": {k: float(v) for k, v in f.diag.items() if np.isscalar(v)},
+        "parameters": ucsv.param_table(f),
+        "criteria": {k: round(v, 3) for k, v in crit.items()},
+        "augmentation": {"horizon": H, "paths": int(G.shape[0]), "source":
+                         "published BVAR fan (scenario payload), h0 = the nowcast density",
+                         "method": "per posterior draw: y extended with one forecast path, "
+                                   "variance paths continued, states redrawn exactly"},
         "data": "100*log real GDP, BCRP PN02538AQ (S/ 2007), seasonally adjusted (X13)",
         "sample": [str(per[0]), str(last)],
-        "draws": draws, "bands": [68],
+        "draws": n, "bands": [68],
         "last_published": str(last),
         "nowcast": {"quarter": str(Q), "mode": mode, "sigma_left": sl, "sigma_right": sr,
                     "as_of": str(row.get("as_of", "")),
-                    "gap": _b(gap_q), "gap_given_state": _b(gap_anch),
-                    "potential_yoy": _b(pot_q)},
+                    "gap": _b(gap_q), "gap_given_state": _b(gap_given),
+                    "potential_yoy": _b(pot_q),
+                    # medium-term potential growth: the average over the two years to
+                    # the nowcast quarter, (tau_T - tau_{T-8}) / 2, per draw
+                    "potential_2y": _b((trend[:, T] - trend[:, T - 8]) / 2.0),
+                    "hp_gap": float(hp_gap[T]), "hp_potential_yoy": float(hp_pot[T])},
+        "benchmark": {"name": "HP filter", "lambda": HP_LAMBDA,
+                      "method": "two-sided Hodrick-Prescott trend of the same 100*log GDP, "
+                                "sample extended with the published nowcast and forecast "
+                                "median path"},
         "history": hist_rows,
-        "realtime": rt,
-        "seconds": {"fit": round(secs, 1), "realtime": round(rt_secs, 1)},
+        "forecast": fc_rows,
+        "seconds": {"fit": round(secs, 1), "augment": round(aug_secs, 1)},
     }
 
 
@@ -157,31 +213,37 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--run", default="latest", help="run id under output/runs (default: latest)")
     p.add_argument("--sa", default=str(SA), help="quarterly SA parquet (column pbiq)")
-    p.add_argument("--draws", type=int, default=10000)
-    p.add_argument("--nowcast-draws", type=int, default=40)
-    p.add_argument("--since", default="2000Q1", help="first quarter of the exported history")
-    p.add_argument("--realtime", type=int, default=16, help="real-time end points")
-    p.add_argument("--rt-draws", type=int, default=4000)
+    p.add_argument("--since", default="1995Q1", help="first quarter of the exported history")
     p.add_argument("--out", default=None, help="default: output/uc/<as_of>.json")
     a = p.parse_args(argv)
 
     run = (RUNS / a.run).resolve()
     row = pd.read_csv(run / "peru_nowcast_official.csv").iloc[0]
+    payload = json.loads((run / "peru_gdp_scenario.json").read_text())
     y = load_y(a.sa)
-    out = estimate(y, row, a.draws, a.nowcast_draws, a.since, a.realtime, a.rt_draws)
+    # the SA levels must be the run's vintage: their YoY is the run's target
+    g = pd.read_parquet(run / "data" / "peru_gdp" / "quarterly.parquet")["g_pbiq"].dropna()
+    yy = (y - y.shift(4)).dropna()
+    common = yy.index.intersection(pd.DatetimeIndex(g.index))
+    if len(common) == 0 or np.abs(yy[common] - g.reindex(common)).max() > 1e-6 \
+            or yy.index[-1] != pd.DatetimeIndex(g.index)[-1]:
+        raise SystemExit(f"{a.sa} is not the vintage of run {run.name}")
+    out = estimate(y, row, payload, a.since)
     out["run_id"] = run.name
 
     path = Path(a.out) if a.out else OUT / f"{out['nowcast']['as_of'] or run.name}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(out, indent=1))
 
-    n, h = out["nowcast"], out["history"][-1]
-    print(f"run {run.name}; sample {out['sample'][0]}..{out['sample'][1]}, draws {a.draws}, "
-          f"fit {out['seconds']['fit']:.0f}s, real-time {out['seconds']['realtime']:.0f}s")
+    n, h, c = out["nowcast"], out["history"][-1], out["criteria"]
+    print(f"run {run.name}; sample {out['sample'][0]}..{out['sample'][1]}, {out['draws']} draws, "
+          f"fit {out['seconds']['fit']:.0f}s; DIC {c['DIC']:.1f}, WAIC {c['WAIC']:.1f}")
+    print("parameters:", {k: round(v[0], 3) for k, v in out["parameters"].items()})
     print(f"nowcast {n['quarter']}: mode {n['mode']:.2f}% (TPN sl {n['sigma_left']:.2f}, sr {n['sigma_right']:.2f})")
     print(f"  gap (full):         {_fmt(n['gap'])}")
     print(f"  gap (given state):  {_fmt(n['gap_given_state'])}")
     print(f"  potential growth:   {_fmt(n['potential_yoy'])}")
+    print(f"  potential, 2y avg:  {_fmt(n['potential_2y'])}")
     print(f"  gap {h['quarter']} (smoothed): {_fmt(h['gap'])}")
     print(f"wrote {path}")
 

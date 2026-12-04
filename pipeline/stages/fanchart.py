@@ -289,9 +289,9 @@ def _node_with_density(fig, gs_slot, hist, node, colour, label):
     for cov, a, w in ((90, 0.18, 8), (60, 0.34, 8), (30, 0.55, 8)):
         ax.plot([x0, x0], [node[f"lo{cov}"], node[f"hi{cov}"]], color=colour,
                 alpha=a, lw=w, solid_capstyle="butt")
-    ax.plot([x0], [node["mode"]], marker="o", ms=6, color=colour, mec="white", mew=1.1)
+    ax.plot([x0], [node["centre"]], marker="o", ms=6, color=colour, mec="white", mew=1.1)
     # label ABOVE the node: to the right it runs into the density gutter
-    ax.annotate(f"{node['mode']:.1f}%", (x0, node["hi90"]), xytext=(0, 7),
+    ax.annotate(f"{node['centre']:.1f}%", (x0, node["hi90"]), xytext=(0, 7),
                 textcoords="offset points", fontsize=13, fontfamily=S.SERIF,
                 color=colour, fontweight="bold", ha="center", clip_on=False)
     ax.set_title(f"{label} - {node['quarter']}", loc="left", fontsize=10.5,

@@ -80,3 +80,42 @@ def test_consumer_rejects_a_stale_as_of(tmp_path):
         load_official(expected_as_of="2026-08-03", path=p)
     with pytest.raises(FileNotFoundError):
         load_official(expected_as_of="2026-07-30", path=tmp_path / "absent.csv")
+
+
+def test_density_is_anchored_at_the_point_nowcast():
+    """The published density's mode IS the point nowcast (since 2026-12-04): a
+    biased pool moves the skew, never the location, so every band holds the
+    headline. The scales are the closed-form anchored MLE."""
+    from forecast.fan_mc import fit_tpn_anchored, tpn_scales, tpn_shortest_bands
+    from scipy import optimize
+
+    nowcasts, weights, pools = _inputs()
+    pool = next(iter(pools.values())) - 0.3             # a pool that over-predicts
+    pools = {k: pool for k in pools}
+    art = official_from(nowcasts, weights, pools, members=MEMBERS,
+                        adaptive_name=ANAME, as_of="2026-07-30").iloc[0]
+    assert art["mode"] == pytest.approx(art["value"], abs=1e-4)
+    assert art["sigma_left"] > art["sigma_right"]       # the bias shows as downside skew
+    lo, hi = tpn_shortest_bands(np.array([art["mode"]]), np.array([art["sigma_left"]]),
+                                np.array([art["sigma_right"]]), (0.3, 0.6, 0.9))
+    assert (lo[0] <= art["value"]).all() and (art["value"] <= hi[0]).all()
+    # the closed form is the numerical MLE with the mode held fixed
+    x = 2.64 + pool
+    def negll(th):
+        sl, sr = tpn_scales(np.exp(th[0]), np.tanh(th[1]))
+        sig = np.where(x <= 2.64, sl, sr)
+        return float(np.sum(((x - 2.64) / sig) ** 2) / 2 + x.size * np.log(sl + sr))
+    r = optimize.minimize(negll, [0.0, 0.0], method="Nelder-Mead",
+                          options={"xatol": 1e-10, "fatol": 1e-12, "maxiter": 8000})
+    sl, sr = tpn_scales(np.exp(r.x[0]), np.tanh(r.x[1]))
+    fit = fit_tpn_anchored(x, 2.64)
+    assert fit["sigma_left"] == pytest.approx(float(sl), rel=1e-4)
+    assert fit["sigma_right"] == pytest.approx(float(sr), rel=1e-4)
+    assert art["sigma_left"] == pytest.approx(fit["sigma_left"], abs=1e-4)
+    # too few errors for a TPN: a normal at the anchor, sd = RMS error
+    small = {k: pool[:10] for k in pools}
+    art2 = official_from(nowcasts, weights, small, members=MEMBERS,
+                         adaptive_name=ANAME, as_of="2026-07-30").iloc[0]
+    assert art2["mode"] == pytest.approx(art2["value"], abs=1e-4)
+    assert art2["sigma_left"] == art2["sigma_right"]
+    assert art2["sigma_left"] == pytest.approx(float(np.sqrt(np.mean(pool[:10] ** 2))), abs=1e-4)

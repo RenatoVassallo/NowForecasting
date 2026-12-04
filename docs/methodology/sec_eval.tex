@@ -1,0 +1,119 @@
+\section{Evaluation}\label{sec:eval}
+
+All back-tests are pseudo real time (Section~\ref{sec:data}), re-estimate
+every model on an expanding window at each origin and exclude 2020 and 2021
+from scoring; their treatment in estimation varies by model
+(Section~\ref{sec:limits}).
+
+\subsection{Nowcast}
+
+Origins run every 15 days from 120 to 15 days before each GDP release, plus
+the day before. The production window is the last ten years excluding 2020
+and 2021 (2017Q1 to 2026Q3, 31 quarters, 279 origins).
+Table~\ref{tab:nowcast} reports RMSE on this common sample.
+
+\begin{table}[h]\centering\small
+\begin{threeparttable}
+\caption{Nowcast accuracy, last ten years excluding 2020 and 2021 (RMSE, pp)}\label{tab:nowcast}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+ & \multicolumn{5}{c}{Days before publication} & All & Relative\\
+\cmidrule(lr){2-6}
+ & 120 & 90 & 60 & 30 & 1 & origins & to RW\\
+\midrule
+Ensemble (headline) & 1.16 & 1.10 & 0.76 & 0.45 & 0.34 & 0.82 & 0.54\\
+Dynamic factor model & 1.16 & 1.14 & 0.87 & 0.44 & 0.41 & 0.88 & 0.58\\
+Monthly BVAR & 1.43 & 1.24 & 0.90 & 0.50 & 0.37 & 0.95 & 0.63\\
+Sectoral flash bridge & 1.78 & 1.42 & 0.95 & 0.52 & 0.37 & 1.11 & 0.74\\
+Monthly AR (benchmark) & 1.89 & 1.57 & 1.23 & 0.60 & 0.60 & 1.32 & 0.87\\
+Random walk (benchmark) & 2.04 & 1.32 & 1.32 & 1.32 & 1.32 & 1.51 & 1.00\\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item Research back-test with real-time seasonal adjustment for every model.
+The production run of 4 December 2026, in which the bridge and the
+benchmarks use final-vintage seasonal factors, gives 0.81 for the Ensemble
+over all origins.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\paragraph{Combination} On the same sample, schemes estimated per lead from
+published quarters only, over the three members and the two benchmarks,
+scored 0.825 (shrinkage toward equal weights), 0.833 (constrained least
+squares), 0.847 (inverse MSE) and 0.942 (selection of the past best); equal
+weights over the same five scored 0.849, and over the three members 0.820.
+Shrinkage, the best of six five-model schemes on these data, beats
+five-model equal weights with a Diebold-Mariano $p$ of 0.08 on this window
+and 0.30 on 2013 to 2026, and differs from three-member equal weights with
+$p$ of 0.76 and 0.37 \citep[HLN-corrected, on per-quarter mean squared errors
+over leads;][]{diebold1995,harvey1997}. No combination beats the factor
+model alone significantly ($p\ge0.23$ on this window).
+
+\paragraph{Bands} The published construction covered 33\%, 64\% and 91\% of
+outcomes with its 30\%, 60\% and 90\% bands over 225 back-test origins in 25
+quarters (2018Q3 to 2026Q3; a pool needs six past quarters, so pools hold 6
+to 30 errors and 126 origins used the normal fallback). Freeing the location
+of the two-piece normal, so that its mode carries the measured real-time
+bias, does not score significantly better (log score $-1.07$ against $-1.01$, $p=0.17$; CRPS
+0.397 against 0.399, $p=0.85$; per-quarter tests as above) and leaves the
+point nowcast outside its own 30\% band at 22\% of origins. The probability
+integral transforms of the anchored density average 0.44 ($p=0.08$ for 0.5),
+those of the free one 0.47: outcomes fall somewhat below the anchored
+density, and the downside skew absorbs only part of that bias.
+
+\paragraph{Live record} Published nowcasts are frozen and scored against the
+current vintage on the website.
+
+\subsection{Forecast}
+
+The design was pre-specified in an internal protocol before any
+out-of-sample forecast was computed. The back-test anchors $h=0$ on the
+headline's error pool; the scores below recentre it on the nowcast, a choice
+made after the first results and the one the published density makes, while
+the uncentred pool, which carries the bias, scored 0.98 instead of 0.97 over
+all horizons. China at $h=0$ is left to the VAR. The quarter
+being nowcast runs from 2011Q2 to 2026Q2, skipping 2020 and 2021, with two
+origins each, 90 and 45 days before its release (106 origins). Targets run
+from 2013Q1 to 2026Q3 at $h=1,\dots,7$; a cell is dropped if its base or its
+target falls in 2020 or 2021 (602 cells per model). Every model and benchmark
+shares the same anchor draws at $h=0$. The primary score is the continuous
+ranked probability score \citep[CRPS;][]{gneiting2007}.
+
+\begin{table}[h]\centering\small
+\begin{threeparttable}
+\caption{Forecast accuracy: CRPS by horizon}\label{tab:crps}
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+$h$ & 1 & 2 & 3 & 4 & 5 & 6 & 7 & All\\
+\midrule
+BVAR & 0.80 & 0.78 & 0.85 & 0.87 & 1.05 & 1.17 & 1.31 & 0.97\\
+Random walk & 0.83 & 1.01 & 1.27 & 1.43 & 1.48 & 1.55 & 1.51 & 1.29\\
+AR(5) & 1.56 & 1.57 & 1.81 & 1.92 & 1.94 & 1.65 & 1.47 & 1.70\\
+\midrule
+DM $p$, BVAR vs RW & 0.71 & 0.004 & 0.001 & $<$0.001 & 0.02 & 0.03 & 0.35 & \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item The back-tested BVAR uses a shorter chain than the published fan (4,000
+sweeps, one simulated path per kept draw). Benchmarks start from the same
+anchor draws; the random walk adds empirical $h$-step changes and the AR(5)
+bootstraps its residuals. DM: HLN-corrected test on per-target losses.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+The 30\%, 60\% and 90\% intervals covered 32\%, 65\% and 96\% of outcomes,
+but the probability integral transform is not uniform: the median
+over-predicted by 0.3 pp at $h=1$ and 2.1 pp at $h=7$ for bases before 2020,
+as growth slowed, and erred by at most 0.3 pp in absolute value at every
+horizon for bases from 2022. On their common sample (from 2016), the
+pipeline's calibrated-error fan, a normal scaled by past errors at origins
+about 50 days before release, has lower CRPS (0.81 against 0.88; $p=0.37$),
+significantly so only at $h=7$ (0.84 against 1.26; $p=0.012$). Conditioning
+ex post on the realised paths of China, the terms of trade and confidence
+lowers the BVAR's CRPS from 0.97 to 0.89: it is worse at $h=1$ to 4 and
+better at $h=5$ to 7, where it mainly offsets the long-horizon bias. A
+variant with sum-of-coefficients and initial-observation priors scored 0.93
+($p=0.75$), with both dummy weights at their bounds at most origins, and was
+not adopted.

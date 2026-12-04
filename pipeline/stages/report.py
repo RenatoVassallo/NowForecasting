@@ -34,8 +34,8 @@ def _tokens(ctx, as_of) -> dict:
     yr = node["period"].year
 
     ann1 = list(y[y.index.year == yr].values) + \
-           [v for p, v in d["mode"].items() if p.year == yr and p not in y.index]
-    ann2 = [v for p, v in d["mode"].items() if p.year == yr + 1]
+           [v for p, v in d["centre"].items() if p.year == yr and p not in y.index]
+    ann2 = [v for p, v in d["centre"].items() if p.year == yr + 1]
     try:
         weo, _ = imf.path("PER", as_of)
         weo1, weo2 = f"{float(weo.get(yr, np.nan)):.1f}", f"{float(weo.get(yr + 1, np.nan)):.1f}"
@@ -107,7 +107,7 @@ def _tokens(ctx, as_of) -> dict:
     technotes = "\n".join(f"  \\item {_esc(t)}" for t in tech_items)
 
     fanrows = "\n".join(
-        f"        {r['quarter']} & {r['mode']:.1f} & "
+        f"        {r['quarter']} & {r['centre']:.1f} & "
         f"[{r['lo60']:.1f}, {r['hi60']:.1f}] & [{r['lo90']:.1f}, {r['hi90']:.1f}] \\\\"
         for _, r in peru.iterrows())
 
@@ -138,7 +138,7 @@ def _tokens(ctx, as_of) -> dict:
                                          else f"{v:.1f}" for p, v in zip(grid, ip_fc)],
         "Terms of trade": hist_vals(ctx["tot_hist"]) + [f"{v:.1f}" for v in ctx["tot"]["centre"]],
         "Expectations": hist_vals(exq) + [f"{float(ex.iloc[-1]):.1f}"] * len(grid),
-        "Peru GDP": hist_vals(y) + [f"{float(d['mode'].get(p, np.nan)):.1f}"
+        "Peru GDP": hist_vals(y) + [f"{float(d['centre'].get(p, np.nan)):.1f}"
                                     if p in d.index else "-" for p in grid],
     }
     condrows = "\n".join(f"    {_esc(k)} & " + " & ".join(v) + r" \\" for k, v in rows.items())
@@ -175,7 +175,7 @@ def _tokens(ctx, as_of) -> dict:
     return {
         "<<DATE>>": str(as_of.date()),
         "<<QUARTER>>": str(node["quarter"]),
-        "<<NOWCAST>>": f"{node['mode']:.1f}",
+        "<<NOWCAST>>": f"{node['centre']:.1f}",
         "<<NOWCAST90>>": f"[{node['lo90']:.1f}, {node['hi90']:.1f}]",
         "<<ANNUAL1>>": f"{np.mean(ann1[:4]):.1f}", "<<ANNUAL1Y>>": str(yr),
         "<<ANNUAL2>>": f"{np.mean(ann2):.1f}", "<<ANNUAL2Y>>": str(yr + 1),

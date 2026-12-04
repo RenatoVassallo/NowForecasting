@@ -85,6 +85,31 @@ def tpn_shortest_bands(mode, sl, sr, coverages):
     return mode[:, None] - sl[:, None] * z[None, :], mode[:, None] + sr[:, None] * z[None, :]
 
 
+def fit_tpn_anchored(sample, mode: float):
+    """Maximum-likelihood scales of a two-piece normal whose MODE IS GIVEN.
+
+    With the mode fixed the MLE is closed form: with A and B the sums of squared
+    deviations below and above the mode and n the sample size,
+    sigma_left = A^(1/3) k and sigma_right = B^(1/3) k, k = sqrt((A^(1/3) + B^(1/3)) / n).
+    Skew is clipped to the |gamma| <= 0.98 range of ``fit_tpn_mle``. Returns None
+    below 20 observations, like ``fit_tpn_mle``."""
+
+    x = np.asarray(sample, dtype=float)
+    x = x[np.isfinite(x)]
+    if x.size < 20:
+        return None
+    d = x - float(mode)
+    a = float(np.sum(d[d < 0] ** 2)) ** (1.0 / 3.0)
+    b = float(np.sum(d[d >= 0] ** 2)) ** (1.0 / 3.0)
+    k = np.sqrt((a + b) / x.size)
+    sl, sr = max(a * k, 1e-9), max(b * k, 1e-9)
+    s = float(np.sqrt((sl * sl + sr * sr) / 2.0))
+    gamma = float(np.clip((sr * sr - sl * sl) / (sl * sl + sr * sr), -0.98, 0.98))
+    sl, sr = tpn_scales(s, gamma)
+    return {"mode": float(mode), "s": s, "gamma": gamma,
+            "sigma_left": float(sl), "sigma_right": float(sr), "n": int(x.size)}
+
+
 def fit_tpn_mle(sample):
     """Maximum-likelihood (mode, s, gamma) for one sample."""
 

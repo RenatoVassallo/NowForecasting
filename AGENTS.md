@@ -122,6 +122,17 @@ with -13pp errors (this was the "huge lower band" bug).
   the current-quarter nowcast is served explicitly (`make_fn` in
   `pipeline/blocks/peru.py`) because the ladder lookup only covers backtested
   quarters.
+- **The Peru nowcast density is ANCHORED at the point** (since 2026-12-04):
+  `pipeline/lib/nowcast_artifact.py` fits the two-piece normal to
+  `value + pool` with `forecast.fan_mc.fit_tpn_anchored` (mode = value, closed-
+  form scales), so a real-time bias shows as skew and every band holds the
+  headline line. The free-location MLE did not score significantly better in pseudo real time
+  (2018Q3-2026Q3: log score -1.07 vs -1.01, p=0.17; CRPS 0.397 vs 0.399) and
+  left the line outside its own 30% band at 22% of origins. The older claim
+  that it beat "the density centred on the nowcast" compared against the free
+  fit merely SHIFTED onto the line (scales not re-estimated): a strawman.
+  Caveat: anchored PITs average 0.44 (p=0.08), so the skew absorbs only part
+  of the bias.
 - **Common evaluation floor:** ONE full-sample backtest
   (`tgt.BACKTEST_START/END`, 2010-2026, expanding window), scored on several
   **subperiods** (`tgt.SUBPERIODS`, label -> (start, end, exclude_years)):
@@ -206,7 +217,24 @@ late: both preflight stops so far (g_invq_m, us_cpi_yoy) were project defects.
   `*.parquet`/`*.xlsx`, database files), the development `notebooks/` and every
   generated artifact (`products/**/*.csv`, figures, the weekly report) are
   git-ignored. A fresh clone therefore does NOT run end-to-end (no data);
-  results live on the website.
+  results live on the website. **The website DOES publish data** (owner decision
+  2026-12-05), all named `nowforecasting_peru_*` in `static/data/nowcast/`:
+  the forecast path (column `central`: the nowcast's mode at h=0, BVAR medians
+  after), the monthly and quarterly panels the models read and their dictionary
+  (`products/site_export.py:OPEN`, `open_data`). Licensed series are left out
+  (`OPEN_EXCLUDED`: Cboe VIX, J.P. Morgan EMBIG). Brand assets and the bulletin's
+  share card come from `products/brand.py`; LinkedIn drafts per bulletin go to the
+  git-ignored `output/social/` (`docs/comms/linkedin.md`). Share images are drawn as
+  working-paper figures (Times-like STIX serif, booktabs table), not dashboards.
+- **Site text must not go stale between runs** (pages are static for ~2 weeks): no
+  "today"/"hoy"/"in N days"; chart markers carry the as-of date, counts are stated
+  relative to "this update" (enforced in `tests/test_site_i18n.py`). The landing,
+  the monitor and every bulletin show the SAME four numbers through the website's
+  `layouts/partials/nc-grid.html`: nowcast (with its band), GDP growth this year |
+  next, output gap and potential growth y/y of the nowcast quarter. Bulletins are
+  sections in front matter (`sections`: moved, outlook, gap, next), rendered in
+  that order with the contribution table after "moved" and chart + table after
+  "outlook"; the body is the lead only.
 
 ## Status (2026-07-24)
 

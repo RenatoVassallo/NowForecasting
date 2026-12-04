@@ -1,0 +1,53 @@
+\section{Data and information sets}\label{sec:data}
+
+\paragraph{Target} Peru's real GDP (BCRP series PN02538AQ, millions of 2007
+soles), seasonally adjusted with X13; the target is its year-on-year log
+growth, $y_t=100(\log Y_t-\log Y_{t-4})$. This is not INEI's headline rate,
+the percent change of the unadjusted series, from which it differs by 0.23 pp
+RMSE (mean $-0.12$ pp) over 2010 to 2019. A quarter is published about 51
+days after it ends (INEI, served by BCRP).
+
+\paragraph{Indicators} Table~\ref{tab:data} lists the monthly series the
+production models read. Each has a scalar publication lag $\delta_i$, in days
+after the end of the reference month.
+
+\begin{table}[h]\centering\small
+\begin{threeparttable}
+\caption{Monthly indicators}\label{tab:data}
+\begin{tabularx}{\linewidth}{@{}Xllr l@{}}
+\toprule
+Series & Source & Code & $\delta_i$ & Used by\\
+\midrule
+Monthly GDP index, total & BCRP & PN01770AM & 51 & DFM, BVAR, M-AR\\
+Monthly GDP index, primary and non-primary & BCRP & PN01771AM, 72AM & 51 & bridge\\
+Electricity production; cement consumption (flash) & INEI & Avance coyuntural & 32 & DFM, BVAR, bridge\\
+Imports: capital, intermediate, consumer goods & BCRP & PN38719BM to 21BM & 40 & DFM\\
+Public gross fixed capital formation & BCRP & PN38635FM & 17 & DFM\\
+US industrial production & FRED & INDPRO & 15 & DFM, BVAR\\
+Terms of trade & BCRP & PN38923BM & 40 & BVAR, forecast\\
+Business expectations: sales, orders, economy and sector in 3 months & BCRP & PD38041AM, 43AM, 45AM, 46AM & 7 & DFM, BVAR\\
+Business expectations: current activity & BCRP & PD38044AM & 7 & DFM\\
+\bottomrule
+\end{tabularx}
+\begin{tablenotes}\footnotesize
+\item The forecast (Section~\ref{sec:forecast}) uses the terms of trade, the
+economy-in-3-months expectation (PD38045AM) and China's real GDP growth
+(NBS; lag 18 days). M-AR: monthly autoregression benchmark.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\paragraph{Information set} A cell (series $i$, period $s$) belongs to the
+information set at date $t$ if and only if $\mathrm{end}(s)+\delta_i\le t$.
+The rule uses scalar lags, not historical release calendars. The quarter
+being nowcast is the next to be published.
+
+\paragraph{Vintages} Every production run stores the data it used, with
+hashes, the code revision and every output: the run is the vintage.
+Published nowcasts are archived as dated snapshots, and the live record
+scores those. Historical source vintages are not available for most series:
+back-tests are pseudo real time, on today's revised data truncated by the lag
+rule, with one exception: the level models re-estimate seasonal factors at
+every origin. Revisions to published GDP and to real-time seasonal factors can be large.
+
+\paragraph{Cadence} Runs are scheduled on the 8th and the 22nd of each month.

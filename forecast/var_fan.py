@@ -7,10 +7,13 @@ The model of the closed forecast lab (``docs/status/2026-12-04_forecast_var.md``
   all in YoY %, estimated by MacroPy ``BayesianVAR`` (``prior_type=2``, Minnesota
   moments at MacroPy defaults; Lenza-Primiceri scaling once the sample reaches
   2020Q1);
-- the h0 quarter is pinned per draw to ``anchor + e - median(pool)``, with ``e``
-  resampled from the headline's real-time errors at today's information bin
-  (the same pool the published nowcast bands use), so the fan starts at the
-  published nowcast and as narrow as it is;
+- the h0 quarter is pinned per draw to stratified quantiles of the PUBLISHED
+  nowcast density (the official two-piece normal: fitted mode, sigma_left,
+  sigma_right), so the fan starts exactly where the published nowcast bands
+  are, measured real-time bias included;
+- other h0 cells can be pinned the same way (``anchors``): an unpublished China
+  quarter takes the China satellite's nowcast density, not the VAR's own
+  forecast (which over-predicts China);
 - every cell of the forecast window already observed at the origin is
   conditioned too (a published China quarter; the released months of the
   monthly variables, as their mean); every other cell is free (the
@@ -112,9 +115,13 @@ def fit_bvar(hist: pd.DataFrame, model: dict, seed: int):
     return m
 
 
-def fan(hist: pd.DataFrame, known: list, anchor: float, pool: np.ndarray, model: dict,
+def fan(hist: pd.DataFrame, known: list, anchors: dict, model: dict,
         spec: dict, h0, seed: int) -> tuple[pd.DataFrame, dict]:
     """Quantiles of the target at h = 0..H-1 and the browser scenario payload.
+
+    ``anchors``: {variable: (mode, sigma_left, sigma_right)}, the two-piece
+    normal each h0 cell is pinned to per draw; the target is required, and a
+    variable already observed at h0 (in ``known``) cannot be anchored.
 
     The published fan is computed by the scenario engine (``scenario.browser``)
     from the very payload the page receives (thinned, rounded), with only the
@@ -128,12 +135,21 @@ def fan(hist: pd.DataFrame, known: list, anchor: float, pool: np.ndarray, model:
                             history=hist.to_numpy()[::-1][:P], horizon=H)
     mm, M = fc.moving_average(system)
     thin = model.get("thin", 10)
-    anchor_draws = balanced_anchors(anchor, pool, mm.shape[0], thin, seed)
+    tgt = spec["target"]
+    if tgt not in anchors:
+        raise ValueError("the target's h0 density is required")
+    clash = {k["v"] for k in known if k["h"] == 0} & set(anchors)
+    if clash:
+        raise ValueError(f"h0 of {sorted(clash)} is observed data; it cannot be anchored")
+    draws = {v: tpn_anchors(*anchors[v], mm.shape[0], thin, seed + order.index(v))
+             for v in anchors}
     quarters = [str(pd.Period(h0, freq="Q") + h) for h in range(H)]
-    pl = browser.payload(mm, M, anchor_draws, order=order, target=spec["target"],
+    pl = browser.payload(mm, M, draws[tgt], order=order, target=tgt,
                          quarters=quarters, fixed=known,
-                         user_vars=[v for v in order if v != spec["target"]], seed=seed,
-                         every=thin)
+                         user_vars=[v for v in order if v != tgt], seed=seed, every=thin,
+                         anchor_cells={v: a for v, a in draws.items() if v != tgt})
+    pl["h0_density"] = {v: dict(zip(("mode", "sigma_left", "sigma_right"),
+                                    map(float, anchors[v]))) for v in anchors}
     eng = browser.Engine(pl)
     mu, sd, _ = eng.moments()
     qs = eng.quantiles(mu, sd, spec["target"], QUANTILES)
@@ -147,23 +163,40 @@ def fan(hist: pd.DataFrame, known: list, anchor: float, pool: np.ndarray, model:
     return t, pl
 
 
-def balanced_anchors(anchor: float, pool: np.ndarray, D: int, thin: int, seed: int) -> np.ndarray:
-    """The h0 value of each of D draws: ``anchor + e - median(pool)``.
+def tpn_ppf(p, mode: float, s_left: float, s_right: float) -> np.ndarray:
+    """Vectorised two-piece-normal quantile (``scenario.browser.tpn_quantile``)."""
+    from scipy.stats import norm
 
-    Over the draws the payload keeps (every ``thin``-th) each pool error appears
-    equally often (the remainder from the centre of the pool outward), in random
-    order, so the h0 distribution is the pool itself and its median is the
-    published nowcast. A random resample is not: with 1000 kept draws its median
-    drifted 0.08 pp off the nowcast. Draws that are not kept get the anchor.
+    p = np.asarray(p, dtype=float)
+    w = s_left / (s_left + s_right)                      # P(X <= mode)
+    return np.where(p <= w, mode + s_left * norm.ppf(np.minimum(p, w) / (2.0 * w)),
+                    mode + s_right * norm.ppf(0.5 + (np.maximum(p, w) - w) / (2.0 * (1.0 - w))))
+
+
+def tpn_anchors(mode: float, s_left: float, s_right: float, D: int, thin: int,
+                seed: int) -> np.ndarray:
+    """The h0 value of each of D draws, from a two-piece normal.
+
+    The draws the payload keeps (every ``thin``-th, n of them) take the
+    stratified quantiles ``(i + 1/2) / n`` in random order, so the kept h0
+    distribution reproduces the density (its median to the published one) with
+    no sampling noise; a random sample of 1000 drifts by about 0.04 pp. Draws
+    that are not kept get the mode.
     """
     keep = np.arange(0, D, thin)
-    pool = np.asarray(pool, dtype=float)
-    centre = pool[np.argsort(np.abs(pool - np.median(pool)), kind="stable")]
-    reps, rest = divmod(keep.size, pool.size)
-    e = np.concatenate([np.tile(pool, reps), centre[:rest]])
-    out = np.full(D, float(anchor))
-    out[keep] = anchor + np.random.default_rng(seed).permutation(e) - np.median(pool)
+    vals = tpn_ppf((np.arange(keep.size) + 0.5) / keep.size, mode, s_left, s_right)
+    out = np.full(D, float(mode))
+    out[keep] = np.random.default_rng(seed).permutation(vals)
     return out
+
+
+def official_density(official: pd.DataFrame) -> tuple[float, float, float]:
+    """(mode, sigma_left, sigma_right) of the published nowcast density."""
+    row = official.iloc[0]
+    if "mode" not in row or pd.isna(row["mode"]):
+        raise ValueError("the official nowcast artifact has no fitted mode (pre-2026-12 "
+                         "format): rebuild it with pipeline.lib.nowcast_artifact")
+    return float(row["mode"]), float(row["sigma_left"]), float(row["sigma_right"])
 
 
 def anchor_pool(official: pd.DataFrame, bands: pd.DataFrame, headline: str,
@@ -189,4 +222,5 @@ def anchor_pool(official: pd.DataFrame, bands: pd.DataFrame, headline: str,
     return anchor, pool, h0
 
 
-__all__ = ["vintage", "fit_bvar", "fan", "anchor_pool", "balanced_anchors", "QUANTILES"]
+__all__ = ["vintage", "fit_bvar", "fan", "anchor_pool", "tpn_ppf", "tpn_anchors",
+           "official_density", "QUANTILES"]

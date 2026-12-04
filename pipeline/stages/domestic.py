@@ -73,12 +73,15 @@ VAR_FAN_FILE = "peru_gdp_var_fan.csv"
 SCENARIO_FILE = "peru_gdp_scenario.json"     # the browser scenario payload
 
 
-def var_fan(root, origin=None):
+def var_fan(root, origin=None, china_path=None):
     """The h = 0..7 BVAR fan (forecast/var_fan.py) from a run directory's artifacts.
 
     Reads data/<target>/{quarterly,monthly}.parquet, peru_nowcast_official.csv and
     domestic/peru_gdp/bands.parquet under ``root``; the origin defaults to the
-    official artifact's as_of. Seeded by the origin date, so a run reproduces.
+    official artifact's as_of. ``china_path``: the China satellite's path file
+    (default: the run's blocks/china_path_uncertainty.csv; the pipeline passes a
+    validated prior bundle's when this run's China block failed). Seeded by the
+    origin date, so a run reproduces.
     Returns the quantile table (h, quarter, lo90 ... hi90) and the browser
     scenario payload (scenario/browser.py).
     """
@@ -101,31 +104,46 @@ def var_fan(root, origin=None):
     pm = pd.read_parquet(root / "data" / "peru_gdp" / "monthly.parquet")
     m = pd.DataFrame({v: pm[col] for v, col in spec["monthly"].items()})
     m.index = pd.DatetimeIndex(m.index)
-    anchor, pool, h0 = vf.anchor_pool(
+    # the pool check ties the fan to the published nowcast's own error pool
+    _, _, h0 = vf.anchor_pool(
         off, pd.read_parquet(root / "domestic" / "peru_gdp" / "bands.parquet"),
         metadata.combo("peru_gdp")["name"], exclude_years=model["exclude_years"],
         lookback_years=model["lookback_years"])
     hist, known = vf.vintage(q.sort_index(), m.sort_index(), origin, h0, spec,
                              horizon=model["horizon"])
+    # h0 densities: Peru's published nowcast (fitted location included) and, if
+    # China's h0 quarter is unpublished, the China satellite's nowcast: the BVAR
+    # mean-reverts China toward its 2000s pace (back-test: it over-predicts China
+    # by 0.6 pp one quarter ahead, 2.3 pp seven ahead).
+    anchors = {spec["target"]: vf.official_density(off)}
+    sat_path = Path(china_path) if china_path else root / "blocks" / "china_path_uncertainty.csv"
+    sat = pd.read_csv(sat_path).set_index("quarter") if sat_path.exists() else None
+    q0 = str(pd.Period(h0, freq="Q"))
+    china_known = any(k["h"] == 0 and k["v"] == "china" for k in known)
+    china_h0 = "observed"
+    if not china_known:
+        if sat is None or q0 not in sat.index:
+            raise ValueError(f"China {q0} is unpublished and the satellite has no nowcast "
+                             "for it: the fan would fall back to the BVAR's China forecast")
+        r = sat.loc[q0]
+        anchors["china"] = (float(r["mode"]), float(r["sigma_left"]), float(r["sigma_right"]))
+        china_h0 = "china_satellite"
     seed = int(origin.strftime("%Y%m%d"))
-    table, payload = vf.fan(hist, known, anchor, pool, model, spec, h0, seed)
+    table, payload = vf.fan(hist, known, anchors, model, spec, h0, seed)
     table.insert(0, "origin", str(origin.date()))
     table["model"] = "BVAR"
     table["n_obs"] = len(hist)
-    payload.update(origin=str(origin.date()), model="BVAR", n_obs=len(hist))
-    # China's baseline is its own model's forecast (the China satellite), not the
-    # BVAR's: the BVAR mean-reverts China toward its 2000s pace (back-test: it
-    # over-predicts China by 0.6 pp one quarter ahead, 2.3 pp seven ahead).
+    payload.update(origin=str(origin.date()), model="BVAR", n_obs=len(hist),
+                   china_h0=china_h0)
+    # China's presets are its own model's forecast (the China satellite), not the BVAR's
     payload["preset_source"] = {v: "bvar" for v in payload["user_vars"]}
-    sat = root / "blocks" / "china_path_uncertainty.csv"
-    if sat.exists():
+    if sat is not None:
         from scenario import browser
 
-        c = pd.read_csv(sat).set_index("quarter")
         qs = payload["quarters"][1:]
-        if set(qs) <= set(c.index):
+        if set(qs) <= set(sat.index):
             payload["presets"]["china"] = browser.presets_from_tpn(
-                [c.loc[q] for q in qs])
+                [sat.loc[q] for q in qs])
             payload["preset_source"]["china"] = "china_satellite"
     return table, payload
 
@@ -139,7 +157,8 @@ def run_var_fan(store, params) -> list[str]:
     from pipeline.lib.context import resolve_as_of
 
     try:
-        t, payload = var_fan(store.root, resolve_as_of(getattr(store, "ctx", None)))
+        t, payload = var_fan(store.root, resolve_as_of(getattr(store, "ctx", None)),
+                             china_path=(getattr(store, "blocks", {}) or {}).get("china"))
     except Exception as exc:                               # the site then shows no fan
         return [f"- BVAR fan FAILED ({type(exc).__name__}: {exc}); not written"]
     path = Path(store.root) / VAR_FAN_FILE

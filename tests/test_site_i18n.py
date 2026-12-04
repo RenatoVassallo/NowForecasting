@@ -18,6 +18,7 @@ import re
 import string
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from products import site_export as se
@@ -174,6 +175,18 @@ def test_both_languages_export_charts_and_bulletin(lang, tmp_path):
         assert shown and not any(re.search(r"\d\.\d", s) for s in shown), shown
     else:
         assert "2.85" in text and "November" in text
+    # sections in reading order; the body is the lead only
+    ids = [s["id"] for s in fm["sections"]]
+    order = ["moved", "outlook", "gap", "next"]
+    assert ids == [k for k in order if k in ids] and ids[0] == "moved" and ids[-1] == "next", ids
+    assert all(s["items"] and s["h"] for s in fm["sections"])
+    assert text.split("---\n", 2)[2].strip().count("\n") == 0
+    # nothing that goes stale between runs: chart markers carry the as-of date
+    stale = re.compile(r"\b(Today|Hoy|today|hoy)\b")
+    for ch in data["charts"].values():
+        for v in ch.get("vlines", []):
+            assert not stale.search(v["text"]), v
+    assert not stale.search(json.dumps(fm["sections"], ensure_ascii=False))
 
 
 def test_nowcast_bands_are_30_60_90_with_a_60_headline():
@@ -192,7 +205,7 @@ def test_path_chart_shows_the_headline_only(lang):
     today's value carried ahead (the previous quarter's grey cycle when there is one)."""
     ch = _page(lang)["charts"]["path"]
     assert [b["cls"] for b in ch["bands"]] == ["ch-band--rt90", "ch-band--rt60", "ch-band--rt30"]
-    assert [ln["cls"] for ln in ch["lines"]] == ["ch-line--accent", "ch-line--proj"]
+    assert [ln["cls"] for ln in ch["lines"]] == ["ch-line--now", "ch-line--proj"]   # the nowcast colour
     gdp = _page(lang)["charts"]["gdp"]["points"][0]
     assert gdp["lo"] == _bands(2.85, 0.9)["lo60"] and "60" in gdp["band"]
 
@@ -246,8 +259,15 @@ def test_real_run_exports_both_languages_with_the_same_numbers(tmp_path):
     assert [m["rmse"] for m in en["models"]] == [m["rmse"] for m in es["models"]]
     files = se.write_site(datas, tmp_path)
     names = {p.name for p in files}
-    assert {"peru.json", "peru.es.json", "latest.json"} <= names
+    assert {"peru.json", "peru.es.json"} <= names
+    assert not names & set(se.RETIRED)                         # publication policy
     assert not any(n.endswith(".es.csv") for n in names)      # one CSV set, shared
+    if "forecast" in datas["en"]:
+        pub = pd.read_csv(tmp_path / "static" / "data" / "nowcast" / se.PUBLIC_FILE)
+        assert list(pub["kind"]) == ["nowcast"] + ["forecast"] * (len(pub) - 1)
+        assert (pub["lo90"] <= pub["lo30"]).all() and (pub["hi30"] <= pub["hi90"]).all()
+        assert list(pub.columns[:4]) == ["quarter", "h", "kind", "central"]   # mode at h0, medians after
+        assert ((pub["lo30"] <= pub["central"]) & (pub["central"] <= pub["hi30"])).all()
     for lang, d in datas.items():
         se.write_bulletin(d, tmp_path, lang)
 

@@ -69,10 +69,22 @@ def test_anchor_pool_matches_the_nowcast_pool():
         vf.anchor_pool(off, bands, "Ensemble")
 
 
-def test_balanced_anchors_reproduce_the_pool_on_the_kept_draws():
-    pool = np.array([-1.0, -0.4, 0.1, 0.3, 0.9, 2.0, -2.5])
-    a = vf.balanced_anchors(3.0, pool, D=1000, thin=10, seed=1)
-    kept = a[::10] - 3.0 + np.median(pool)
-    vals, counts = np.unique(np.round(kept, 12), return_counts=True)
-    assert set(vals) <= set(pool) and counts.max() - counts.min() <= 1
-    assert abs(np.median(a[::10]) - 3.0) < 1e-12              # the h0 median is the nowcast
+def test_tpn_anchors_reproduce_the_published_density_on_the_kept_draws():
+    from scenario.browser import tpn_quantile
+    mode, sl, sr = 3.01, 1.0, 0.93
+    a = vf.tpn_anchors(mode, sl, sr, D=10000, thin=10, seed=1)
+    kept = a[::10]
+    assert kept.size == 1000 and np.all(a[1::10] == mode)       # not kept: the mode
+    for p in (0.05, 0.35, 0.5, 0.65, 0.95):
+        assert np.quantile(kept, p) == pytest.approx(tpn_quantile(p, mode, sl, sr), abs=0.01)
+    assert not np.all(np.diff(kept) > 0)                        # shuffled, not sorted
+    assert np.allclose(vf.tpn_ppf([0.2, 0.7], 0.0, 1.0, 1.0), [-0.8416212, 0.5244005])
+
+
+def test_official_density_requires_the_fitted_mode():
+    off = pd.DataFrame([{"value": 3.19, "sigma_left": 1.0, "sigma_right": 0.9}])
+    with pytest.raises(ValueError):
+        vf.official_density(off)
+    off["mode"] = 3.01
+    assert vf.official_density(off) == (3.01, 1.0, 0.9)
+

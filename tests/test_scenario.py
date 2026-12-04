@@ -28,13 +28,15 @@ def _system(D=40, H=5, n=3, p=2, seed=1):
     return fc.bvar_system(beta, sigma, n_vars=n, n_lags=p, history=hist, horizon=H)
 
 
-def _payload(D=40, H=5, n=3, seed=7, fixed=None):
+def _payload(D=40, H=5, n=3, seed=7, fixed=None, anchor_a=False):
     m, M = fc.moving_average(_system(D, H, n))
     anchor = m[:, 0, n - 1] + 0.3
+    cells = ({"a": m[:, 0, 0] - 0.2 + np.random.default_rng(seed).normal(scale=0.3, size=D)}
+             if anchor_a else None)
     return sb.payload(m, M, anchor, order=["a", "b", "y"], target="y",
                       quarters=[f"Q{h}" for h in range(H)],
                       fixed=fixed if fixed is not None else [{"h": 0, "v": "b", "value": 0.5, "months": 2}],
-                      user_vars=["a", "b"], seed=seed, every=1)
+                      user_vars=["a", "b"], seed=seed, every=1, anchor_cells=cells)
 
 
 def test_payload_thins_and_rounds():
@@ -161,3 +163,43 @@ console.log(JSON.stringify({{mu: Array.from(r.mu), sd: Array.from(r.sd), d2: Arr
     assert np.abs(np.asarray(out["qa"]["m"]) - eng.quantiles(mu, sd, "a", {"m": 0.5})["m"]).max() < 1e-8
     assert np.abs(np.asarray(out["cdf"]) - sb.ncdf(np.array([-8, -1.3, 0, 0.4, 7.5]))).max() < 1e-15
     assert out["sf"] == pytest.approx(0.05, abs=1e-4)
+
+
+def test_per_draw_anchor_cells_are_always_on_conditions():
+    """A second h0 cell pinned per draw (China at its satellite density) behaves
+    exactly like the target's anchor: pinned in every draw, not a user input,
+    and it moves the rest of the path through the draw's covariance."""
+    p = _payload(D=30, anchor_a=True)
+    assert p["version"] == sb.VERSION == 3 and p["anchor_cells"][0]["v"] == "a"
+    eng = sb.Engine(p)
+    cells, vals = eng.h0_conditions()
+    assert cells[:2] == [eng.cell(0, "y"), eng.cell(0, "a")]
+    mu, sd, d2 = eng.moments()
+    a0 = eng.cell(0, "a")
+    assert np.allclose(mu[:, a0], p["anchor_cells"][0]["values"]) and np.all(sd[:, a0] == 0)
+    assert np.all(d2 == 0)                         # anchors are not the user's scenario
+    with pytest.raises(ValueError):
+        eng.moments({(0, "a"): 1.0})
+    # the same draws without the anchor give a different h1 path
+    mu0, _, _ = sb.Engine(_payload(D=30)).moments()
+    assert np.abs(mu0[:, eng.cell(1, "y")] - mu[:, eng.cell(1, "y")]).max() > 1e-6
+
+
+def test_javascript_engine_matches_python_with_anchor_cells(tmp_path):
+    p = _payload(D=40, anchor_a=True)
+    user = [{"h": 2, "v": "a", "value": 1.0}, {"h": 0, "v": "a", "value": 9.0}]  # h0 a is pinned
+    f = tmp_path / "p.json"
+    f.write_text(json.dumps(p))
+    script = f"""
+const E = require({json.dumps(str(JS))});
+const p = require({json.dumps(str(f))});
+const e = new E.Engine(p);
+const r = e.moments({json.dumps(user)});
+console.log(JSON.stringify({{mu: Array.from(r.mu), sd: Array.from(r.sd), d2: Array.from(r.d2), q: r.q}}));
+"""
+    out = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True,
+                                    check=True).stdout)
+    mu, sd, d2 = sb.Engine(p).moments({(2, "a"): 1.0})
+    assert np.abs(np.asarray(out["mu"]).reshape(mu.shape) - mu).max() < 1e-9
+    assert np.abs(np.asarray(out["sd"]).reshape(sd.shape) - sd).max() < 1e-9
+    assert np.abs(np.asarray(out["d2"]) - d2).max() < 1e-9 and out["q"] == 1

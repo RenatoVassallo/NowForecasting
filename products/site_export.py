@@ -5,9 +5,10 @@
 Writes, inside the Hugo repo:
 
 * ``data/nowcast/peru.json``: everything the /nowcast/ page renders at build time;
-* ``static/data/nowcast/``: the open data API (stable URLs, no backend):
-  ``latest.json``, ``nowcast_path.csv``, ``models.csv``, ``accuracy.csv``,
-  ``gdp_quarterly.csv``, ``output_gap.csv`` and a frozen ``vintages/<as_of>.json``;
+* ``static/data/nowcast/``: the public downloads, all named ``nowforecasting_peru_*``
+  (the nowcast and seven-quarter forecast with 30/60/90% bands, the monthly and
+  quarterly data the models read, and their dictionary), and the scenario payload
+  the page's tool fetches (publication policy, see ``OPEN``);
 * ``content/nowcast/bulletins/<as_of>.md``: the bulletin, a snapshot whose numbers live
   in its own front matter so later runs never rewrite it.
 
@@ -15,7 +16,7 @@ Bilingual (English and Spanish) in one run: the numbers are computed once and ev
 display string comes from the per-language packs below (TEXT, MODEL_INFO, DISPLAY,
 SHORT, TAG, MONTHS). English keeps the names above; Spanish adds
 ``data/nowcast/peru.es.json`` and ``content/nowcast/bulletins/<as_of>.es.md`` (a Hugo
-translation by filename). The open data API (JSON and CSV) is one English set, shared.
+translation by filename). The public file is one English set, shared.
 
 Interpretability is computed, not narrated: every move of the headline (the production
 combination) between two dates is split EXACTLY into the data effect on each member
@@ -50,7 +51,8 @@ PCT = [int(round(100 * x)) for x in LEVELS]           # 30, 60, 90: band keys lo
 HEAD = int(round(100 * LEVEL))                         # 60
 assert HEAD in PCT, "the headline band must be one of the chart's bands"
 # (the output-gap and potential charts keep the UC model's own 68% credible band)
-GAP_SINCE = "2000Q1"         # first quarter of the output-gap and potential charts
+GAP_SINCE = "1995Q1"         # first quarter of the output-gap and potential charts
+GAP_PRESETS = [20, 10]       # their window buttons, in years (besides "All")
 COMBO = "Adaptive-IC"        # reset per run from the official artifact (adaptive_name)
 LANGS = ("en", "es")          # English first: it names the shared files and the open data
 
@@ -84,20 +86,22 @@ TEXT = {
         "news_membership": "Members entering or leaving",
         "news_smaller": "Smaller effects ({n})",
         "strip_label": "Weekly change, by release (pp)",
-        "aria_strip": " Below the path, each weekly change is split into the data releases "
-                      "that caused it and the re-estimation of the models.",
+        "news_total": "Change in the nowcast",
+        "aria_news": "Each weekly change of the {q} nowcast, in percentage points, split "
+                     "into the data releases that caused it and the re-estimation of the "
+                     "models, by day before publication.",
         # charts
         "tip_before": "{q} · {date} · {n} days before GDP",
         "tip_out": "{q} · {date} · GDP out",
         "prev_band": "{q}: {p}% band",
         "ensemble_q": "{q} ensemble",
         "prev_out": "{q} out {v}",
-        "vline_out": "{q} out", "vline_today": "today",
+        "vline_out": "{q} release", "vline_today": "{date}",
         "band": "{p}% band",
-        "carried": "Today's nowcast, carried ahead",
+        "carried": "Latest nowcast, carried ahead",
         "aria_path_prev": "The whole {q} nowcast cycle and its outcome, then ",
-        "aria_path": "the {q} nowcast so far with real-time 30%, 60% and 90% bands, and "
-                     "today's value carried ahead until GDP is published.",
+        "aria_path": "the {q} nowcast to {date} with real-time 30%, 60% and 90% bands, and "
+                     "that value carried ahead until GDP is published.",
         "gdp_growth": "GDP growth",
         "nowcast_point": "nowcast {v}",
         "aria_gdp": "Real GDP growth, last {n} quarters, and the {q} nowcast with its {p}% band.",
@@ -105,6 +109,8 @@ TEXT = {
         "aria_gap": "{name} with a 68% credible band, {y0} to the nowcast quarter.",
         "aria_accuracy": "Back-test RMSE by days before publication, per model.",
         "fc_median": "Forecast median",
+        "fc_end_median": "Median", "fc_hist": "History", "fc_fore": "Forecast",
+        "hp_bench": "HP filter",
         "nowcast_q": "Nowcast {q}",
         "tip_last": "{q} · last published",
         "tip_fc": "{q} · forecast h{h}",
@@ -115,17 +121,25 @@ TEXT = {
         # bulletin
         "b_title": "Peru GDP nowcast, {date}",
         "b_unchanged": "unchanged", "b_up": "up {x} pp", "b_down": "down {x} pp",
-        "b_lead": "The nowcast of Peru's real GDP growth in {q} stands at **{v}%** year on "
-                  "year ({p}% band {lo} to {hi}), {verb} since {date}.",
-        "b_part_data": "- {label}: {x} pp (model moved from {a} to {b}, weight {w})",
-        "b_part_weights": "- {label}: {x} pp{extra}",
-        "b_entered": " ({names} entered)",
-        "b_release": "{label} ({period})",
-        "b_releases": "\nReleases that reached the models in the window: {items}.",
-        "b_next_item": "{label} {period} on {date}",
-        "b_next": "\nNext on the calendar: {items}.",
-        "b_gap": "\nAt this nowcast, the output gap in {q} is {gap}% of potential and "
-                 "potential growth {pot}% (Bayesian UC model, preliminary).",
+        "b_lead": "**NowForecasting estimates Peru's real GDP growth in {q} at {v}% year on "
+                  "year** ({p}% band: {lo} to {hi}), {verb} since {date}.",
+        "b_moved_h": "What moved it",
+        "b_release": "{label}, {period} (released {date}).",
+        "b_change": "Change in the nowcast: {x} pp; the table splits it by model.",
+        "b_norelease": "No new release reached the models; the change comes from re-estimation.",
+        "b_outlook_h": "Outlook",
+        "b_annual": "GDP growth: {a}% in {y} and {b}% in {y2} (published quarters, nowcast "
+                    "and forecast).",
+        "b_fc_item": "{which}, {q}: {v}% (60% band: {lo} to {hi}).",
+        "b_fc_next": "Next quarter", "b_fc_four": "Four quarters ahead",
+        "b_gap_h": "Output gap",
+        "b_gap": "Output gap in {q}: {gap}% of potential ({band}UC-SV model).",
+        "b_gap_band": "68% band: {lo} to {hi}; ",
+        "b_pot": "Potential growth in {q}: {pot}% year on year ({pot2}% on average over two years).",
+        "b_hp": "Benchmark, HP filter: a gap of {hp}% of potential.",
+        "b_next_h": "Next",
+        "b_next_item": "{label}, {period}: {date}.",
+        "b_next_bulletin": "Next bulletin: {date}.",
         "b_description": "{q} nowcast {v}%, {verb}.",
     },
     "es": {
@@ -143,19 +157,21 @@ TEXT = {
         "news_membership": "Modelos que entran o salen",
         "news_smaller": "Efectos menores ({n})",
         "strip_label": "Cambio semanal, por publicación (p.p.)",
-        "aria_strip": " Debajo de la trayectoria, cada cambio semanal se descompone en las "
-                      "publicaciones de datos que lo causaron y la reestimación de los modelos.",
+        "news_total": "Cambio del nowcast",
+        "aria_news": "Cada cambio semanal del nowcast de {q}, en puntos porcentuales, "
+                     "descompuesto en las publicaciones de datos que lo causaron y la "
+                     "reestimación de los modelos, por día antes de la publicación.",
         "tip_before": "{q} · {date} · {n} días antes del PBI",
         "tip_out": "{q} · {date} · publicación del PBI",
         "prev_band": "{q}: banda al {p}%",
         "ensemble_q": "Combinación {q}",
         "prev_out": "{q} observado {v}",
-        "vline_out": "{q} publicado", "vline_today": "hoy",
+        "vline_out": "Publicación {q}", "vline_today": "{date}",
         "band": "Banda al {p}%",
-        "carried": "Nowcast de hoy, mantenido hacia adelante",
+        "carried": "Último nowcast, mantenido hacia adelante",
         "aria_path_prev": "El ciclo completo del nowcast de {q} y su resultado; luego, ",
-        "aria_path": "el nowcast de {q} hasta hoy, con bandas al 30%, 60% y 90% en tiempo real, "
-                     "y el valor de hoy mantenido hasta la publicación del PBI.",
+        "aria_path": "el nowcast de {q} hasta el {date}, con bandas al 30%, 60% y 90% en tiempo real, "
+                     "y ese valor mantenido hasta la publicación del PBI.",
         "gdp_growth": "Crecimiento del PBI",
         "nowcast_point": "nowcast {v}",
         "aria_gdp": "Crecimiento del PBI real, últimos {n} trimestres, y el nowcast de {q} "
@@ -165,6 +181,8 @@ TEXT = {
         "aria_accuracy": "RMSE de la evaluación retrospectiva según días antes de la "
                          "publicación, por modelo.",
         "fc_median": "Mediana del pronóstico",
+        "fc_end_median": "Mediana", "fc_hist": "Historia", "fc_fore": "Pronóstico",
+        "hp_bench": "Filtro HP",
         "nowcast_q": "Nowcast {q}",
         "tip_last": "{q} · último publicado",
         "tip_fc": "{q} · pronóstico h{h}",
@@ -175,19 +193,26 @@ TEXT = {
         "b_title": "Nowcast del PBI de Perú, {date}",
         "b_unchanged": "sin cambios", "b_up": "con un alza de {x} p.p.",
         "b_down": "con una baja de {x} p.p.",
-        "b_lead": "El nowcast (estimación en tiempo real) del crecimiento del PBI real de "
-                  "Perú en {q} se ubica en **{v}%** interanual (banda al {p}%: {lo} a {hi}), "
-                  "{verb} respecto al {date}.",
-        "b_part_data": "- {label}: {x} p.p. (el modelo pasó de {a} a {b}, peso {w})",
-        "b_part_weights": "- {label}: {x} p.p.{extra}",
-        "b_entered": " (ingresan: {names})",
-        "b_release": "{label} ({period})",
-        "b_releases": "\nPublicaciones que llegaron a los modelos en el periodo: {items}.",
-        "b_next_item": "{label} {period}, el {date}",
-        "b_next": "\nPróximas publicaciones: {items}.",
-        "b_gap": "\nCon este nowcast, la brecha del producto en {q} es de {gap}% del producto "
-                 "potencial y el crecimiento potencial, de {pot}% (modelo bayesiano de "
-                 "componentes no observados, preliminar).",
+        "b_lead": "**NowForecasting estima el crecimiento del PBI real de Perú en {q} en {v}% "
+                  "interanual** (banda al {p}%: {lo} a {hi}), {verb} respecto al {date}.",
+        "b_moved_h": "Qué lo movió",
+        "b_release": "{label}, {period} (publicado el {date}).",
+        "b_change": "Cambio del nowcast: {x} p.p.; el cuadro lo reparte por modelo.",
+        "b_norelease": "Ninguna publicación nueva llegó a los modelos; el cambio viene de la "
+                       "re-estimación.",
+        "b_outlook_h": "Perspectivas",
+        "b_annual": "Crecimiento del PBI: {a}% en {y} y {b}% en {y2} (trimestres publicados, "
+                    "nowcast y pronóstico).",
+        "b_fc_item": "{which}, {q}: {v}% (banda al 60%: {lo} a {hi}).",
+        "b_fc_next": "Próximo trimestre", "b_fc_four": "A cuatro trimestres",
+        "b_gap_h": "Brecha del producto",
+        "b_gap": "Brecha del producto en {q}: {gap}% del potencial ({band}modelo UC-SV).",
+        "b_gap_band": "banda al 68%: {lo} a {hi}; ",
+        "b_pot": "Crecimiento potencial en {q}: {pot}% interanual ({pot2}% en promedio en dos años).",
+        "b_hp": "Referencia, filtro HP: una brecha de {hp}% del potencial.",
+        "b_next_h": "Próximo",
+        "b_next_item": "{label}, {period}: {date}.",
+        "b_next_bulletin": "Próximo boletín: {date}.",
         "b_description": "Nowcast de {q}: {v}%, {verb}.",
     },
 }
@@ -417,13 +442,17 @@ def info_bin(info: float, n_bins: int) -> int:
 
 
 def bin_sigmas(run: Path, off):
-    """Two-piece-normal scales per information bin, exactly as the official artifact
+    """Two-piece-normal fits per information bin, exactly as the official artifact
     fits them (pipeline/lib/nowcast_artifact.py:official_from): the bin's newest
-    real-time residual pool, MLE. Guarded against the published sigmas.
+    real-time residual pool, MLE with the mode anchored at the point nowcast.
+    Guarded against the published mode and sigmas.
 
-    Returns ``(now, for_quarter)``: the live quarter's scales by bin, and a function
-    giving the scales a past quarter had in real time (its own pools)."""
-    from forecast.fan_mc import fit_tpn_mle
+    Returns ``(now, for_quarter)``: the live quarter's (sigma_left, sigma_right,
+    shift) by bin, shift = mode minus the point nowcast, zero under the anchor
+    (kept so the band code stays general; the anchored MLE is translation-
+    equivariant, so the scales hold for any reading of that bin), and a
+    function giving the fits a past quarter had in real time (its own pools)."""
+    from forecast.fan_mc import fit_tpn_anchored
     from nowcast.release_cycle import conditional_bands
 
     rc = pd.read_parquet(run / "domestic/peru_gdp/nowcasts.parquet")
@@ -441,17 +470,22 @@ def bin_sigmas(run: Path, off):
             if not cands:
                 continue
             pool = np.asarray(max(cands, key=lambda t: t[0])[1], float)
-            fit = fit_tpn_mle(float(off["value"]) + pool)
-            out[b] = ((float(fit["sigma_left"]), float(fit["sigma_right"])) if fit is not None
-                      else (float(np.std(pool)),) * 2)
+            fit = fit_tpn_anchored(float(off["value"]) + pool, float(off["value"]))
+            rms = float(np.sqrt(np.mean(pool ** 2)))
+            out[b] = ((float(fit["sigma_left"]), float(fit["sigma_right"]),
+                       float(fit["mode"]) - float(off["value"])) if fit is not None
+                      else (rms, rms, 0.0))
         return out
 
     out = for_quarter()
     b_now = int(off["information_bin"])
-    sl, sr = out[b_now]
-    if abs(sl - off["sigma_left"]) > 1e-3 or abs(sr - off["sigma_right"]) > 1e-3:
-        raise SystemExit(f"bin {b_now} sigmas ({sl:.4f}, {sr:.4f}) do not reproduce the "
-                         f"official ({off['sigma_left']}, {off['sigma_right']})")
+    sl, sr, sh = out[b_now]
+    mode = float(off["value"]) + sh
+    if (abs(sl - off["sigma_left"]) > 1e-3 or abs(sr - off["sigma_right"]) > 1e-3
+            or abs(mode - off["mode"]) > 1e-3):
+        raise SystemExit(f"bin {b_now} fit ({mode:.4f}, {sl:.4f}, {sr:.4f}) does not "
+                         f"reproduce the official ({off['mode']}, {off['sigma_left']}, "
+                         f"{off['sigma_right']})")
     return out, for_quarter
 
 
@@ -468,11 +502,11 @@ def previous_quarter(nc: pd.DataFrame, ref, sig_for, nb: int) -> dict | None:
     path = []
     for _, r in a.iterrows():
         b = info_bin(float(r.info_index), nb)
-        sl, sr = sig.get(b, sig[max(sig)])
+        sl, sr, sh = sig.get(b, sig[max(sig)])
         path.append({"date": str(pd.Timestamp(r.origin_date).date()),
                      "days_to_publication": int(r.days_to_publication),
                      "value": _r(r.y_hat), "info_index": _r(r.info_index),
-                     "band": {k: _r(v) for k, v in bands_at(float(r.y_hat), sl, sr).items()}})
+                     "band": {k: _r(v) for k, v in bands_at(float(r.y_hat) + sh, sl, sr).items()}})
     return {"quarter": str(per), "publication_date": str(pub.date()),
             "outcome": _r(float(a.y_true.dropna().iloc[0]), 3), "path": path}
 
@@ -495,11 +529,13 @@ def lead_profile(nc: pd.DataFrame, as_of) -> tuple[np.ndarray, np.ndarray]:
 def fan_ahead(off, as_of, pub, nc) -> list[dict]:
     """Where the nowcast itself can still go between today and publication.
 
-    An efficient nowcast is a martingale: centred on today's value, the variance of
-    its value on day d is Var_today(y) - Var_d(y), which GROWS to today's whole
-    outcome variance at publication (the nowcast becomes the outcome). Each side of
-    today's two-piece normal is scaled by sqrt(1 - (r(d) / r(today))^2), r being the
-    real-time RMSE profile by days to publication."""
+    For an efficient nowcast the variance of its value on day d is Var_today(y) -
+    Var_d(y), which GROWS to today's whole outcome variance at publication (the
+    nowcast becomes the outcome). Each side of today's two-piece normal is scaled by
+    k(d) = sqrt(1 - (r(d) / r(today))^2), r being the real-time RMSE profile by days
+    to publication; the centre moves from today's value to the mode in
+    proportion to the resolved variance share k(d)^2 (a no-op under the anchored
+    density, mode == value), so the fan ends on the published density."""
     leads, rmse = lead_profile(nc, as_of)
     r_now = float(np.interp(off["days_to_publication"], leads, rmse))
     t0 = pd.Timestamp(as_of)
@@ -510,7 +546,8 @@ def fan_ahead(off, as_of, pub, nc) -> list[dict]:
     for d in dates:
         lead = (d - pub).days
         k = np.sqrt(max(0.0, 1.0 - (float(np.interp(lead, leads, rmse)) / r_now) ** 2))
-        b = bands_at(float(off["value"]), k * off["sigma_left"], k * off["sigma_right"])
+        centre = float(off["value"]) + k * k * (float(off["mode"]) - float(off["value"]))
+        b = bands_at(centre, k * off["sigma_left"], k * off["sigma_right"])
         out.append({"date": str(d.date()), "days_to_publication": int(lead),
                     "rmse_profile": _r(float(np.interp(lead, leads, rmse))), "scale": _r(k),
                     **{kk: _r(v) for kk, v in b.items()}})
@@ -697,7 +734,8 @@ def load_var_fan(run: Path, as_of: str, quarter: str, value: float) -> pd.DataFr
     """The run's h = 0..7 BVAR fan (pipeline/stages/domestic.py:run_var_fan), or None.
 
     It must belong to this run's nowcast: same origin, h0 = the nowcast quarter, h0
-    median = the published value (the anchor is recentred on it)."""
+    median = the median of the published nowcast density (the anchor draws are its
+    stratified quantiles)."""
     f = run / "peru_gdp_var_fan.csv"
     if not f.exists():
         print(f"  [warn] {f.name} absent in {run.name}: no forecast fan")
@@ -710,6 +748,47 @@ def load_var_fan(run: Path, as_of: str, quarter: str, value: float) -> pd.DataFr
               f"{first['quarter']}, {first['median']:.3f}): no forecast fan")
         return None
     return t
+
+
+RAW_Q = REPO / "input" / "peru" / "quarterly_raw_spec3.parquet"   # NSA levels, S/ 2007
+
+
+def annual_growth(gdp: pd.Series, quarter: pd.Period, value: float,
+                  vfan: pd.DataFrame | None, raw: Path = RAW_Q,
+                  year: int | None = None) -> dict | None:
+    """Growth of real GDP in the nowcast quarter's calendar year, %, as officially
+    measured: the ratio of the year's summed NSA quarterly levels to the previous
+    year's. Published quarters enter as data; the nowcast quarter and any later
+    quarter of the year are the level four quarters earlier times exp(g/100), with g
+    the headline nowcast and the BVAR fan medians (both log YoY %, seasonally
+    adjusted: applying them to NSA levels is the approximation). None if the levels
+    are not this run's vintage or a needed fan quarter is missing."""
+    if not raw.exists():
+        print(f"  [warn] {raw.name} absent: no annual growth")
+        return None
+    lv = pd.read_parquet(raw)["pbiq"].dropna().astype(float)
+    lv.index = pd.PeriodIndex(pd.to_datetime(lv.index), freq="Q")
+    last = pd.Period(gdp.index.max(), freq="Q")
+    if lv.index.max() != last or quarter != last + 1:
+        print(f"  [warn] {raw.name} ends {lv.index.max()}, the run's GDP {last}: "
+              "no annual growth")
+        return None
+    g = {quarter: float(value)}
+    if vfan is not None:
+        g.update({pd.Period(str(r.quarter), freq="Q"): float(r.median)
+                  for r in vfan.itertuples() if r.h >= 1})
+    year = year or quarter.year            # a later year: every quarter to its Q4 from the fan
+    lv = lv.to_dict()
+    for q in pd.period_range(quarter, pd.Period(f"{year}Q4", freq="Q")):
+        if q not in g:
+            print(f"  [warn] no forecast for {q}: no annual growth")
+            return None
+        lv[q] = lv[q - 4] * np.exp(g[q] / 100.0)
+    cur = [pd.Period(f"{year}Q{i}", freq="Q") for i in range(1, 5)]
+    s1, s0 = sum(lv[q] for q in cur), sum(lv[q - 4] for q in cur)
+    return {"year": year, "value": _r(100.0 * (s1 / s0 - 1.0), 2),
+            "published": sum(q <= last for q in cur), "nowcast": str(quarter),
+            "forecast": sum(q > quarter for q in cur)}
 
 
 SCENARIO = None                                  # set by build(): the scenario payload
@@ -955,7 +1034,7 @@ def charts(data: dict, lang: str = "en") -> dict:
         pp = prev["path"]
         pv = lambda f: dense([(p["days_to_publication"], f(p)) for p in pp], 0, until=-1)
         bands += [{"cls": f"ch-band--prev{c}", "label": tx(lang, "prev_band", q=prev["quarter"], p=c),
-                   "step": True,
+                   "step": True, "edge": "dash" if c == PCT[-1] else "solid",
                    "segments": band_segments(pv(lambda p, c=c: p["band"][f"lo{c}"]),
                                              pv(lambda p, c=c: p["band"][f"hi{c}"]))}
                   for c in reversed(PCT)]              # widest first: narrower shades on top
@@ -970,10 +1049,11 @@ def charts(data: dict, lang: str = "en") -> dict:
         vlines.append({"i": ix(0, 0), "text": tx(lang, "vline_out", q=prev["quarter"])})
     now_dtp = day(path[-1]["date"])
     cur = lambda f: dense([(day(p["date"]), f(p)) for p in path], off_cur)
-    bands += [{"cls": f"ch-band--rt{c}", "label": tx(lang, "band", p=c), "segments": band_segments(
+    bands += [{"cls": f"ch-band--rt{c}", "label": tx(lang, "band", p=c),
+               "edge": "dash" if c == PCT[-1] else "solid", "segments": band_segments(
                   cur(lambda p, c=c: p["band"][f"lo{c}"]), cur(lambda p, c=c: p["band"][f"hi{c}"]))}
               for c in reversed(PCT)]
-    lines.append({"cls": "ch-line--accent", "label": tx(lang, "ensemble_q", q=qcur),
+    lines.append({"cls": "ch-line--now", "label": tx(lang, "ensemble_q", q=qcur),
                   "segments": segments(cur(lambda p: p["value"]))})
     lines.append({"cls": "ch-line--proj", "label": tx(lang, "carried"),
                   "segments": segments([path[-1]["value"] if ix(now_dtp) <= i else None
@@ -981,7 +1061,7 @@ def charts(data: dict, lang: str = "en") -> dict:
     notes = [{"i": ix(day(m["to"])), "y": m["after"], "n": m["n"], "text": move_label(m, lang)}
              for m in data["ledger"] if day(m["to"]) >= -D]
     ticks += ([] if prev else [ix(-D)]) + [ix(-60), ix(0)]   # the gap is too narrow for two labels
-    vlines += [{"i": ix(now_dtp), "text": tx(lang, "vline_today")},
+    vlines += [{"i": ix(now_dtp), "text": tx(lang, "vline_today", date=fdate(data["as_of"], lang, "day"))},
                {"i": ix(0), "text": tx(lang, "vline_out", q=qcur)}]
     allv = [v for ln in lines for sg in ln["segments"] for _, v in sg] + \
            [v for bd in bands for sg in bd["segments"] for _, lo_, hi_ in sg for v in (lo_, hi_)] + \
@@ -989,10 +1069,13 @@ def charts(data: dict, lang: str = "en") -> dict:
     out["path"] = {"x": x, "xtip": tip, "xticks": ticks, "y": yrange(allv, step=0.5),
                    "lines": lines, "bands": bands, "notes": notes, "points": points,
                    "vlines": vlines, "unit": "%",
+                   "region": {"i": ix(now_dtp)},          # not yet published: today onward
                    "aria": (tx(lang, "aria_path_prev", q=prev["quarter"]) if prev else "")
-                   + tx(lang, "aria_path", q=qcur)}
-    # the news strip: every weekly change of the current cycle, stacked by release
-    # group under the path (nowcast/news.py; the parts sum to the change exactly)
+                   + tx(lang, "aria_path", q=qcur, date=fdate(data["as_of"], lang, "day_long"))}
+    # 1b. the news chart, its own figure under the path (owner request, 2026-12-04):
+    #     every weekly change of the current cycle, stacked by release group
+    #     (nowcast/news.py; the parts sum to the change exactly), on the current
+    #     cycle's own day axis (120 days to publication) with a zero line
     bars = []
     for m in data["ledger"]:
         if not m.get("news") or day(m["to"]) < -D:
@@ -1000,7 +1083,7 @@ def charts(data: dict, lang: str = "en") -> dict:
         agg = {k: 0.0 for k in STRIP_KEYS}
         for it in m["news"]:
             agg[it["key"]] += it["value"]
-        bars.append({"i": ix(day(m["to"])), "n": m["n"], "total": m["delta"],
+        bars.append({"i": D + day(m["to"]), "n": m["n"], "total": m["delta"],
                      "parts": [{"key": k, "v": round(v, 3)} for k, v in agg.items() if abs(v) >= 5e-4],
                      "items": [{"label": it["label"], "v": it["value"], "key": it["key"]}
                                for it in m["news"]]})
@@ -1008,13 +1091,22 @@ def charts(data: dict, lang: str = "en") -> dict:
         reach = max(max(sum(q["v"] for q in b["parts"] if q["v"] > 0),
                         -sum(q["v"] for q in b["parts"] if q["v"] < 0)) for b in bars)
         stp = 0.25 if reach <= 1.5 else 0.5 if reach <= 3 else 1.0
+        lim = stp * max(1, int(np.ceil(reach / stp - 1e-9)))
+        k = int(round(lim / stp))
         used = {q["key"] for b in bars for q in b["parts"]}
-        out["path"]["strip"] = {"frac": 0.3, "lim": stp * max(1, int(np.ceil(reach / stp - 1e-9))),
-                                "label": tx(lang, "strip_label"),
-                                "keys": [{"key": k, "label": STRIP_NAME[lang][k]}
-                                         for k in STRIP_KEYS if k in used],
-                                "bars": bars}
-        out["path"]["aria"] += tx(lang, "aria_strip")
+        nx = D + 1
+        out["news"] = {
+            "x": x[off_cur:off_cur + nx], "xtip": tip[off_cur:off_cur + nx],
+            "xticks": [0, D - 60, D], "y": [-lim, lim], "unit": "",
+            "bars": {"lim": lim, "ticks": [round(j * stp, 4) for j in range(k, -k - 1, -1)],
+                     "label": tx(lang, "strip_label"),
+                     "total_label": tx(lang, "news_total"),
+                     "keys": [{"key": kk, "label": STRIP_NAME[lang][kk]}
+                              for kk in STRIP_KEYS if kk in used],
+                     "bars": bars},
+            "vlines": [{"i": D + now_dtp, "text": tx(lang, "vline_today", date=fdate(data["as_of"], lang, "day"))},
+                       {"i": D, "text": tx(lang, "vline_out", q=qcur)}],
+            "aria": tx(lang, "aria_news", q=qcur)}
     # 2. GDP growth: recent quarters and the nowcast with its headline band
     hist = data["history"][-12:]
     n = data["nowcast"]
@@ -1041,7 +1133,11 @@ def charts(data: dict, lang: str = "en") -> dict:
             tx(lang, "tip_fc0", q=r["quarter"]) if r["h"] == 0
             else tx(lang, "tip_fc", q=r["quarter"], h=r["h"]) for r in rows]
         pad = [None] * (k - 1)
+        # drawn in the style of the site's illustrative fan (partials/fig-fan.html):
+        # shaded forecast region from the last outcome, accent fan with drawn edges
+        # (outer dashed) and end labels; the nowcast in its own colour
         bands = [{"cls": f"ch-band--fc{c}", "label": tx(lang, "band", p=c),
+                  "edge": "dash" if c == PCT[-1] else "solid", "endlabel": f"{c}%",
                   "segments": band_segments(pad + [last] + [r[f"lo{c}"] for r in rows],
                                             pad + [last] + [r[f"hi{c}"] for r in rows])}
                  for c in reversed(PCT)]
@@ -1054,17 +1150,22 @@ def charts(data: dict, lang: str = "en") -> dict:
             "lines": [{"cls": "ch-line--ink", "label": tx(lang, "gdp_growth"),
                        "segments": segments([h["gdp_yoy"] for h in hist] + [None] * len(rows))},
                       # the nowcast: drawn as a segment, read through its point
-                      {"cls": "ch-line--accent", "label": tx(lang, "nowcast_q", q=h0["quarter"]),
+                      {"cls": "ch-line--now", "label": tx(lang, "nowcast_q", q=h0["quarter"]),
                        "notip": True, "segments": [[[k - 1, last], [k, h0["median"]]]]},
                       {"cls": "ch-line--fc", "label": tx(lang, "fc_median"), "tipfrom": k + 1,
+                       "endlabel": tx(lang, "fc_end_median"),
                        "segments": segments([None] * k + [r["median"] for r in rows])}],
             "bands": bands,
+            "region": {"i": k - 1, "before": tx(lang, "fc_hist"), "after": tx(lang, "fc_fore")},
+            "right": 4.8,
             "points": [{"i": k, "y": h0["median"], "label": tx(lang, "nowcast_q", q=h0["quarter"]),
-                        "dy": -1.2, "anchor": "start",
+                        "dy": -1.3, "cls": "series__point--now",
+                        "tipband": "rt",          # tooltip: the bands at this quarter are the nowcast's (blue)
+                        "lcls": "ch-label--now ch-label--strong",
                         "text": tx(lang, "nowcast_point", v=num(h0["median"], lang))}],
             "unit": "%", "zero": True,
             "aria": tx(lang, "aria_fc", n=k, q=rows[-1]["quarter"], q0=h0["quarter"])}
-    # 3-4. output gap and potential growth (UC), from 2000 to the nowcast quarter
+    # 3-4. output gap and potential growth (UC), from 1995 to the nowcast quarter
     if "gap" in data:
         g = data["gap"]
         hist = [h for h in g["history"] if h["quarter"] >= GAP_SINCE]
@@ -1076,16 +1177,33 @@ def charts(data: dict, lang: str = "en") -> dict:
             lo = [h[field]["lo68"] for h in hist] + [None]
             hi = [h[field]["hi68"] for h in hist] + [None]
             nb = g["nowcast"][now_field]
+            # benchmark: HP (lambda 1600) on the same extended sample, through the
+            # nowcast quarter (products/uc_gap.py); absent in older UC payloads
+            hp = ([h.get(f"hp_{field}") for h in hist] + [g["nowcast"].get(f"hp_{now_field}")]
+                  if "benchmark" in g else [None] * len(xs))
             covid = [i for i, q in enumerate(xs) if q[:4] in ("2020", "2021")]
             visible = [v for i, v in enumerate(lo + hi + med) if v is not None
-                       and (i % len(xs)) not in covid] + [nb["lo68"], nb["hi68"]]
+                       and (i % len(xs)) not in covid] + [nb["lo68"], nb["hi68"]] + \
+                      [v for i, v in enumerate(hp) if v is not None and i not in covid]
             y0, y1 = yrange(visible, pad=0.05, step=1.0 if key == "potential" else 2.0)
-            off = [i for i in covid if med[i] is not None and not (y0 <= med[i] <= y1)]
+            # COVID quarters flagged off scale against the range of the shortest
+            # preset window without them, so zoomed windows are not flattened by 2020
+            k0 = max(0, len(xs) - 4 * min(GAP_PRESETS) - 1)
+            near = [v for i in range(k0, len(xs)) if i not in covid
+                    for v in (lo[i], hi[i], med[i], hp[i]) if v is not None] + [nb["lo68"], nb["hi68"]]
+            n0, n1 = yrange(near, pad=0.05, step=1.0 if key == "potential" else 2.0)
+            off = [i for i in covid if med[i] is not None and not (n0 <= med[i] <= n1)]
             out[key] = {"x": xs, "xticks": [i for i, q in enumerate(xs)
-                                            if q.endswith("Q1") and int(q[:4]) % 4 == 0],
+                                            if q.endswith("Q1") and int(q[:4]) % 5 == 0],
+                        "presets": GAP_PRESETS,
                         "y": [y0, y1], "clip": True,
-                        "bands": [{"cls": "ch-band--inner", "segments": band_segments(lo, hi)}],
-                        "lines": [{"cls": "ch-line--accent",
+                        "bands": [{"cls": "ch-band--inner", "edge": "solid",
+                                   "segments": band_segments(lo, hi)}],
+                        "region": {"i": len(xs) - 2},     # the nowcast quarter, unpublished
+                        "lines": ([{"cls": "ch-line--context", "label": tx(lang, "hp_bench"),
+                                    "segments": segments(hp)}] if any(v is not None for v in hp)
+                                  else []) +
+                                 [{"cls": "ch-line--accent",
                                    "label": name,
                                    "segments": segments(med)}],
                         "points": [{"i": len(xs) - 1, "y": nb["median"], "lo": nb["lo68"],
@@ -1099,7 +1217,7 @@ def charts(data: dict, lang: str = "en") -> dict:
     acc = data["accuracy"]
     xs = [f"{a['days_to_publication']}" for a in acc]
     lines = []
-    stroke = {COMBO: "ch-line--accent", **STROKE}
+    stroke = {COMBO: "ch-line--now", **STROKE}
     shown = [m for m in data["models"] if m["id"] != "Q-AR"]          # Q-AR adds clutter, not news
     for m in sorted(shown, key=lambda m: m["id"] == COMBO):            # headline drawn last, on top
         seg = segments([a.get(m["id"]) for a in acc])
@@ -1132,14 +1250,16 @@ def build(run: Path, uc_path: Path | None, window_days: int,
     global COMBO
     COMBO = str(off["adaptive_name"])
     news = load_news(run)
-    vfan = load_var_fan(run, str(off["as_of"])[:10], str(off["quarter"]), off["value"])
+    from scenario.browser import tpn_quantile
+    vfan = load_var_fan(run, str(off["as_of"])[:10], str(off["quarter"]),
+                        tpn_quantile(0.5, off["mode"], off["sigma_left"], off["sigma_right"]))
     global SCENARIO
     SCENARIO = load_scenario(run, vfan)
     members = [m.strip() for m in str(off["members"]).split("+")]
     delays = leader_delays(members)
     quarter = pd.Period(str(off["quarter"]), freq="Q")
     as_of = str(off["as_of"])[:10]
-    lo, hi = headline_band(off["value"], off["sigma_left"], off["sigma_right"])
+    lo, hi = headline_band(off["mode"], off["sigma_left"], off["sigma_right"])
     pub = quarter.to_timestamp(how="end").normalize() + pd.Timedelta(days=GDP_DELAY_DAYS)
 
     ref, path, recon_err = quarter_path(nc, wtab, members)
@@ -1149,8 +1269,8 @@ def build(run: Path, uc_path: Path | None, window_days: int,
     # real-time 30/60/90 bands along the path: each reading with its own bin's scales
     sig, sig_for = bin_sigmas(run, off)
     for p in path:
-        sl, sr = sig[info_bin(p["info_index"], META.ADAPTIVE["n_bins"])]
-        p["band"] = {k: _r(v) for k, v in bands_at(p["value"], sl, sr).items()}
+        sl, sr, sh = sig[info_bin(p["info_index"], META.ADAPTIVE["n_bins"])]
+        p["band"] = {k: _r(v) for k, v in bands_at(p["value"] + sh, sl, sr).items()}
     b_now = path[-1]["band"]
     if abs(b_now[f"lo{HEAD}"] - lo) > 1e-2 or abs(b_now[f"hi{HEAD}"] - hi) > 1e-2:
         raise SystemExit(f"path band at today does not match the official {HEAD}% band")
@@ -1176,6 +1296,8 @@ def build(run: Path, uc_path: Path | None, window_days: int,
     hist = gdp[gdp.index >= gdp.index.max() - pd.DateOffset(years=5)]
     history = [{"quarter": q_label(ix), "gdp_yoy": _r(v, 2)} for ix, v in hist.items()]
     gap = json.loads(Path(uc_path).read_text()) if uc_path is not None else None
+    annual = annual_growth(gdp, quarter, float(off["value"]), vfan)
+    annual_next = annual_growth(gdp, quarter, float(off["value"]), vfan, year=quarter.year + 1)
 
     def localized(lang: str) -> dict:
         """The page data in one language: same numbers, the language's strings."""
@@ -1217,6 +1339,10 @@ def build(run: Path, uc_path: Path | None, window_days: int,
             "record": record,
             "history": history,
         }
+        if annual is not None:
+            out["annual"] = annual
+        if annual_next is not None:
+            out["annual_next"] = annual_next
         if gap is not None:
             out["gap"] = gap
         if vfan is not None:
@@ -1266,13 +1392,104 @@ def bulletin_name(as_of: str, lang: str) -> str:
     return f"{as_of}.md" if lang == LANGS[0] else f"{as_of}.{lang}.md"
 
 
-def write_site(datas: dict[str, dict], site: Path) -> list[Path]:
-    """Page data per language; the open data API (JSON, CSV) once, from English."""
+# Publication policy (owner decisions, 2026-12-05): the public downloads are the
+# nowcast + forecast path with its 30/60/90% bands, the monthly and quarterly data the
+# models read, their dictionary and the methodology note (served by the site itself).
+# Every public file carries the project's name: nowforecasting_<country>_<content>.
+OPEN = {"forecast": "nowforecasting_peru_forecast.csv",
+        "monthly": "nowforecasting_peru_monthly.csv",
+        "quarterly": "nowforecasting_peru_quarterly.csv",
+        "dictionary": "nowforecasting_peru_dictionary.csv"}
+PUBLIC_FILE = OPEN["forecast"]
+RETIRED = ("latest.json", "nowcast_path.csv", "nowcast_fan.csv", "models.csv",
+           "accuracy.csv", "gdp_quarterly.csv", "output_gap.csv", "forecast_fan.csv",
+           "nowcast_forecast.csv")
+# third-party series the models read but the site may not redistribute
+OPEN_EXCLUDED = {
+    "vix": "Cboe Volatility Index (FRED VIXCLS): Cboe copyright, redistribution not permitted",
+    "embig_per": "J.P. Morgan EMBIG spread, Peru: proprietary index (disseminated by BCRP)",
+    "embig_lac": "J.P. Morgan EMBIG spread, Latin America: proprietary index (disseminated by BCRP)",
+}
+TRANSFORM_TEXT = {"yoy": "year-on-year log growth, %", "mom_ann": "month-on-month log growth, annualised, %",
+                  "qoq_ann": "quarter-on-quarter log growth, annualised, %", "none": "as published"}
+
+
+def open_data(run: Path, as_of: str) -> dict[str, pd.DataFrame]:
+    """The monthly and quarterly panels of a run as the models read them (the
+    run's own snapshot, data/peru_gdp/), minus OPEN_EXCLUDED, and their dictionary."""
+    from targets import peru_gdp as tgt
+
+    m = pd.read_parquet(run / "data/peru_gdp/monthly.parquet")
+    m.index = pd.to_datetime(m.index)
+    q = pd.read_parquet(run / "data/peru_gdp/quarterly.parquet")[["g_pbiq"]]
+    q.index = pd.to_datetime(q.index)
+    sa = pd.read_parquet(tgt.PROCESSED_DIR / "quarterly_sa_spec3.parquet")[["pbiq"]]
+    sa.index = pd.to_datetime(sa.index)
+    q = sa.rename(columns={"pbiq": "gdp_sa"}).join(q.rename(columns={"g_pbiq": "gdp_yoy"}), how="outer")
+    q = q.loc[q.index >= m.index.min()].dropna(how="all")
+    mm = pd.read_csv(tgt.PROCESSED_DIR / "metadata_map_spec3.csv").set_index("column")
+    by_src = mm.reset_index().set_index("source_variable")
+    rows = []
+    for c in m.columns:
+        if c in OPEN_EXCLUDED:
+            continue
+        if c in mm.index:
+            r = mm.loc[c]
+            sa_txt = "seasonally adjusted (X-13ARIMA-SEATS), " if int(r["need_sa"]) else ""
+            rows.append({"column": c, "frequency": "M", "label": r["label"], "source": r["source"],
+                         "source_unit": r["unit"], "values": sa_txt + TRANSFORM_TEXT.get(r["transform"], r["transform"]),
+                         "release_lag_days": int(r["publication_delay_days"]), "group": r["group"]})
+            continue
+        base = {**tgt.NSA_LEVELS, **tgt.SECTOR_LEVELS}.get(c)
+        if c in tgt.INEI_NSA_LEVELS or c.startswith("inei_"):
+            what = "electricity production" if "elec" in c else "domestic cement consumption"
+            rows.append({"column": c, "frequency": "M", "label": f"INEI flash: {what}",
+                         "source": "INEI", "source_unit": "GWh" if "elec" in c else "Thousands of tons",
+                         "values": ("level, not seasonally adjusted" if c.startswith("nsa_")
+                                    else "year-on-year growth, %"),
+                         "release_lag_days": tgt.INEI_FLASH_DELAY_DAYS, "group": "Sectoral activity"})
+        elif base is not None and base in by_src.index:
+            r = by_src.loc[base]
+            vals = ("level, seasonally adjusted (X-13ARIMA-SEATS)" if c.endswith("_sa")
+                    else "level as published" if c.startswith("lvl_")
+                    else "level, not seasonally adjusted")
+            rows.append({"column": c, "frequency": "M", "label": r["label"], "source": r["source"],
+                         "source_unit": r["unit"], "values": vals,
+                         "release_lag_days": int(r["publication_delay_days"]), "group": r["group"]})
+        elif c == "g_pbim_yoy":
+            r = by_src.loc["pbim"]
+            rows.append({"column": c, "frequency": "M", "label": r["label"], "source": r["source"],
+                         "source_unit": r["unit"], "values": "year-on-year log growth, %",
+                         "release_lag_days": int(r["publication_delay_days"]), "group": r["group"]})
+        else:
+            raise SystemExit(f"open data: no dictionary entry for monthly column {c!r}")
+    rq = mm.loc["g_pbiq"]
+    rows += [{"column": "gdp_sa", "frequency": "Q", "label": "Real GDP", "source": rq["source"],
+              "source_unit": rq["unit"], "values": "level, seasonally adjusted (X-13ARIMA-SEATS)",
+              "release_lag_days": int(rq["publication_delay_days"]), "group": rq["group"]},
+             {"column": "gdp_yoy", "frequency": "Q", "label": "Real GDP growth (the nowcast target)",
+              "source": rq["source"], "source_unit": "%", "values": "year-on-year log growth of gdp_sa, %",
+              "release_lag_days": int(rq["publication_delay_days"]), "group": rq["group"]}]
+    cols = [c for c in m.columns if c not in OPEN_EXCLUDED]
+    monthly = m[cols].copy()
+    monthly.index = monthly.index.strftime("%Y-%m")
+    monthly.index.name = "month"
+    quarterly = q.copy()
+    quarterly.index = quarterly.index.to_period("Q").astype(str)
+    quarterly.index.name = "quarter"
+    dic = pd.DataFrame(rows).assign(as_of=as_of)
+    return {"monthly": monthly.round(4), "quarterly": quarterly.round(4), "dictionary": dic}
+
+
+def write_site(datas: dict[str, dict], site: Path, run: Path | None = None) -> list[Path]:
+    """Page data per language; the public files (``OPEN``: the forecast from English,
+    and, given the run, its monthly and quarterly data with their dictionary); the
+    scenario payload the page's tool fetches."""
     written = []
     data = datas[LANGS[0]]
     dd = site / "data" / "nowcast"
     api = site / "static" / "data" / "nowcast"
-    (api / "vintages").mkdir(parents=True, exist_ok=True)
+    api.mkdir(parents=True, exist_ok=True)
     dd.mkdir(parents=True, exist_ok=True)
 
     def dump(path: Path, obj):
@@ -1281,24 +1498,28 @@ def write_site(datas: dict[str, dict], site: Path) -> list[Path]:
 
     for lang, d in datas.items():
         dump(dd / data_name(lang), d)
-    dump(api / "latest.json", data)
-    dump(api / "vintages" / f"{data['as_of']}.json", data)
+    # files of the former open-data API are withdrawn, not left stale
+    for name in RETIRED:
+        (api / name).unlink(missing_ok=True)
+    shutil.rmtree(api / "vintages", ignore_errors=True)
 
-    def csv(name, frame):
-        p = api / name
+    if "forecast" in data:
+        # ``central``: at h = 0 the nowcast, the MODE of its anchored density (its
+        # bands are highest-density intervals around it); from h = 1 the median of
+        # the BVAR draws (central bands). Not "median" throughout: under the
+        # anchored two-piece normal the nowcast's median lies below its mode.
+        cols = ["quarter", "h", "kind", "central"] + [k for p in PCT for k in (f"lo{p}", f"hi{p}")]
+        frame = pd.DataFrame(data["forecast"]["rows"]).rename(columns={"median": "central"})
+        frame["kind"] = np.where(frame["h"] == 0, "nowcast", "forecast")
+        frame = frame[cols].assign(origin=data["as_of"])
+        p = api / PUBLIC_FILE
         frame.to_csv(p, index=False)
         written.append(p)
-
-    rows = []
-    for p in data["path"]:
-        rows.append({"origin_date": p["date"], "quarter": data["nowcast"]["quarter"],
-                     "nowcast": p["value"], **p["band"], "information_index": p["info_index"],
-                     **{f"member_{k}": v for k, v in p["members"].items()}})
-    csv("nowcast_path.csv", pd.DataFrame(rows))
-    csv("nowcast_fan.csv", pd.DataFrame(data["fan"]).assign(quarter=data["nowcast"]["quarter"]))
-    csv("models.csv", pd.DataFrame(data["models"]).drop(columns=["description"]))
-    csv("accuracy.csv", pd.DataFrame(data["accuracy"]))
-    csv("gdp_quarterly.csv", pd.DataFrame(data["history"]))
+    if run is not None:
+        for key, frame in open_data(run, data["as_of"]).items():
+            p = api / OPEN[key]
+            frame.to_csv(p, index=key != "dictionary")
+            written.append(p)
     if SCENARIO is not None:
         p = api / "scenario.json"                  # fetched by the page on demand
         p.write_text(json.dumps(SCENARIO, separators=(",", ":")))
@@ -1307,74 +1528,135 @@ def write_site(datas: dict[str, dict], site: Path) -> list[Path]:
         js.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(SCENARIO_ENGINE, js)
         written.append(js)
-        fan = pd.DataFrame(SCENARIO["fan"])
-        csv("forecast_fan.csv", fan.assign(origin=data["as_of"], model=SCENARIO.get("model", "BVAR")))
-    if "gap" in data:
-        g = data["gap"]
-        csv("output_gap.csv", pd.DataFrame([{
-            "quarter": h["quarter"], "gdp_yoy": h["gdp_yoy"],
-            "gap": h["gap"]["median"], "gap_lo68": h["gap"]["lo68"], "gap_hi68": h["gap"]["hi68"],
-            "potential_yoy": h["potential_yoy"]["median"],
-            "potential_lo68": h["potential_yoy"]["lo68"],
-            "potential_hi68": h["potential_yoy"]["hi68"]} for h in g["history"]]))
     return written
 
 
 def write_bulletin(data: dict, site: Path, lang: str = "en") -> Path:
-    """A snapshot post: numbers frozen in front matter, prose generated from them."""
+    """A snapshot post for the media: numbers frozen in front matter (headline, annual
+    growth, the forecast table, the gap, the frozen forecast chart, the share card),
+    prose generated from them."""
     n, c = data["nowcast"], data["change"]
     if abs(c["delta"] or 0) < 0.005:
         verb = tx(lang, "b_unchanged")
     else:
         verb = tx(lang, "b_up" if c["delta"] > 0 else "b_down", x=num(abs(c["delta"]), lang))
     title = tx(lang, "b_title", date=fdate(data["as_of"], lang, "long"))
-    lines = [tx(lang, "b_lead", q=n["quarter"], v=num(n["value"], lang),
-                p=n["level"], lo=num(n[f"lo{n['level']}"], lang),
-                hi=num(n[f"hi{n['level']}"], lang), verb=verb,
-                date=fdate(c["from"], lang, "day_long"))]
-    if c["parts"]:
-        for p in c["parts"]:
-            if p["kind"] == "data":
-                lines.append(tx(lang, "b_part_data", label=p["label"],
-                                x=num(p["value"], lang, sign=True, minus=True),
-                                a=num(p["member_from"], lang), b=num(p["member_to"], lang),
-                                w=num(p["weight"], lang)))
-            else:
-                extra = (tx(lang, "b_entered", names=", ".join(p["entered"]))
-                         if p.get("entered") else "")
-                lines.append(tx(lang, "b_part_weights", label=p["label"],
-                                x=num(p["value"], lang, sign=True, minus=True), extra=extra))
-    if c["releases"]:
-        rel = "; ".join(tx(lang, "b_release", label=r["label"], period=r["period"])
-                        for r in c["releases"])
-        lines.append(tx(lang, "b_releases", items=rel))
-    nxt = data["clock"]["upcoming"][:3]
+    m1 = lambda x: num(x, lang, nd=1, minus=True)                   # noqa: E731
+    lead = tx(lang, "b_lead", q=n["quarter"], v=num(n["value"], lang),
+              p=n["level"], lo=m1(n[f"lo{n['level']}"]), hi=m1(n[f"hi{n['level']}"]),
+              verb=verb, date=fdate(c["from"], lang, "day_long"))
+    an, an2 = data.get("annual"), data.get("annual_next")
+    # sections in reading order; the template puts the parts table after "moved", the
+    # frozen chart and forecast table after "outlook" (layouts/nowcast/single.html)
+    moved = [tx(lang, "b_release", label=r["label"], period=r["period"],
+                date=fdate(r["date"], lang, "day_long")) for r in c["releases"]]
+    moved.append(tx(lang, "b_change", x=num(c["delta"] or 0.0, lang, sign=True, minus=True))
+                 if c["releases"] else tx(lang, "b_norelease"))
+    sections = [{"id": "moved", "h": tx(lang, "b_moved_h"), "items": moved}]
+    fc_rows = (data.get("forecast") or {}).get("rows", [])
+    fwd = [r for r in fc_rows if r["h"] >= 1]
+    outlook = []
+    if an and an2:
+        outlook.append(tx(lang, "b_annual", a=m1(an["value"]), y=an["year"],
+                          b=m1(an2["value"]), y2=an2["year"]))
+    for which, r in (("b_fc_next", fwd[0] if fwd else None),
+                     ("b_fc_four", fwd[3] if len(fwd) >= 4 else None)):
+        if r:
+            outlook.append(tx(lang, "b_fc_item", which=tx(lang, which), q=r["quarter"],
+                              v=m1(r["median"]), lo=m1(r["lo60"]), hi=m1(r["hi60"])))
+    if outlook or fc_rows:                      # the chart and table hang off this section
+        sections.append({"id": "outlook", "h": tx(lang, "b_outlook_h"), "items": outlook})
+    g = data["gap"]["nowcast"] if "gap" in data else None
+    if g:
+        sg = lambda x: num(x, lang, nd=1, sign=True, minus=True)      # noqa: E731
+        gb = g["gap"]
+        band = (tx(lang, "b_gap_band", lo=sg(gb["lo68"]), hi=sg(gb["hi68"]))
+                if gb.get("lo68") is not None and gb.get("hi68") is not None else "")
+        gap = [tx(lang, "b_gap", q=n["quarter"], gap=sg(gb["median"]), band=band),
+               tx(lang, "b_pot", q=n["quarter"], pot=m1(g["potential_yoy"]["median"]),
+                  pot2=m1(g.get("potential_2y", g["potential_yoy"])["median"]))]
+        if g.get("hp_gap") is not None:
+            gap.append(tx(lang, "b_hp", hp=sg(g["hp_gap"])))
+        sections.append({"id": "gap", "h": tx(lang, "b_gap_h"), "items": gap})
+    nxt = [tx(lang, "b_next_item", label=r["label"], period=r["period"],
+              date=fdate(r["date"], lang, "day_long")) for r in data["clock"]["upcoming"][:3]]
+    if data.get("next_update"):
+        nxt.append(tx(lang, "b_next_bulletin", date=fdate(data["next_update"], lang, "day_long")))
     if nxt:
-        lines.append(tx(lang, "b_next", items="; ".join(
-            tx(lang, "b_next_item", label=r["label"], period=r["period"],
-               date=fdate(r["date"], lang, "day")) for r in nxt)))
-    if "gap" in data:
-        g = data["gap"]["nowcast"]
-        lines.append(tx(lang, "b_gap", q=n["quarter"],
-                        gap=num(g["gap"]["median"], lang, sign=True, minus=True),
-                        pot=num(g["potential_yoy"]["median"], lang)))
+        sections.append({"id": "next", "h": tx(lang, "b_next_h"), "items": nxt})
+    card = f"images/brand/nowforecasting_card_{data['as_of']}{'' if lang == LANGS[0] else '.' + lang}.png"
     fm = {
         "title": title, "date": data["as_of"], "draft": False,
         "description": tx(lang, "b_description", q=n["quarter"], v=num(n["value"], lang),
-                          verb=verb),
+                          verb=verb).replace("..", "."),        # "p.p." ends the verb in Spanish
+        "image": card,                                  # the share card (products/brand.py)
         # the level is stored with the bands, so the template prints the bulletin's own
         # (older bulletins carry lo68/hi68 and no level: the template reads them as 68)
         "nowcast": {k: n[k] for k in ("quarter", "value", "level",
                                       *(f"{s}{p}" for p in PCT for s in ("lo", "hi")),
                                       "days_to_publication", "information_index")},
         "change": {k: c[k] for k in ("from", "to", "before", "after", "delta")},
+        "annual": [a for a in (an, an2) if a],
+        "forecast": [{"quarter": r["quarter"], "h": r["h"], "central": r["median"],
+                      "lo60": r["lo60"], "hi60": r["hi60"], "lo90": r["lo90"], "hi90": r["hi90"]}
+                     for r in fc_rows[:5]],
+        "chart": data.get("charts", {}).get("forecast"),
+        "gap": ({"quarter": n["quarter"], **{k: g["gap"].get(k) for k in ("median", "lo68", "hi68")},
+                 "potential_yoy": g["potential_yoy"]["median"],
+                 "potential_2y": g.get("potential_2y", {}).get("median"),
+                 "hp_gap": g.get("hp_gap")} if g else None),
+        "sections": sections,
+        "next_update": data.get("next_update"),
         "parts": c["parts"], "releases": c["releases"], "run_id": data["run_id"],
     }
     path = site / "content" / "nowcast" / "bulletins" / bulletin_name(data["as_of"], lang)
     path.parent.mkdir(parents=True, exist_ok=True)
-    body = "\n".join(lines) + "\n"
+    body = lead + "\n"
     path.write_text("---\n" + json.dumps(fm, indent=1, ensure_ascii=False) + "\n---\n\n" + body)
     return path
+
+
+SITE_URL = "https://renatovassallo.github.io"
+SOCIAL = REPO / "output" / "social"             # git-ignored: drafts to paste, never posted
+
+
+def social_post(data: dict, lang: str = "en") -> str:
+    """The LinkedIn draft of a bulletin, from its numbers (pasted by hand with its card)."""
+    n, c = data["nowcast"], data["change"]
+    d = c["delta"] or 0.0
+    es = lang == "es"
+    verb = (("sin cambios" if es else "unchanged") if abs(d) < 0.005 else
+            (f"{'+' if d > 0 else '−'}{num(abs(d), lang)} {'p.p.' if es else 'pp'}"))
+    an, an2 = data.get("annual"), data.get("annual_next")
+    url = f"{SITE_URL}/{'es/' if es else ''}nowcast/bulletins/{data['as_of']}/"
+    rel = "; ".join(f"{r['label']} ({r['period']})" for r in c["releases"]) or \
+        ("ninguna; re-estimación" if es else "none; re-estimation")
+    nxt = "; ".join(f"{r['label']} ({fdate(r['date'], lang, 'day')})"
+                    for r in data["clock"]["upcoming"][:3])
+    lo, hi = num(n[f"lo{n['level']}"], lang, nd=1), num(n[f"hi{n['level']}"], lang, nd=1)
+    if es:
+        lines = [f"Nowcast del PBI de Perú | {fdate(data['as_of'], lang, 'long')}", "",
+                 f"NowForecasting estima el crecimiento del PBI real de Perú en {n['quarter']} en "
+                 f"{num(n['value'], lang)}% interanual (banda al {n['level']}%: {lo} a {hi}); "
+                 f"cambio desde el {fdate(c['from'], lang, 'day')}: {verb}."]
+        if an:
+            lines.append(f"Con el pronóstico: {num(an['value'], lang, nd=1)}% en {an['year']}"
+                         + (f" y {num(an2['value'], lang, nd=1)}% en {an2['year']}." if an2 else "."))
+        lines += [f"Qué lo movió: {rel}.", f"Próximas publicaciones: {nxt}.", "",
+                  f"Boletín, gráficos y datos abiertos: {url}", "",
+                  "#Perú #PBI #Nowcasting #Macroeconomía #Pronósticos"]
+    else:
+        lines = [f"Peru GDP nowcast | {fdate(data['as_of'], lang, 'long')}", "",
+                 f"NowForecasting puts Peru's real GDP growth in {n['quarter']} at "
+                 f"{num(n['value'], lang)}% year on year ({n['level']}% band: {lo} to {hi}); "
+                 f"change since {fdate(c['from'], lang, 'day')}: {verb}."]
+        if an:
+            lines.append(f"Including the forecast: {num(an['value'], lang, nd=1)}% in {an['year']}"
+                         + (f" and {num(an2['value'], lang, nd=1)}% in {an2['year']}." if an2 else "."))
+        lines += [f"What moved it: {rel}.", f"Next releases: {nxt}.", "",
+                  f"Bulletin, charts and open data: {url}", "",
+                  "#Peru #GDP #Nowcasting #Macroeconomics #Forecasting"]
+    return "\n".join(lines).replace("p.p..", "p.p.") + "\n"
 
 
 def main(argv=None):
@@ -1387,9 +1669,18 @@ def main(argv=None):
     a = ap.parse_args(argv)
     run = (RUNS / a.run).resolve()
     datas = build(run, a.uc, a.window_days)
-    files = write_site(datas, a.site)
+    files = write_site(datas, a.site, run)
     if not a.no_bulletin:
         files += [write_bulletin(d, a.site, lang) for lang, d in datas.items()]
+        from products import brand                      # the bulletin's share card
+        out = a.site / "static" / "images" / "brand"
+        out.mkdir(parents=True, exist_ok=True)
+        files += [brand.write_card(out, d, lang) for lang, d in datas.items()]
+        SOCIAL.mkdir(parents=True, exist_ok=True)
+        for lang, d in datas.items():                   # outside the site: drafts only
+            f = SOCIAL / f"linkedin_{d['as_of']}.{lang}.txt"
+            f.write_text(social_post(d, lang))
+            print("    draft", f.relative_to(REPO))
     data = datas[LANGS[0]]
     n = data["nowcast"]
     print(f"[site] {run.name}: {n['quarter']} = {n['value']:.2f}% "

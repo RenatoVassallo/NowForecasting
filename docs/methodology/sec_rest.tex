@@ -1,0 +1,56 @@
+\section{Assumptions and limitations}\label{sec:limits}
+
+\begin{enumerate}
+  \item \emph{Pseudo real time.} Back-tests use revised data and scalar
+  publication lags; only the seasonal factors of the level models are real
+  time. Accuracy measured this way probably overstates what was attainable
+  with first releases.
+  \item \emph{Model selection.} Members and the combination rule were chosen
+  on the same sample on which they are scored; the members are judged
+  prospectively from 2026Q4.
+  \item \emph{Pandemic.} Members treat 2020 and 2021 differently (exclusion,
+  masking in estimation, volatility scaling); all exclude them from scoring and
+  from band pools.
+  \item \emph{Partial quarters.} In the forecast, released months of a
+  quarter enter as the quarter's mean, a hard condition; the approximation is
+  declared, not modelled.
+  \item \emph{Scenarios.} Parameters are not re-estimated under a scenario,
+  and conditioning is reduced form: a path is imposed through the VAR's
+  covariance, whatever structural shocks would produce it, so scenarios are
+  not policy counterfactuals and are subject to the Lucas critique.
+  \item \emph{Forecast bias.} The BVAR over-predicted during the
+  pre-pandemic slowdown; a normal fan calibrated on past errors scores
+  better at $h=7$ (Section~\ref{sec:eval}).
+  \item \emph{Conditioning on satellites.} The China anchor at $h=0$ was
+  adopted after the forecast back-test, which left that quarter to the VAR;
+  its effect on accuracy is not measured.
+\end{enumerate}
+
+\section{Reproducibility}
+
+The data-retrieval, model and pipeline code and the browser engine with its
+tests are public; the data and the evaluation scripts behind
+Tables~\ref{tab:nowcast} and~\ref{tab:crps} are not. A production run
+(\code{python -m pipeline.main}) refreshes the sources, stops if a required
+series is stale, estimates the China satellite and the Peru models, and
+writes every artefact with a manifest of input hashes; a wrapper stages the
+website update only if the run and a full site build succeed. The website
+offers the current nowcast, its path through the quarter, the models'
+scores, the forecast fan and dated snapshots of every update.
+
+\section{Software and acknowledgements}\label{sec:software}
+
+The models run on two open-source Python packages written by the author.
+\href{https://github.com/RenatoVassallo/MacroPy}{MacroPy} provides the
+Bayesian VARs (the monthly nowcasting member and the quarterly forecasting
+model) with their Minnesota, sum-of-coefficients and initial-observation
+priors and conjugate normal-inverse-Wishart moments, the interfaces to the
+BCRP and FRED databases, and the build of the US Census Bureau's
+X-13ARIMA-SEATS program used for the real-time seasonal adjustment.
+\href{https://github.com/RenatoVassallo/MIDAS}{MIDAS} provides the
+mixed-frequency information sets, the real-time back-test engine, horizon
+bands and the Diebold-Mariano and Clark-West tests. The UC-SV[c]-COVID
+sampler of Section~\ref{sec:gap} is a Python port of the code of
+\citet{vassallo2027}. Errors and omissions
+are the author's; please report them to
+\href{mailto:renato.vassallo@bse.eu}{renato.vassallo@bse.eu}.

@@ -242,9 +242,12 @@ def build(blocks: dict | None = None, ctx=None, out_dir=None,
     dtp = int(official["days_to_publication"])
     info_idx = float(official["information_index"])
     bin_now = int(official["information_bin"])
+    # the nowcast node's density is the published one: a two-piece normal
+    # anchored at the point nowcast ``centre`` (mode_shift is 0 since 2026-12-04)
     node_fit = {"s": float(official["s"]), "gamma": float(official["gamma"]),
                 "sigma_left": float(official["sigma_left"]),
-                "sigma_right": float(official["sigma_right"]), "mode_shift": 0.0}
+                "sigma_right": float(official["sigma_right"]),
+                "mode_shift": float(official["mode"]) - nc_hat}
 
     # live model + simulation. The VAR must see the nowcast it is published
     # with: the ladder lookup only covers backtested quarters, so the current

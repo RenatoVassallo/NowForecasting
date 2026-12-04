@@ -1,0 +1,61 @@
+\section{Output gap and potential growth}\label{sec:gap}
+
+The output gap and potential growth come from the UC-SV[c]-COVID model of
+\citet{vassallo2027}, an unobserved-components decomposition in the
+tradition of \citet{clark1987} and \citet{grant2017}. The paper is work in
+progress; this section describes the model only in broad terms.
+
+\subsection{Model}
+
+Let $Y_t=100\log$ of seasonally adjusted real GDP. Output is the sum of a
+trend, potential output $\tau_t$, and a cycle, the output gap $c_t$:
+\begin{align}
+  Y_t &= \tau_t + c_t,\\
+  \tau_t &= \tau_{t-1} + g_{t-1} + \eta_t,\\
+  g_t &= \rho_g\, g_{t-1} + (1-\rho_g)\,\bar g + \zeta_t,\\
+  c_t &= \phi_1 c_{t-1} + \phi_2 c_{t-2} + \varepsilon_t .
+\end{align}
+Trend growth $g_t$ reverts to a long-run mean $\bar g$, and the cycle is a
+stationary AR(2). Two features distinguish the model from a standard
+decomposition. The variance of the cycle shock follows a stochastic
+volatility process, so the amplitude of the cycle may change over time. And
+all three shocks are scaled up from 2020Q1 by factors that decay
+geometrically after the first quarters of the pandemic \citep{lenza2022},
+so the collapse and rebound of 2020 to 2021 are not read as a change in
+potential. Potential growth is reported year on year, $\tau_t-\tau_{t-4}$.
+
+\paragraph{Estimation} The model is Bayesian. Priors are calibrated on
+pre-pandemic data, with a smooth trend in which permanent movements enter
+mainly through its growth rate. The posterior is simulated by Gibbs
+sampling, drawing the states jointly with a precision-based smoother
+\citep{chan2009}. The model is estimated on the seasonally adjusted series
+the nowcast targets, from 1994Q1; the published history starts in 1995Q1,
+the first quarter with a year-on-year potential growth.
+
+\subsection{End of sample}
+
+End-of-sample gap estimates are revised as data arrive
+\citep{orphanides2002}. To reduce this, the parameters are estimated on
+$Y_1,\dots,Y_T$ and the states are then redrawn on a sample extended to
+$T+8$. For each posterior draw $d$, one path of the published forecast is
+appended (the nowcast quarter drawn from its density, later quarters from
+the fan of Section~\ref{sec:forecast}), converted to levels by
+\begin{equation}
+  Y^{(d)}_{T+h}=Y^{(d)}_{T+h-4}+y^{(d)}_{T+h},\qquad h=1,\dots,8,
+\end{equation}
+because seasonal factors cancel in four-quarter log differences; the trend
+and the cycle are then drawn from their conditional distribution given the
+extended sample and the parameters of draw $d$. The nowcast and the
+forecast thus enter as data, with their uncertainty. In a back-test of an
+earlier version of the model without stochastic volatility, this lowered
+the RMSE of end-point gap revisions by 9\% ($p=0.02$) and of potential
+growth by 17\% ($p=0.03$), without reducing their bias.
+
+\paragraph{Reported figures} Bands are 68\% credible intervals. Medium-term
+potential growth is the average over the two years to the nowcast quarter,
+\begin{equation}
+  \bar g^{\,\mathrm{pot}}_{T+1}=\tfrac12\big(\tau_{T+1}-\tau_{T-7}\big).
+\end{equation}
+As a benchmark, the figures also show the Hodrick-Prescott filter
+($\lambda=1600$) applied to the same series, extended with the median path of
+the published nowcast and forecast.

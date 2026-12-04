@@ -1,0 +1,117 @@
+\section{Forecast and conditional scenarios}\label{sec:forecast}
+
+The forecast extends the nowcast seven quarters and is designed for
+conditional analysis: the reader fixes paths for external and confidence
+variables and obtains the implied distribution of Peru's GDP growth.
+
+\subsection{Model}
+
+Let $x_t=(y^{\ast}_t,q_t,b_t,y_t)'$ collect, in this order, China's real GDP
+growth, terms-of-trade growth, the BCRP economy-in-three-months expectation
+index (50 = neutral) and Peru's real GDP growth, all year on year (log
+differences, except China's NBS percent change); monthly series enter as
+quarterly means. On a sample from 2002Q2,
+\begin{equation}
+  x_t = a + \sum_{l=1}^{5} A_l x_{t-l} + u_t,\qquad u_t\sim\N(0,\, s_t^2\Sigma),
+\end{equation}
+with $s_t=1$ except in 2020Q1 to 2021Q4, where each quarter has a free scale
+$s_t\in[1,500]$ that maximises the marginal likelihood of the conjugate
+version of the prior below and is then held fixed \citep{lenza2022}. The
+largest scales are those of 2020Q2 and, through year-on-year base effects,
+2021Q2 (11.6 and 11.1); a geometrically decaying path cannot fit both, so all
+eight are free.
+
+\paragraph{Prior} Independent normal and inverse-Wishart priors
+\citep{karlsson2013} with Minnesota moments \citep{litterman1986}:
+$\mathrm{vec}(a,A_1,\dots,A_5)\sim\N(b_0,V_0)$, with prior mean one on own first
+lags and zero elsewhere, and
+\begin{equation}
+  \Var\big[(A_l)_{ij}\big]=
+  \begin{cases}
+    (\lambda_1/l^{\lambda_3})^2, & i=j,\\[1pt]
+    (\sigma_i\lambda_1\lambda_2/\sigma_j l^{\lambda_3})^2, & i\ne j,
+  \end{cases}
+  \qquad \Var(a_i)=(\sigma_i\lambda_4)^2;
+\end{equation}
+$\Sigma\sim\mathcal{IW}(\diag(\sigma_1^2,\dots,\sigma_n^2),\,n+2)$, where
+$\sigma_i$ is the residual standard deviation of an AR(1) with a constant
+for variable $i$ on the scaled sample
+and $(\lambda_1,\lambda_2,\lambda_3,\lambda_4)=(0.2,0.5,1,10^5)$ are fixed.
+The Gibbs sampler alternates $\beta\mid\Sigma$ and $\Sigma\mid\beta$ on the
+scale-weighted data and keeps only stationary draws (companion eigenvalues
+inside the unit circle); 20{,}000 sweeps, half
+discarded, every tenth kept ($D=1{,}000$).
+
+\subsection{Conditional predictive distribution}
+
+Stack $x$ over the quarters $h=0,\dots,7$, where $h=0$ is the quarter being
+nowcast, into $Y$. Given draw $d$, iterating the VAR from the last observed
+lags gives the no-shock path $m^{(d)}$, and with $u=P\eta$, $PP'=\Sigma$,
+\begin{equation}
+  Y=m^{(d)}+M^{(d)}\eta,\quad \eta\sim\N(0,I),\qquad
+  M^{(d)}_{[h,k]}=\Psi^{(d)}_{h-k}P^{(d)}\ (k\le h),\qquad
+  \Omega^{(d)}=M^{(d)}M^{(d)\prime},
+\end{equation}
+with $\Psi_j$ the moving-average coefficients. For any set $C$ of cells fixed
+at values $c$, $Y\mid Y_C=c$ is Gaussian with
+\begin{equation}\label{eq:cond}
+  \mu^{(d)}=m^{(d)}+\Omega^{(d)}_{\cdot C}K^{-1}(c-m^{(d)}_C),\qquad
+  \Var^{(d)}(Y_r)=\Omega^{(d)}_{rr}-\Omega^{(d)}_{rC}K^{-1}\Omega^{(d)}_{Cr},
+  \qquad K=\Omega^{(d)}_{CC},
+\end{equation}
+the conditional forecast of \citet{waggoner1999} and its shock uncertainty.
+The predictive of cell $r$ is the mixture
+$F_r(v)=D^{-1}\sum_d\Phi\{(v-\mu^{(d)}_r)/\omega^{(d)}_r\}$, with
+$\omega^{(d)2}_r=\Var^{(d)}(Y_r)$, and published quantiles solve
+$F_r(v)=p$ exactly; where every $\omega^{(d)}_r$ is zero ($h=0$, fixed
+cells) they are empirical quantiles of the $\mu^{(d)}_r$. Integrating the shocks analytically
+rather than simulating one path per draw
+\citep[Rao-Blackwellisation;][ch.~4]{robert2004} leaves only parameter
+uncertainty to sampling: across five independent chains the published
+quantiles differ by at most 0.09 pp, against 0.22 pp when one path is
+simulated for each of 5{,}000 draws.
+
+\subsection{Conditions}
+
+\begin{enumerate}
+  \item \emph{Nowcasts.} GDP at $h=0$ is fixed, per draw, at a quantile of
+  the published nowcast density (Section~\ref{sec:bands}): the kept draws
+  take its quantiles $(i-\frac12)/D$, $i=1,\dots,D$, in random order, so the
+  forecast starts from the published bands. An unpublished China quarter at
+  $h=0$ is fixed the same way at the China satellite's nowcast density
+  (Appendix~\ref{app:china}), independently of GDP.
+  \item \emph{Observed data.} Every cell of the window already published at
+  the origin, a China quarter or the mean of the released months of a monthly
+  variable.
+  \item \emph{Scenario.} Any cell $h=1,\dots,7$ of China, the terms of trade
+  or confidence that the user fixes; the rest are forecast.
+\end{enumerate}
+
+\paragraph{Presets} \emph{Base} is the median path of each conditioning
+variable's predictive given conditions 1 and 2; $\pm1$ and
+$\pm2$ sd are its 15.9 and 84.1, or 2.3 and 97.7, percentiles. Terms of
+trade and confidence take them from the VAR, China from the China satellite
+(Appendix~\ref{app:china}), because the VAR over-predicted China by 0.6 pp at
+$h=1$ and 2.3 pp at $h=7$ in the back-test.
+
+\paragraph{Severity} With the always-on conditions 1 and 2 ordered first, $k_0$ of them, and the user's $q$ cells last,
+\begin{equation}
+  \xi^{(d)}=\sum_{i=k_0+1}^{k_0+q}\big[L^{-1}(c-m^{(d)}_C)\big]_i^2,\qquad LL'=K,
+\end{equation}
+is the squared Mahalanobis distance of the scenario from the model's
+expectation given the always-on conditions. The page reports
+$z=(\mathrm{med}_d\,\xi^{(d)})^{1/2}$ in standard deviations and
+$\Phi(-z)$, the probability of an outcome at least as far out along the
+scenario's direction, with labels mild ($z<1$), moderate ($<2$), severe
+($<3$) and extreme \citep[cf.][]{breuer2009}. The $\chi^2_q$ tail of
+$\xi$ is not used: smooth paths lie closer to the centre than typical draws,
+and it would rate $-2$ sd on every variable for seven quarters as plausible
+($p=0.37$; $z=4.8$).
+
+\subsection{Implementation}
+
+The browser receives $m^{(d)}$, $\Psi^{(d)}_jP^{(d)}$ ($j\le7$) and the
+anchors, rounded to three decimals (340 KB compressed), and evaluates
+\eqref{eq:cond} and the mixture quantiles in 5 to 20 ms per edit on a
+laptop. The published fan is computed from the same arrays by a reference
+implementation that the browser engine reproduces to $10^{-8}$ or better.

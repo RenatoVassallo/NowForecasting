@@ -1,0 +1,135 @@
+\section{Nowcast}\label{sec:nowcast}
+
+The nowcast is updated as monthly data are released
+\citep{giannone2008,banbura2013}. The headline is the equal-weight mean of
+three models: two work with monthly levels, the third with sectoral growth
+rates.
+
+\paragraph{From months to the quarter} For a model that produces the monthly
+seasonally adjusted level $L_m$ of real GDP, the quarterly nowcast is
+\begin{equation}\label{eq:agg}
+  \hat y_Q = 100\left[\log \bar L_Q - \log \bar L_{Q-4}\right],\qquad
+  \bar L_Q=\frac13\sum_{m\in Q}L_m ,
+\end{equation}
+which reproduces the target $y_t$ to within 0.09 pp RMSE over 2010 to 2019.
+For the level models, monthly GDP, the flash readings, imports and public
+investment are seasonally adjusted with X13 (automatic ARIMA, outliers) on
+the span released at each origin, so seasonal factors are real time; surveys
+and the terms of trade enter unadjusted and US industrial production as
+adjusted at source.
+
+\subsection{Members}
+
+\paragraph{Dynamic factor model} Let $x_t$ stack the monthly growth rates
+($100\Delta\log$) of monthly GDP, the INEI electricity and cement flash
+readings, three import aggregates, public investment and US industrial
+production, and the levels of five business-expectation indices, each
+standardised. Then
+\begin{equation}
+  x_{it}=\lambda^{g}_i f^{g}_t+\lambda^{b(i)}_i f^{b(i)}_t+u_{it},\qquad
+  f^{k}_t=\phi^{k}_1 f^{k}_{t-1}+\phi^{k}_2 f^{k}_{t-2}+\eta^{k}_t,\qquad
+  u_{it}=\rho_i u_{i,t-1}+\varepsilon_{it},
+\end{equation}
+with a global factor $f^g$ and a block factor $f^{b(i)}$ for hard data or for
+surveys. Parameters are estimated by EM with the Kalman smoother on the
+ragged panel \citep{banbura2014}, from January 2004; at origins after June
+2021, March 2020 to June 2021 are treated as missing in estimation, though
+the smoother reads them. Missing months of GDP growth are the smoothed
+signal; levels are rebuilt from the last released month and aggregated by
+\eqref{eq:agg}.
+
+\paragraph{Monthly Bayesian VAR} A VAR(13) with a constant in nine monthly
+variables: $100\log$ of monthly GDP, electricity, cement, US industrial
+production and the terms of trade, and the levels of four expectation
+indices. The prior is the conjugate normal-inverse-Wishart with Minnesota
+moments, plus sum-of-coefficients and dummy-initial-observation priors; the
+overall tightness and the two dummy weights maximise the marginal likelihood
+at each origin \citep{banbura2010,giannone2015}. Volatility in March 2020
+onward is scaled as in \citet{lenza2022}. Missing months are the conditional
+expectation of the Gaussian path given every released observation, at the
+posterior mean of the parameters \citep{banbura2015}, and are aggregated by
+\eqref{eq:agg}.
+
+\paragraph{Sectoral flash bridge} Non-primary monthly GDP growth $g^n_t$
+(year on year) is bridged to the INEI flash readings $x_{jt}$, which arrive
+about three weeks before monthly GDP:
+\begin{equation}
+  g^n_t=c_S+\phi_S\,g^n_{t-1}+\sum_{j\in S}b_{S,j}\,x_{jt}+e_t ,
+\end{equation}
+estimated by OLS for each subset $S$ of available flash series; without
+flash data, $g^n_t$ and primary growth $g^p_t$ follow autoregressions with
+order chosen by BIC. The two are recombined with lagged 2007-base level
+shares $w_t$, $g_t=100\log\{1+w_t(e^{g^p_t/100}-1)+(1-w_t)(e^{g^n_t/100}-1)\}$,
+released months of total GDP replacing the bridge, and $\hat y_Q$ is the mean
+of the three monthly rates. Pandemic months are excluded from estimation.
+
+\paragraph{Benchmarks} A random walk (the last published quarter) and a
+monthly autoregression on monthly GDP growth, iterated to the end of the
+quarter \citep{bell2014}. Both are scored, never averaged.
+
+\subsection{Combination}
+
+The headline is $\hat y^{E}_Q=\frac1{|F|}\sum_{i\in F}\hat y_{i,Q}$ over the
+set $F$ of members that report at the origin. Equal weights are a choice made
+on evidence: weights estimated from past errors of the three members and the
+two benchmarks \citep[inverse MSE, constrained least squares, shrinkage
+toward equal weights, selection of the past best;][]{bates1969} did not
+improve on them in real time (Section~\ref{sec:eval}), the
+forecast-combination puzzle \citep{stock2004,smith2009}.
+
+\paragraph{Calendar year} Growth in the nowcast quarter's year is computed
+as officially measured, from the ratio of summed unadjusted quarterly
+levels: published quarters enter as data, and the nowcast quarter and any
+later quarter of the year as the level four quarters earlier times
+$\exp(\hat y/100)$, with $\hat y$ the headline or the forecast fan's median
+(Section~\ref{sec:forecast}). Applying seasonally adjusted rates to
+unadjusted levels is an approximation.
+
+\subsection{Uncertainty}\label{sec:bands}
+
+Bands come from the headline's own back-test errors at a comparable
+information state. The information index $\mathrm{II}_t\in[0,1]$ is the share
+of the expected observations of the quarter and the four months before it
+already released in the seasonally adjusted indicator panel (flash readings
+are not counted); it is split into four equal-width bins. For the bin of
+today's origin, the pool $\mathcal{E}$ holds, for each published quarter of
+the last ten years outside 2020 and 2021, the mean error (outcome minus
+nowcast) of the back-test origins in that bin; at least six quarters are
+required. A two-piece normal \citep{britton1998,wallis1999} is fitted to
+$\hat y^{E}+\mathcal{E}$ by maximum likelihood with its mode fixed at the
+point nowcast $\hat y^{E}$ (a normal with the root mean squared error if
+$|\mathcal{E}|<20$). With the mode given, the scales have a closed form: with
+$A$ and $B$ the sums of squared deviations below and above the mode and
+$n=|\mathcal{E}|$, $\sigma_L=A^{1/3}c$ and $\sigma_R=B^{1/3}c$,
+$c=\{(A^{1/3}+B^{1/3})/n\}^{1/2}$. A real-time bias therefore shows as skew,
+not as a shift. The published 30\%, 60\% and 90\% bands are the
+highest-density intervals,
+$[\hat y^{E}-\sigma_L z_\alpha,\ \hat y^{E}+\sigma_R z_\alpha]$ with
+$z_\alpha=\Phi^{-1}\{(1+\alpha)/2\}$, so every band contains the point
+nowcast; Section~\ref{sec:eval} compares this choice with a free location.
+The fan to publication scales $(\sigma_L,\sigma_R)$ by
+$k(\ell)=\{1-r(\ell)^2/r(\ell_0)^2\}^{1/2}$, where $r(\ell)$ is the back-test
+RMSE at $\ell$ days before publication and $\ell_0$ today's, the spread of an
+efficient nowcast's future revisions.
+
+\subsection{News decomposition}
+
+Every change of a member between consecutive origins $t_0<t_1$ of the live
+quarter is split exactly. With $f(\theta,I)$ the nowcast under parameters
+$\theta$ and information $I$,
+\begin{equation}
+  f(\theta_1,I_1)-f(\theta_0,I_0)=\sum_{k}\varphi_k
+  +\big[f(\theta_0,I_1)-f(\theta_0,I_0^{+})\big]
+  +\big[f(\theta_1,I_1)-f(\theta_0,I_1)\big],
+\end{equation}
+where releases $k$ are added one day at a time in calendar order at fixed
+parameters $\theta_0$, so that
+$\sum_k\varphi_k=f(\theta_0,I_0^{+})-f(\theta_0,I_0)$, releases of the same
+day share their joint effect by Shapley value \citep{shapley1953},
+$I_0^{+}$ is $I_0$ updated with every tracked release, the first bracket
+collects all other inputs and the second is re-estimation. For a linear
+Gaussian model with one release per day the terms $\varphi_k$ are the news
+of \citet{banbura2014}. The decomposition telescopes, so it is exact without
+linearisation; it includes the revision of real-time seasonal factors. The
+headline's change is the sum of the members' terms divided by $|F|$, plus a
+term for members entering or leaving $F$.

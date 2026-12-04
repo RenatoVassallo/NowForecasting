@@ -8,7 +8,14 @@ figure averaged only Bridge and P-MIDAS. The rule now:
 - the nowcast stage derives ONE artifact from its own result (the newest live
   Adaptive-IC origin), records members, learned bin weights, realized weights,
   the information state, and the node's two-piece-normal parameters fitted to
-  the information-bin residual pool;
+  ``value + pool`` (the information-bin residual pool) by maximum likelihood
+  with the MODE ANCHORED at the point nowcast (``mode == value``; scales and
+  skew free, ``forecast.fan_mc.fit_tpn_anchored``). A measured real-time bias
+  shows only through the skew, and every published band holds the headline.
+  Since 2026-12-04: in pseudo real time (2018Q3-2026Q3, 25 quarters) the
+  anchored fit scores as well as the free-location MLE (log score -1.01 vs
+  -1.07, p = 0.17; CRPS 0.399 vs 0.397, p = 0.85; equal coverage), while the
+  free location put the line outside its own 30% band at 22% of origins;
 - the fan, figures and report CONSUME this artifact; none recomputes its own
   ensemble;
 - missing members follow the MIDAS combine convention, recorded here as the
@@ -40,7 +47,7 @@ def official_from(nowcasts: pd.DataFrame, weights: pd.DataFrame, pools: dict,
                   *, members: list[str], adaptive_name: str, as_of,
                   n_bins: int = 4) -> pd.DataFrame:
     """Build the one-row official artifact from the nowcast job's outputs."""
-    from forecast.fan_mc import fit_tpn_mle
+    from forecast.fan_mc import fit_tpn_anchored
 
     as_of = pd.Timestamp(as_of).normalize()
     live = nowcasts[(nowcasts.model == adaptive_name)
@@ -81,10 +88,11 @@ def official_from(nowcasts: pd.DataFrame, weights: pd.DataFrame, pools: dict,
         raise RuntimeError(f"no residual pool for information bin {bin_now}")
     _, pool = max(pool_cands, key=lambda t: t[0])
     pool = np.asarray(pool, dtype=float)
-    fit = fit_tpn_mle(value + pool)
-    if fit is None:
-        sd = float(np.std(pool))
-        fit = {"s": sd, "gamma": 0.0, "sigma_left": sd, "sigma_right": sd}
+    fit = fit_tpn_anchored(value + pool, value)
+    if fit is None:                    # too few errors for a TPN: the normal MLE at the anchor
+        sd = float(np.sqrt(np.mean(pool ** 2)))
+        fit = {"mode": value, "s": sd, "gamma": 0.0,
+               "sigma_left": sd, "sigma_right": sd}
 
     return pd.DataFrame([{
         "target": "peru_gdp", "quarter": str(quarter),
@@ -92,6 +100,7 @@ def official_from(nowcasts: pd.DataFrame, weights: pd.DataFrame, pools: dict,
         "origin_date": str(pd.Timestamp(newest.origin_date).date()),
         "days_to_publication": int(newest.days_to_publication),
         "value": round(value, 4),
+        "mode": round(float(fit["mode"]), 4),
         "adaptive_name": adaptive_name,
         "members": "+".join(members),
         "weights_learned": "|".join(f"{m}:{learned[m]:.3f}" for m in members),

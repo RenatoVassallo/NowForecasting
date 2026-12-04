@@ -1,0 +1,88 @@
+# NowForecasting on LinkedIn: launch and routine
+
+Drafts only: nothing here is posted automatically. Images live in the website repo,
+`static/images/brand/` (regenerate with `python -m products.brand --site <site>`).
+
+## Assets
+
+* Page logo or avatar: `nowforecasting_avatar_light.png` (or `_dark`), 400 x 400.
+* Cover, personal profile or page: `nowforecasting_linkedin_banner.png`, 1584 x 396.
+* Default link preview: `nowforecasting_og.png`, 1200 x 627.
+* Each bulletin: `nowforecasting_card_<date>.png` (`.es.png` in Spanish), 1200 x 627.
+* Horizontal logo: `nowforecasting_logo_light.svg` / `_dark.svg`, vector.
+
+The cover keeps its content right of x = 480, clear of the profile photo.
+
+## Routine (twice a month, after each bulletin)
+
+`products/site_export.py` writes a ready draft per language to
+`output/social/linkedin_<date>.<lang>.txt`, built from the bulletin's own numbers.
+Post it with the matching card attached as an image; LinkedIn shows the first two lines
+before "see more", so the headline number is in line three at the latest.
+
+Suggested rhythm: English and Spanish on alternate bulletins, or Spanish on the
+profile and English in a reply. Post on the bulletin day, mid-morning Lima time.
+
+## Launch post (English)
+
+> Introducing **NowForecasting**: Peru's GDP, nowcast in real time and forecast with
+> uncertainty.
+>
+> Official GDP figures arrive about 50 days after a quarter ends. NowForecasting reads
+> the monthly data as they are released and updates its estimate of the current
+> quarter twice a month.
+>
+> What it does:
+> · Nowcast: an equal-weight ensemble of a dynamic factor model, a monthly Bayesian VAR
+>   and a bridge on INEI's sectoral flash, with bands from its own real-time errors.
+> · News: every revision is split exactly into the releases that caused it.
+> · Forecast: a quarterly Bayesian VAR seven quarters ahead, with 30%, 60% and 90% bands,
+>   and a scenario tool for China's growth, the terms of trade and business confidence.
+> · Output gap and potential growth from an unobserved-components model.
+> · Open data: the monthly and quarterly series the models read, a dictionary, and a
+>   methodology note.
+>
+> Today's reading: 2026Q4 at 3.19% year on year (60% band: 2.3 to 3.9).
+>
+> Monitor, bulletins and data: https://renatovassallo.github.io/nowcast/
+>
+> Feedback is welcome, especially on what would make it useful for your work.
+>
+> #Peru #GDP #Nowcasting #Macroeconomics #Forecasting #OpenData
+
+## Post de lanzamiento (español)
+
+> Presento **NowForecasting**: el PBI de Perú, estimado en tiempo real y proyectado con
+> su incertidumbre.
+>
+> El dato oficial del PBI llega unos 50 días después de cerrar el trimestre.
+> NowForecasting lee los datos mensuales a medida que se publican y actualiza su
+> estimación del trimestre en curso dos veces al mes.
+>
+> Qué hace:
+> · Nowcast: un ensamble con pesos iguales de un modelo de factores dinámicos, un VAR
+>   bayesiano mensual y una ecuación puente sobre el avance sectorial del INEI, con
+>   bandas calibradas en sus propios errores en tiempo real.
+> · Noticias: cada revisión se descompone exactamente en las publicaciones que la causaron.
+> · Pronóstico: un VAR bayesiano trimestral a siete trimestres, con bandas al 30%, 60% y
+>   90%, y una herramienta de escenarios para el crecimiento de China, los términos de
+>   intercambio y la confianza empresarial.
+> · Brecha del producto y crecimiento potencial con un modelo de componentes no observados.
+> · Datos abiertos: las series mensuales y trimestrales que leen los modelos, un
+>   diccionario y una nota metodológica.
+>
+> Lectura de hoy: 2026Q4 en 3,19% interanual (banda al 60%: 2,3 a 3,9).
+>
+> Monitor, boletines y datos: https://renatovassallo.github.io/es/nowcast/
+>
+> Comentarios bienvenidos, sobre todo sobre qué lo haría útil para tu trabajo.
+>
+> #Perú #PBI #Nowcasting #Macroeconomía #Pronósticos #DatosAbiertos
+
+## Ideas for later posts (one idea per post, one chart each)
+
+1. How a nowcast moves: one revision decomposed into its releases (the news chart).
+2. Why bands, not a point: what a 60% band means and how often it has held (coverage).
+3. Scenario of the month: China slowing by one standard deviation, and Peru's fan.
+4. Output gap: UC model against the HP filter, and why the end of the sample matters.
+5. Open data walkthrough: three lines of Python to load the panel.

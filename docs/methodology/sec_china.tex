@@ -1,0 +1,15 @@
+\section{China satellite}\label{app:china}
+
+China's real GDP growth (NBS, 18 days after the quarter) has no timely monthly
+proxy. Its nowcast combines a pooled MIDAS regression on industrial
+production, M2 and property sales with a bridge regression on industrial
+production, retail sales and electricity output, with inverse-MSE weights by
+information bin, and carries a two-piece normal fitted to its residual pool
+in that bin. Beyond the current quarter, the path is half a five-model
+combination (random walk, a direct autoregression with leading indicators and
+three Bayesian VARs) and half an IMF WEO-consistent path obtained by entropic
+tilting \citep{robertson2005}. Each later horizon receives a normal with the
+standard deviation of the blend's past errors, excluding forecasts whose base
+or target falls in 2020 or 2021; with 10 to 13 errors per horizon these
+scales are imprecise. The medians and quantiles of these distributions are
+the China presets of the scenario tool.

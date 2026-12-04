@@ -21,7 +21,9 @@ simulated ones. The mean is the Waggoner-Zha (1999) conditional forecast
 keeps the simulated version as the test reference.
 
 What the browser receives, per draw: the no-shock path ``m`` (H*n) and the H
-blocks ``Theta`` (n x n each), rounded, plus the target's h0 anchor. Everything
+blocks ``Theta`` (n x n each), rounded, plus the target's h0 anchor and any
+other h0 cell pinned per draw (``anchor_cells``: an unpublished China quarter
+at its satellite nowcast density). Everything
 the site publishes (the unconditional fan, the scenario presets) is computed
 HERE from the rounded arrays with :class:`Engine`, the reference implementation
 of ``products/web/scenario_engine.js``, so the page reproduces it.
@@ -32,7 +34,7 @@ conditions minus the same over the h0 conditions alone, per draw. Under the
 model d2 is chi-square with q degrees of freedom, but that is the wrong
 yardstick for a chosen path: a smooth path sits much closer to the centre than a
 typical (wiggly) draw, so chi2(q) calls a 2 sd stress on all three variables
-"p = 0.35". The page reports instead ``z = sqrt(median d2)`` in sd and
+"p = 0.37". The page reports instead ``z = sqrt(median d2)`` in sd and
 ``Phi(-z)``, the model's probability of an outcome at least that far out along
 the scenario's own direction ``K^{-1} r`` (exact for each Gaussian draw).
 """
@@ -43,7 +45,7 @@ import math
 
 import numpy as np
 
-VERSION = 2
+VERSION = 3
 DECIMALS = 3
 PRESET_Q = {"q02": 0.02275, "q16": 0.15866, "median": 0.5, "q84": 0.84134, "q98": 0.97725}
 
@@ -128,10 +130,12 @@ def build_M(theta: np.ndarray) -> np.ndarray:
 
 def payload(m: np.ndarray, M: np.ndarray, anchor: np.ndarray, *, order: list[str],
             target: str, quarters: list[str], fixed: list, user_vars: list[str],
-            seed: int, every: int = 10, meta: dict | None = None) -> dict:
+            seed: int, every: int = 10, anchor_cells: dict | None = None,
+            meta: dict | None = None) -> dict:
     """The browser payload: draws thinned by ``every``, rounded to DECIMALS.
 
     m (D, H, n), M (D, Hn, Hn), anchor (D,) the target's h0 value per draw;
+    anchor_cells: {variable: (D,) values} other h0 cells pinned per draw;
     fixed: [{h, v, value, months}] the observed cells, conditioned for every draw
     (the page shows them as data, not as editable scenario cells). ``seed`` is
     provenance (it drew the anchors); the engine itself is deterministic.
@@ -148,6 +152,8 @@ def payload(m: np.ndarray, M: np.ndarray, anchor: np.ndarray, *, order: list[str
         "m": np.round(m[keep].reshape(-1), DECIMALS).tolist(),
         "theta": np.round(th.reshape(-1), DECIMALS).tolist(),
         "anchor": np.round(anchor[keep], DECIMALS).tolist(),
+        "anchor_cells": [{"h": 0, "v": v, "values": np.round(np.asarray(a)[keep], DECIMALS).tolist()}
+                         for v, a in (anchor_cells or {}).items()],
         **(meta or {}),
     }
 
@@ -172,9 +178,12 @@ class Engine:
 
     def h0_conditions(self) -> tuple[list[int], np.ndarray]:
         """Flat cells and (D, k) values of the always-on conditions: the target's
-        h0 anchor and every observed cell."""
+        h0 anchor, the other per-draw h0 anchors and every observed cell."""
         cells = [self.cell(0, self.p["target"])]
         vals = [self.anchor]
+        for a in self.p.get("anchor_cells", []):
+            cells.append(self.cell(a["h"], a["v"]))
+            vals.append(np.asarray(a["values"], dtype=float))
         for f in self.p["fixed"]:
             cells.append(self.cell(f["h"], f["v"]))
             vals.append(np.full(self.D, float(f["value"])))
