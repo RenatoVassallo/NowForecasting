@@ -137,14 +137,12 @@ def require_exact_origin(origin, as_of, what: str) -> None:
             "(never relabel an old origin)")
 
 
-def live_path(panel, spec, models: dict, *, step_days: int = 7,
-              days_before: int = 120, min_train: int = 20,
-              today: pd.Timestamp | None = None) -> pd.DataFrame:
-    """Weekly real-time nowcasts of the next unpublished quarter, up to today.
+def live_grid(panel, spec, *, step_days: int = 7, days_before: int = 120,
+              today: pd.Timestamp | None = None):
+    """(working panel, live quarter Q, publication date, quarter end, origins).
 
-    Mirrors the backtest harness's per-quarter sweep (masked information sets,
-    refit at information changepoints) but targets the quarter the harness skips
-    because its realized value does not exist yet. ``y_true`` is NaN.
+    The ONE definition of the live sweep's grid: :func:`live_path` and the news
+    decomposition (``nowcast.news``) walk the same origins on the same panel.
     """
 
     today = pd.Timestamp.now().normalize() if today is None else pd.Timestamp(today).normalize()
@@ -178,7 +176,22 @@ def live_path(panel, spec, models: dict, *, step_days: int = 7,
     origins = sorted({o for o in make_daily_origin_grid(pub, days_before=days_before,
                                                         days_after=0, step_days=step_days)
                       if o <= today} | {today})
+    return p2, Q, pub, q_end, origins
 
+
+def live_path(panel, spec, models: dict, *, step_days: int = 7,
+              days_before: int = 120, min_train: int = 20,
+              today: pd.Timestamp | None = None) -> pd.DataFrame:
+    """Weekly real-time nowcasts of the next unpublished quarter, up to today.
+
+    Mirrors the backtest harness's per-quarter sweep (masked information sets,
+    refit at information changepoints) but targets the quarter the harness skips
+    because its realized value does not exist yet. ``y_true`` is NaN.
+    """
+
+    target = spec.target
+    p2, Q, pub, q_end, origins = live_grid(panel, spec, step_days=step_days,
+                                           days_before=days_before, today=today)
     engine = RealtimeEngine(p2)
     models = {name: copy.deepcopy(m) for name, m in models.items()}
     rows, cached, last_count = [], {}, None

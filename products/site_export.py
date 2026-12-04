@@ -78,6 +78,13 @@ TEXT = {
         "gdp_quarterly": "Quarterly GDP",
         "weights_part": "Weights and entering models",
         "re_estimation": "re-estimation",
+        "news_reest": "Re-estimation of the models",
+        "news_other": "Other inputs",
+        "news_membership": "Members entering or leaving",
+        "news_smaller": "Smaller effects ({n})",
+        "strip_label": "Weekly change, by release (pp)",
+        "aria_strip": " Below the path, each weekly change is split into the data releases "
+                      "that caused it and the re-estimation of the models.",
         # charts
         "tip_before": "{q} · {date} · {n} days before GDP",
         "tip_out": "{q} · {date} · GDP out",
@@ -122,6 +129,13 @@ TEXT = {
         "gdp_quarterly": "PBI trimestral",
         "weights_part": "Pesos y modelos que ingresan",
         "re_estimation": "reestimación",
+        "news_reest": "Reestimación de los modelos",
+        "news_other": "Otros insumos",
+        "news_membership": "Modelos que entran o salen",
+        "news_smaller": "Efectos menores ({n})",
+        "strip_label": "Cambio semanal, por publicación (p.p.)",
+        "aria_strip": " Debajo de la trayectoria, cada cambio semanal se descompone en las "
+                      "publicaciones de datos que lo causaron y la reestimación de los modelos.",
         "tip_before": "{q} · {date} · {n} días antes del PBI",
         "tip_out": "{q} · {date} · publicación del PBI",
         "prev_band": "{q}: banda al {p}%",
@@ -273,16 +287,17 @@ STROKE = {"Bridge(leaders)": "ch-line--ink", "P-MIDAS(leaders)": "ch-line--conte
 # The headline members' inputs, grouped into the series a reader recognises. Every
 # column a member reads must belong to exactly one group (leader_delays fails
 # otherwise), and a group's columns must share one publication delay.
-SERIES_GROUPS = {
-    "gdp_m": ("nsa_pbim", "g_pbim_yoy", "pbim_prim_sa", "pbim_noprim_sa"),
-    "inei_flash": ("nsa_inei_elec", "nsa_inei_cem", "inei_prod_electricidad",
-                   "inei_consumo_cemento"),
-    "surveys": ("exp_sec3m", "exp_eco3m", "exp_act", "exp_ord", "exp_ven"),
-    "imports": ("nsa_imp_bk", "nsa_imp_ins", "nsa_imp_bc"),
-    "pub_inv": ("nsa_fis_fbk",),
-    "us_ip": ("lvl_us_indpro",),
-    "tot": ("lvl_tdi",),
-}
+# (built from targets.peru_gdp.NEWS_UNITS, the release units of the news decomposition)
+def _series_groups() -> dict:
+    from targets import peru_gdp as tgt
+
+    out: dict[str, tuple] = {}
+    for c, (_, g) in tgt.NEWS_UNITS.items():
+        out[g] = out.get(g, ()) + (c,)
+    return out
+
+
+SERIES_GROUPS = _series_groups()
 SHORT = {
     "en": {"gdp_m": "Monthly GDP", "inei_flash": "INEI flash",
            "surveys": "Business surveys", "imports": "Imports",
@@ -301,6 +316,40 @@ TAG = {
            "imports": "importaciones", "pub_inv": "inversión pública", "us_ip": "industria EE.UU.",
            "tot": "términos de intercambio", "g_pbiq": "PBI trimestral"},
 }
+
+# news decomposition (nowcast/news.py): one label per release unit (targets.peru_gdp.NEWS_UNITS)
+UNIT = {
+    "en": {"gdp_m": "Monthly GDP", "electricity": "Electricity output (INEI flash)",
+           "cement": "Cement consumption (INEI flash)",
+           "exp_sec3m": "Sector expectations, 3 months",
+           "exp_eco3m": "Economy expectations, 3 months",
+           "exp_act": "Current business conditions", "exp_ord": "Purchase orders",
+           "exp_ven": "Sales", "imp_bk": "Capital goods imports",
+           "imp_ins": "Intermediate goods imports", "imp_bc": "Consumer goods imports",
+           "pub_inv": "Public investment", "us_ip": "US industrial production",
+           "tot": "Terms of trade"},
+    "es": {"gdp_m": "PBI mensual", "electricity": "Producción de electricidad (avance INEI)",
+           "cement": "Consumo de cemento (avance INEI)",
+           "exp_sec3m": "Expectativas del sector a 3 meses",
+           "exp_eco3m": "Expectativas de la economía a 3 meses",
+           "exp_act": "Situación actual del negocio", "exp_ord": "Órdenes de compra",
+           "exp_ven": "Ventas", "imp_bk": "Importaciones de bienes de capital",
+           "imp_ins": "Importaciones de insumos", "imp_bc": "Importaciones de bienes de consumo",
+           "pub_inv": "Inversión pública", "us_ip": "Producción industrial de EE.UU.",
+           "tot": "Términos de intercambio"},
+}
+# the strip's five stacks: release groups folded into what a reader can tell apart
+STRIP_KEYS = ("gdp_m", "inei_flash", "surveys", "other", "reest")
+STRIP_OF = {"gdp_m": "gdp_m", "inei_flash": "inei_flash", "surveys": "surveys",
+            "imports": "other", "pub_inv": "other", "us_ip": "other", "tot": "other",
+            "(re-estimation)": "reest", "(other)": "reest", "(membership)": "reest"}
+STRIP_NAME = {
+    "en": {"gdp_m": "Monthly GDP", "inei_flash": "INEI flash", "surveys": "Business surveys",
+           "other": "Other indicators", "reest": "Re-estimation"},
+    "es": {"gdp_m": "PBI mensual", "inei_flash": "Avance INEI", "surveys": "Encuestas empresariales",
+           "other": "Otros indicadores", "reest": "Reestimación"},
+}
+NEWS_MIN = 0.01        # card rows below this (pp) fold into one "smaller releases" row
 
 
 def tx(lang: str, key: str, **kw) -> str:
@@ -623,7 +672,66 @@ def decompose(p0: dict, p1: dict, lang: str = "en") -> list[dict]:
     return parts
 
 
-def ledger(path: list[dict], delays, lang: str = "en") -> list[dict]:
+def load_news(run: Path) -> pd.DataFrame | None:
+    """The run's news decomposition (pipeline/stages/domestic.py), headline rows only."""
+    f = run / "domestic/peru_gdp/news.parquet"
+    if not f.exists():
+        print(f"  [warn] {f.name} absent in {run.name}: moves split by model only")
+        return None
+    n = pd.read_parquet(f)
+    n = n[n["model"] == COMBO].copy()
+    for c in ("from", "to", "release_date", "period"):
+        n[c] = pd.to_datetime(n[c])
+    return n
+
+
+def news_parts(news: pd.DataFrame | None, p0: dict, p1: dict, lang: str = "en") -> list[dict] | None:
+    """Exact split of the headline move p0 -> p1 by release (None without news).
+
+    Rows by |value|; rows below NEWS_MIN fold into one "smaller releases" row, so
+    the rows always sum to the move."""
+    if news is None:
+        return None
+    sel = news[(news["from"] == pd.Timestamp(p0["date"])) & (news["to"] == pd.Timestamp(p1["date"]))]
+    if sel.empty:
+        return None
+    move = p1["value"] - p0["value"]
+    if abs(float(sel["value"].sum()) - move) > 2e-3:      # path values carry 3 decimals
+        raise SystemExit(f"news of {p0['date']} -> {p1['date']} sums to {sel['value'].sum():.4f}, "
+                         f"the move is {move:.4f}: refusing to publish it")
+    special = {"(re-estimation)": "news_reest", "(other)": "news_other",
+               "(membership)": "news_membership"}
+    rows = []
+    for r in sel.itertuples():
+        if abs(r.value) < 1e-9:
+            continue
+        rel = r.unit not in special
+        rows.append({"kind": "release" if rel else "model", "unit": r.unit,
+                     "key": STRIP_OF.get(r.group, "reest"),
+                     "label": UNIT[lang].get(r.unit, r.unit) if rel else tx(lang, special[r.unit]),
+                     "period": fdate(r.period, lang, "month") if rel and pd.notna(r.period) else None,
+                     "date": str(r.release_date.date()) if rel and pd.notna(r.release_date) else None,
+                     "value": float(r.value)})
+    rows.sort(key=lambda x: -abs(x["value"]))
+    big = [x for x in rows if abs(x["value"]) >= NEWS_MIN]
+    small = [x for x in rows if x not in big]
+    rest = sum(x["value"] for x in small)
+    if len(small) == 1 and abs(rest) >= 0.005:
+        big += small
+    elif small and abs(rest) >= 0.005:      # a row that would read 0.00 is noise, not news
+        big.append({"kind": "smaller", "unit": "smaller", "key": "other",
+                    "label": tx(lang, "news_smaller", n=len(small)), "period": None, "date": None,
+                    "value": rest,
+                    "items": [{"label": x["label"], "value": _r(x["value"])} for x in small]})
+    big.sort(key=lambda x: (x["kind"] in ("model", "smaller"), -abs(x["value"])))
+    top = max(abs(x["value"]) for x in big) if big else 1.0
+    for x in big:
+        x["w"] = round(100 * abs(x["value"]) / top, 1) if top > 0 else 0.0   # bar length, % of the largest
+        x["value"] = _r(x["value"])
+    return big
+
+
+def ledger(path: list[dict], delays, lang: str = "en", news: pd.DataFrame | None = None) -> list[dict]:
     moves = []
     for p0, p1 in zip(path[:-1], path[1:]):
         d = p1["value"] - p0["value"]
@@ -632,6 +740,7 @@ def ledger(path: list[dict], delays, lang: str = "en") -> list[dict]:
         moves.append({"n": len(moves) + 1, "from": p0["date"], "to": p1["date"], "before": p0["value"],
                       "after": p1["value"], "delta": _r(d),
                       "parts": decompose(p0, p1, lang),
+                      "news": news_parts(news, p0, p1, lang),
                       "releases": releases_between(p0["date"], p1["date"], delays, lang)})
     return moves
 
@@ -831,6 +940,30 @@ def charts(data: dict, lang: str = "en") -> dict:
                    "vlines": vlines, "unit": "%",
                    "aria": (tx(lang, "aria_path_prev", q=prev["quarter"]) if prev else "")
                    + tx(lang, "aria_path", q=qcur)}
+    # the news strip: every weekly change of the current cycle, stacked by release
+    # group under the path (nowcast/news.py; the parts sum to the change exactly)
+    bars = []
+    for m in data["ledger"]:
+        if not m.get("news") or day(m["to"]) < -D:
+            continue
+        agg = {k: 0.0 for k in STRIP_KEYS}
+        for it in m["news"]:
+            agg[it["key"]] += it["value"]
+        bars.append({"i": ix(day(m["to"])), "n": m["n"], "total": m["delta"],
+                     "parts": [{"key": k, "v": round(v, 3)} for k, v in agg.items() if abs(v) >= 5e-4],
+                     "items": [{"label": it["label"], "v": it["value"], "key": it["key"]}
+                               for it in m["news"]]})
+    if bars:
+        reach = max(max(sum(q["v"] for q in b["parts"] if q["v"] > 0),
+                        -sum(q["v"] for q in b["parts"] if q["v"] < 0)) for b in bars)
+        stp = 0.25 if reach <= 1.5 else 0.5 if reach <= 3 else 1.0
+        used = {q["key"] for b in bars for q in b["parts"]}
+        out["path"]["strip"] = {"frac": 0.3, "lim": stp * max(1, int(np.ceil(reach / stp - 1e-9))),
+                                "label": tx(lang, "strip_label"),
+                                "keys": [{"key": k, "label": STRIP_NAME[lang][k]}
+                                         for k in STRIP_KEYS if k in used],
+                                "bars": bars}
+        out["path"]["aria"] += tx(lang, "aria_strip")
     # 2. GDP growth: recent quarters and the nowcast with its headline band
     hist = data["history"][-12:]
     n = data["nowcast"]
@@ -911,6 +1044,7 @@ def build(run: Path, uc_path: Path | None, window_days: int,
 
     global COMBO
     COMBO = str(off["adaptive_name"])
+    news = load_news(run)
     members = [m.strip() for m in str(off["members"]).split("+")]
     delays = leader_delays(members)
     quarter = pd.Period(str(off["quarter"]), freq="Q")
@@ -983,7 +1117,7 @@ def build(run: Path, uc_path: Path | None, window_days: int,
                         "information_index": _r(off["information_index"], 3),
                         "model": DISPLAY[lang].get(COMBO, COMBO)},
             "change": change_since(path, window_days, delays, lang),
-            "ledger": ledger(path, delays, lang),
+            "ledger": ledger(path, delays, lang, news),
             "path": path,
             "fan": fan,
             "previous": prev,

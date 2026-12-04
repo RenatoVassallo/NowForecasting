@@ -51,7 +51,7 @@ def test_languages_are_english_first_and_spanish():
 
 
 @pytest.mark.parametrize("name", ["TEXT", "MODEL_INFO", "DISPLAY", "SHORT",
-                                  "TAG", "MONTHS"])
+                                  "TAG", "MONTHS", "UNIT", "STRIP_NAME"])
 def test_pack_has_every_language_with_the_same_keys(name):
     pack = getattr(se, name)
     assert set(pack) == set(LANGS), f"{name}: languages {sorted(pack)}"
@@ -82,7 +82,8 @@ def test_every_described_model_has_a_name_in_every_language():
 
 
 def test_no_double_hyphen_in_any_generated_string():
-    packs = [se.TEXT, se.MODEL_INFO, se.DISPLAY, se.SHORT, se.TAG, se.MONTHS]
+    packs = [se.TEXT, se.MODEL_INFO, se.DISPLAY, se.SHORT, se.TAG, se.MONTHS, se.UNIT,
+             se.STRIP_NAME]
     bad = [s for p in packs for s in _strings(p) if "--" in s]
     assert not bad, bad
 
@@ -268,3 +269,13 @@ def test_hugo_i18n_files_match_key_for_key():
             assert ph(v) == ph(tr[lang][k]), f"i18n/{lang}.yaml {k}: placeholders differ"
     bad = [(lang, k) for lang in LANGS for k, v in tr[lang].items() if "--" in str(v)]
     assert not bad, bad
+
+
+def test_every_release_unit_has_a_label_and_a_strip_stack():
+    from targets import peru_gdp as tgt
+
+    for lang in se.LANGS:
+        assert {u for u, _ in tgt.NEWS_UNITS.values()} <= set(se.UNIT[lang]), lang
+        assert set(se.STRIP_KEYS) == set(se.STRIP_NAME[lang]), lang
+    assert {g for _, g in tgt.NEWS_UNITS.values()} <= set(se.STRIP_OF)
+    assert set(se.STRIP_OF.values()) <= set(se.STRIP_KEYS)

@@ -161,6 +161,26 @@ class _LevelChallenger(BaseNowcaster):
     def _compute(self, info: InformationSet) -> tuple[float, float | None, dict]:
         raise NotImplementedError
 
+    # fixed-parameter API (news decomposition, nowcast/news.py). Subclasses that
+    # estimate parameters split ``_compute`` into ``_fit_state`` + ``_evaluate``;
+    # ``_compute(info) == _evaluate(info, _fit_state(info))`` exactly.
+    def _fit_state(self, info: InformationSet):
+        return None
+
+    def _evaluate(self, info: InformationSet, state) -> tuple[float, float | None, dict]:
+        return self._compute(info)
+
+    def fit_state(self, info: InformationSet):
+        """The estimated parameters at ``info`` (no cache, raises on absent inputs)."""
+        absent = [c for c in self.inputs() if c not in info.monthly.columns]
+        if absent:
+            raise ValueError(f"{self.name}: absent inputs {absent}")
+        return self._fit_state(info)
+
+    def evaluate_state(self, info: InformationSet, state) -> float:
+        """The raw nowcast from the data in ``info`` at FIXED parameters ``state``."""
+        return float(self._evaluate(info, state)[0])
+
     # contract
     def fit(self, info: InformationSet):
         return self                                   # lazy: see nowcast
@@ -309,18 +329,22 @@ class DFMmmNowcaster(_LevelChallenger):
         from statsmodels.tsa.statespace.dynamic_factor_mq import DynamicFactorMQ
         return DynamicFactorMQ(D[active], idiosyncratic_ar1=True, standardize=std, **self._factor_spec(active))
 
-    def _compute(self, info):
+    def _window(self, info):
+        """(D, gdp_sa): the model's monthly frame from ``est_start`` to max(last data, Q)."""
         Q = pd.Timestamp(info.target_period)
-        origin = pd.Timestamp(info.origin)
         X, gdp_sa = self._frame(info)
         if gdp_sa is None:
             raise ValueError("X13 could not run on the released monthly GDP")
         last = max(X.dropna(how="all").index.max(), Q)
         D = X.loc[self.est_start:last].reindex(pd.date_range(self.est_start, last, freq="MS"))
         D.index = pd.PeriodIndex(D.index, freq="M")
-        columns = list(X.columns)
-        E = D[columns].copy()
-        active = [c for c in columns if E[c].notna().sum() >= self.min_obs]
+        return D, gdp_sa
+
+    def _fit_state(self, info, window=None):
+        origin = pd.Timestamp(info.origin)
+        D, _ = self._window(info) if window is None else window
+        E = D.copy()
+        active = [c for c in D.columns if E[c].notna().sum() >= self.min_obs]
         E = E[active]
         if self.covid_mask is not None and origin >= pd.Timestamp(self.covid_from):
             E.loc[pd.Period(self.covid_mask[0], "M"):pd.Period(self.covid_mask[1], "M")] = np.nan
@@ -329,20 +353,37 @@ class DFMmmNowcaster(_LevelChallenger):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             res = self._model(E, active, std).fit(disp=False, maxiter=self.maxiter, tolerance=self.tolerance)
-            sm = self._model(D, active, std).smooth(res.params)
+        nit = int(len(res.mle_retvals["llf"])) if hasattr(res, "mle_retvals") else -1
+        return {"params": res.params, "std": std, "active": active, "em_iters": nit}
+
+    def _evaluate(self, info, state, window=None):
+        D, gdp_sa = self._window(info) if window is None else window
+        std, active = state["std"], state["active"]
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            sm = self._model(D, active, std).smooth(state["params"])
         g = "d_" + self.gdp_level
         j = list(sm.model.endog_names).index(g)
         sig = pd.Series(sm.smoother_results.smoothed_forecasts[j] * std[1][g] + std[0][g],
                         index=pd.PeriodIndex(sm.model._index, freq="M"))
-        yoy, LQ = quarter_yoy_from_mm(sig, gdp_sa, Q)
-        nit = int(len(res.mle_retvals["llf"])) if hasattr(res, "mle_retvals") else -1
+        yoy, LQ = quarter_yoy_from_mm(sig, gdp_sa, pd.Timestamp(info.target_period))
+        nit = state["em_iters"]
         return yoy, None, {"em_iters": nit, "converged": bool(0 < nit < self.maxiter),
                            "active": active, "levels_q": LQ}
+
+    def _compute(self, info):
+        w = self._window(info)
+        return self._evaluate(info, self._fit_state(info, w), w)
 
 
 # =========================================================================== #
 # BVAR (monthly)
 # =========================================================================== #
+def _hyper_value(h: dict, k: str) -> float:
+    """A selected hyperparameter under either MacroPy spelling (0.3 renamed lamda* to lambda*)."""
+    return float(h[k] if k in h else h[k.replace("lamda", "lambda")])
+
+
 def _bvar_fit(D: pd.DataFrame, origin, est_start, lags, covid_from, hyper0):
     """GLP marginal-likelihood hyperparameters + closed-form NIW posterior means (eval_bvar.fit)."""
     from MacroPy import BayesianVAR
@@ -378,7 +419,7 @@ def _bvar_fit(D: pd.DataFrame, origin, est_start, lags, covid_from, hyper0):
     Sigma = S_T / (nu_T - n - 1)
     A = [B[l * n:(l + 1) * n, :].T for l in range(lags)]
     return {"cols": list(D.columns), "n": n, "lags": lags, "A": A, "c": B[n * lags, :], "Sigma": Sigma,
-            "hyper": {k: float(hyper[k]) for k in ("lamda1", "soc", "dio")}, "Tb": Tb,
+            "hyper": {k: _hyper_value(hyper, k) for k in ("lamda1", "soc", "dio")}, "Tb": Tb,
             "ml_success": bool(sel["success"])}
 
 
@@ -470,12 +511,19 @@ class MonthlyBVARNowcaster(_LevelChallenger):
             cols[c] = 100.0 * np.log(pd.to_numeric(m[c], errors="coerce"))
         return pd.DataFrame(cols, index=m.index)
 
-    def _compute(self, info):
-        Q = pd.Timestamp(info.target_period)
-        D = self._frame(info)
+    def _fit_state(self, info, D=None):
+        D = self._frame(info) if D is None else D
         hyper0 = {"mn_mean": 1, "lamda1": self.lamda1, "lamda2": self.lamda2, "lamda3": self.lamda3,
                   "lamda4": self.lamda4, "soc": self.soc, "dio": self.dio}
-        P = _bvar_fit(D, info.origin, pd.Timestamp(self.est_start), self.lags, self.covid_from, hyper0)
+        return _bvar_fit(D, info.origin, pd.Timestamp(self.est_start), self.lags, self.covid_from, hyper0)
+
+    def _compute(self, info):
+        D = self._frame(info)
+        return self._evaluate(info, self._fit_state(info, D), D)
+
+    def _evaluate(self, info, P, D=None):
+        Q = pd.Timestamp(info.target_period)
+        D = self._frame(info) if D is None else D
         Tb = P["Tb"]
         end = max(Q, D.dropna(how="all").index.max())
         months, mean, V, obs = _path_moments(P, D, Tb, end)

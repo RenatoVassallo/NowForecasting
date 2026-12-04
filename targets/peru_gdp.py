@@ -176,6 +176,29 @@ INEI_NSA_LEVELS = {"nsa_inei_elec": "prod_electricidad", "nsa_inei_cem": "consum
 CHALLENGER_ONLY_COLUMNS = (tuple(f"inei_{c}" for c in INEI_FLASH) + tuple(SECTOR_LEVELS)
                            + tuple(NSA_LEVELS) + tuple(INEI_NSA_LEVELS))
 
+# RELEASE UNITS of the headline members' inputs: column -> (unit, group). A unit
+# is one release a reader recognises; several panel columns can carry it (the
+# NSA level, its YoY, the sector splits of monthly GDP, the flash in both
+# units). The news decomposition (nowcast/news.py) attributes every move of the
+# live path to units; the site groups units for the strip. A member input
+# missing here makes the decomposition fail (never a silent "other").
+NEWS_UNITS: dict[str, tuple[str, str]] = {
+    "nsa_pbim": ("gdp_m", "gdp_m"), "g_pbim_yoy": ("gdp_m", "gdp_m"),
+    "pbim_prim_sa": ("gdp_m", "gdp_m"), "pbim_noprim_sa": ("gdp_m", "gdp_m"),
+    "nsa_inei_elec": ("electricity", "inei_flash"),
+    "inei_prod_electricidad": ("electricity", "inei_flash"),
+    "nsa_inei_cem": ("cement", "inei_flash"),
+    "inei_consumo_cemento": ("cement", "inei_flash"),
+    "exp_sec3m": ("exp_sec3m", "surveys"), "exp_eco3m": ("exp_eco3m", "surveys"),
+    "exp_act": ("exp_act", "surveys"), "exp_ord": ("exp_ord", "surveys"),
+    "exp_ven": ("exp_ven", "surveys"),
+    "nsa_imp_bk": ("imp_bk", "imports"), "nsa_imp_ins": ("imp_ins", "imports"),
+    "nsa_imp_bc": ("imp_bc", "imports"),
+    "nsa_fis_fbk": ("pub_inv", "pub_inv"),
+    "lvl_us_indpro": ("us_ip", "us_ip"),
+    "lvl_tdi": ("tot", "tot"),
+}
+
 
 def nsa_level_block(m_raw: pd.DataFrame | None = None):
     """Raw spec3 LEVELS (before the project X13) + metas at each series' own

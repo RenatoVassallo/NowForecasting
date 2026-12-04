@@ -40,6 +40,7 @@ output/runs/<run_id>/
   satellites/<target>/          domestic/<target>/
     nowcasts.parquet              all models + Adaptive-IC, full release cycle + info index
     weights.parquet  bands.parquet  latest.parquet
+    news.parquet  news_checks.parquet   (domestic: every live move split by release, nowcast/news.py)
     metrics/summary_<subperiod>.csv
     models/ladder.pkl             the configured ladder
     figures/{current,horse_race,weights,gdpnow}.png
