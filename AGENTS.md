@@ -223,6 +223,10 @@ the first commit.
   product (near-best every subperiod, fires the whole cycle, calibrated bands).
 - **Peru domestic:** HAS a timely monthly-GDP proxy (`g_pbim_yoy`; proxy and GDP
   both ~51d), so the proxy bridge beats RW by ~34% in *every* regime, but only
-  fires the second half of the cycle (`finite ~0.47`). Adaptive-IC fires the whole
-  cycle and is best on the shared sample every subperiod (`rel_RW ~0.61`).
+  fires the second half of the cycle (`finite ~0.47`). **Since 2026-12-04 the
+  headline is `Ensemble`, the equal-weight mean of DFM (m/m), BVAR (monthly) and
+  the sectoral INEI flash bridge**; RW and M-AR are benchmarks only
+  (`metadata.COMBINE`, `docs/status/2026-12-04_ensemble.md`). Estimated weights
+  did not beat equal ones in real time; the level models seasonally adjust in
+  real time at every origin (`nowcast/state_space.py`). China keeps Adaptive-IC.
 - Longer memory of the whole project history lives in the agent's own notes.

@@ -95,7 +95,7 @@ def load_context(as_of=None, store=None) -> dict:
     from pipeline.config import metadata
     from pipeline.lib.nowcast_artifact import load_official, load_sweep
 
-    aname = metadata.ADAPTIVE["name"]
+    aname = metadata.combo("peru_gdp")["name"]
     rc_all = None
     roots = []
     if store is not None:

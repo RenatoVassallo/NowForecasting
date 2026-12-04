@@ -227,7 +227,9 @@ class ChainContext:
         from pipeline.lib.calibration_assets import asset_path
         ladder = pd.read_parquet(asset_path("peru_ladder_full"))
         self.ladder = ladder
-        members = metadata.ADAPTIVE_MEMBERS["peru_gdp"]
+        # the frozen ladder asset predates the 2026-12-04 ensemble: it holds the
+        # members of the Adaptive-IC that conditioned the h>0 calibration
+        members = ["RW", "Bridge(leaders)", "P-MIDAS(leaders)"]
         rc = add_information_index(ladder, index_panel(self.panel, self.spec.index_exclude),
                                    window_months=6)
         combo, _ = combine_release_cycle(rc, [m for m in members

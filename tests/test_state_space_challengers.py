@@ -1,7 +1,9 @@
-"""The level-based challengers (nowcast/state_space.py) are scoreboard ONLY and
-must never block, mislead or silently fall back:
+"""The level-based models (nowcast/state_space.py) must never block, mislead or
+silently fall back:
 
-* they are in the production ladder but NOT in Adaptive-IC;
+* DFM (m/m) and BVAR (monthly) are members of the Peru headline (an equal-weight
+  mean with the sectoral flash bridge, since 2026-12-04); Level carry stays a
+  research class, out of production;
 * absent inputs give NaN with ``extra["absent_inputs"]`` (the panel block is
   fail-open: a missing raw-level cache leaves the panel loadable, loudly);
 * an implausible nowcast (non-finite, or outside the released target history
@@ -23,7 +25,7 @@ from pipeline.config import metadata
 from pipeline.lib import modelset
 from targets import peru_gdp as tgt
 
-NEW = ["DFM (m/m)", "BVAR (monthly)", "Level carry"]
+NEW = ["DFM (m/m)", "BVAR (monthly)"]
 NEW_COLUMNS = list(tgt.NSA_LEVELS) + list(tgt.INEI_NSA_LEVELS)
 
 
@@ -57,14 +59,17 @@ def _synthetic_info(shift: float = 0.0) -> "InformationSet":
 
 def _carry(**kw):
     from nowcast.state_space import LevelCarryNowcaster
-    return LevelCarryNowcaster(**{**metadata.MODELS["peru_gdp"]["Level carry"][1], **kw})
+    return LevelCarryNowcaster(**{"level": "nsa_pbim", **kw})
 
 
-def test_new_challengers_are_scoreboard_only():
+def test_level_models_are_headline_members():
     peru = metadata.MODELS["peru_gdp"]
-    assert set(NEW) <= set(peru)
-    assert not set(NEW) & set(metadata.ADAPTIVE_MEMBERS["peru_gdp"])
-    assert metadata.ADAPTIVE_MEMBERS["peru_gdp"] == ["RW", "Bridge(leaders)", "P-MIDAS(leaders)"]
+    assert set(NEW) <= set(peru) and "Level carry" not in peru
+    assert metadata.ADAPTIVE_MEMBERS["peru_gdp"] == ["DFM (m/m)", "BVAR (monthly)",
+                                                     "Bridge (INEI flash, sectoral)"]
+    spec = metadata.combo("peru_gdp")
+    assert spec["method"] == "equal" and spec["name"] == "Ensemble"
+    assert metadata.combo("china")["name"] == "Adaptive-IC"       # China unchanged
     built = modelset.build({k: peru[k] for k in NEW})
     assert [built[k].name for k in NEW] == NEW
 

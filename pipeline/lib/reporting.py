@@ -17,7 +17,6 @@ from ..config import metadata  # noqa: E402
 from .nowcast_job import Result  # noqa: E402
 
 plots.set_style()
-ADAPTIVE = metadata.ADAPTIVE["name"]
 
 
 # --------------------------------------------------------------------------- #
@@ -46,7 +45,7 @@ def build_figures(result: Result, out_dir) -> dict:
 
     fig_w, ax = plt.subplots(figsize=(8.8, 4.6))
     plots.plot_weight_evolution(result.nowcasts, result.weights, result.members,
-                                colors=cmap, n_bins=metadata.ADAPTIVE["n_bins"], ax=ax)
+                                colors=cmap, n_bins=metadata.combo(result.target.name)["n_bins"], ax=ax)
     figs["weights"] = fig_w
 
     # Last-8 panels: HISTORICAL (realized) quarters only - the live quarter has
@@ -56,7 +55,7 @@ def build_figures(result: Result, out_dir) -> dict:
     if recent:
         figs["gdpnow"] = plots.plot_nowcast_bands(
             realized, recent, target_label=result.target.target, ncol=4,
-            suptitle=f"{result.target.label}: Adaptive-IC nowcast + bands (realized quarters)")
+            suptitle=f"{result.target.label}: {metadata.combo(result.target.name)['name']} nowcast + bands (realized quarters)")
     return figs
 
 
@@ -104,6 +103,7 @@ def target_report(result: Result) -> str:
     pub = qp.end_time.normalize() + pd.Timedelta(days=t.target_delay_days)
     lines = [f"## {t.label}  \n`{t.name}` &middot; {t.role}", ""]
 
+    ADAPTIVE = metadata.combo(t.name)["name"]
     ad = result.latest[result.latest["model"] == ADAPTIVE]
     if len(ad):
         r = ad.iloc[0]
@@ -115,10 +115,10 @@ def target_report(result: Result) -> str:
         live = pd.isna(r.get("y_true"))
         status = f"publishes ~{pub:%b %d, %Y}" if live else "published"
         lines += [f"**Nowcast for {qp.year}Q{qp.quarter}: {r['y_hat']:.2f}**{band}  ",
-                  f"_Adaptive-IC at origin {pd.Timestamp(r['origin_date']):%b %d} "
+                  f"_{ADAPTIVE} at origin {pd.Timestamp(r['origin_date']):%b %d} "
                   f"({int(r['days_to_publication'])}d to release; {status})._", ""]
 
-    lines += ["| subperiod | best model | Adaptive-IC rel_" + t.baseline + " | fires |",
+    lines += [f"| subperiod | best model | {ADAPTIVE} rel_" + t.baseline + " | fires |",
               "|---|---|---|---|"]
     for lab, s in result.summary.items():
         best = s.index[0]

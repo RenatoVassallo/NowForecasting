@@ -29,12 +29,12 @@ MODELS: dict[str, dict[str, tuple]] = {
         "P-MIDAS(leaders)": ("PooledMIDASNowcaster", {"monthly_vars": CHINA_LEADERS}),
     },
     "peru_gdp": {
+        # Minimal set (owner decision 2026-12-04): three members of the headline
+        # (DFM, BVAR, sectoral flash bridge) and two benchmarks (RW, M-AR). Q-AR,
+        # Bridge(leaders), P-MIDAS(leaders) and Level carry left production: in the
+        # real-time-SA comparison (docs/status/2026-12-04_ensemble.md) none of them
+        # helps the equal-weight mean. Benchmarks are scored, never averaged.
         "RW":               ("RandomWalkNowcaster", {}),
-        "Q-AR":             ("ARNowcaster", {"order": 1}),
-        "Bridge(leaders)":  ("BridgeNowcaster", {"indicators": PERU_LEADERS}),
-        "P-MIDAS(leaders)": ("PooledMIDASNowcaster", {"monthly_vars": PERU_LEADERS}),
-        # Challengers: scoreboard ONLY, deliberately NOT in ADAPTIVE_MEMBERS (owner
-        # decision 2026-12-04): M-AR = identity-only benchmark B2.
         "M-AR":             ("MonthlyYoYARNowcaster", {"monthly_gdp": "g_pbim_yoy"}),
         # The flash challenger (owner decision 2026-12-04): non-primary GDP from
         # the INEI flash, primary GDP by AR, lagged 2007-base level shares; judged
@@ -44,8 +44,8 @@ MODELS: dict[str, dict[str, tuple]] = {
         "Bridge (INEI flash, sectoral)": ("SectoralFlashBridgeNowcaster", {
             "monthly_gdp": "g_pbim_yoy", "primary_level": "pbim_prim_sa",
             "nonprimary_level": "pbim_noprim_sa", "flash": PERU_FLASH}),
-        # Level-based challengers (owner decision 2026-12-04): scoreboard ONLY, NOT in
-        # ADAPTIVE_MEMBERS, PROVISIONAL, judged prospectively from 2026Q4. They read
+        # Level-based members (headline since 2026-12-04, PROVISIONAL, judged
+        # prospectively from 2026Q4). They read
         # NSA levels and seasonally adjust them IN REAL TIME at every origin
         # (nowcast/state_space.py); research: docs/status/2026-12-04_new_models.md
         # sections 14-15 and docs/status/2026-12-04_bvar_monthly.md.
@@ -57,8 +57,6 @@ MODELS: dict[str, dict[str, tuple]] = {
             "gdp_level": "nsa_pbim", "flash_levels": ["nsa_inei_elec", "nsa_inei_cem"],
             "surveys": ["exp_sec3m", "exp_eco3m", "exp_ven", "exp_ord"],
             "sa_levels": ["lvl_us_indpro", "lvl_tdi"]}),
-        # memory-family reference: the level identity alone (median m/m drift)
-        "Level carry": ("LevelCarryNowcaster", {"level": "nsa_pbim"}),
         #"DFM-F":            ("DFMNowcaster", {"factors": 3, "factor_orders": 2,
         #                                      "idiosyncratic_ar1": True, "maxiter": 200}),
     },
@@ -67,10 +65,20 @@ MODELS: dict[str, dict[str, tuple]] = {
 # --- Adaptive-IC combination (the headline product) --------------------------
 ADAPTIVE_MEMBERS: dict[str, list[str]] = {
     "china":    ["P-MIDAS(leaders)", "Bridge(activity)"],
-    "peru_gdp": ["RW", "Bridge(leaders)", "P-MIDAS(leaders)"],
+    "peru_gdp": ["DFM (m/m)", "BVAR (monthly)", "Bridge (INEI flash, sectoral)"],
 }
 ADAPTIVE = {"name": "Adaptive-IC", "n_bins": 4, "min_train": 6,
             "method": "inv_mse", "window_months": 6}
+# Per-target overrides. Peru: the plain mean of its three members. In the
+# pseudo-real-time comparison 2017-2026 ex-COVID, inverse-MSE and constrained
+# least-squares weights did not beat equal weights (the forecast-combination
+# puzzle), so none are estimated. n_bins still sets the band calibration bins.
+COMBINE: dict[str, dict] = {"peru_gdp": {"name": "Ensemble", "method": "equal"}}
+
+
+def combo(target: str) -> dict:
+    """The headline combination spec of ``target`` (ADAPTIVE + its overrides)."""
+    return {**ADAPTIVE, **COMBINE.get(target, {})}
 
 # --- uncertainty bands --------------------------------------------------------
 # Production calibration is DYNAMIC: the empirical error bands use only the last

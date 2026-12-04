@@ -91,12 +91,12 @@ def _previous_backtest(store, role: str, name: str, *, expected_target: str,
         if str(rc["target"].iloc[0]) != str(expected_target):
             _skip(f"target {rc['target'].iloc[0]!r} differs")
             continue
-        got = set(rc["model"].unique()) - {metadata.ADAPTIVE["name"]}
+        got = set(rc["model"].unique()) - {metadata.combo(name)["name"]}
         if got != set(members):
             _skip(f"member set {sorted(got)} differs from {sorted(members)}")
             continue
 
-        bt = rc[(rc["model"] != metadata.ADAPTIVE["name"])      # members only
+        bt = rc[(rc["model"] != metadata.combo(name)["name"])      # members only
                 & rc["y_true"].notna()]                          # drop the old live quarter
         drop = [c for c in ("info_index",) if c in bt.columns]
         if hasattr(store, "_manifest"):

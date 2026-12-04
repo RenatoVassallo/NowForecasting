@@ -23,11 +23,12 @@ SECTORAL = "Bridge (INEI flash, sectoral)"
 LEVELS = ["pbim_prim_sa", "pbim_noprim_sa"]
 
 
-def test_challengers_are_scoreboard_only():
+def test_sectoral_is_a_member_and_benchmarks_are_not():
     peru = metadata.MODELS["peru_gdp"]
-    assert "M-AR" in peru and SECTORAL in peru
+    members = metadata.ADAPTIVE_MEMBERS["peru_gdp"]
+    assert "M-AR" in peru and SECTORAL in peru and "RW" in peru
     assert "Bridge (INEI flash)" not in peru          # nested by the sectoral model
-    assert metadata.ADAPTIVE_MEMBERS["peru_gdp"] == ["RW", "Bridge(leaders)", "P-MIDAS(leaders)"]
+    assert SECTORAL in members and not {"RW", "M-AR"} & set(members)
 
 
 def test_missing_inei_store_does_not_fail_the_panel(tmp_path, monkeypatch, capsys):

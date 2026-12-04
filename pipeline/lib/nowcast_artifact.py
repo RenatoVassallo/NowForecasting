@@ -134,9 +134,9 @@ def write_official(store, result, *, as_of) -> Path:
 
     frame = official_from(result.nowcasts, result.weights, result.pools,
                           members=metadata.ADAPTIVE_MEMBERS["peru_gdp"],
-                          adaptive_name=metadata.ADAPTIVE["name"], as_of=as_of)
+                          adaptive_name=metadata.combo("peru_gdp")["name"], as_of=as_of)
     sweep = sweep_from(result.nowcasts,
-                       adaptive_name=metadata.ADAPTIVE["name"], as_of=as_of)
+                       adaptive_name=metadata.combo("peru_gdp")["name"], as_of=as_of)
     out = None
     for name, obj in ((OFFICIAL_NAME, frame), (SWEEP_NAME, sweep)):
         run_copy = Path(store.root) / name

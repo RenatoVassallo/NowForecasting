@@ -82,16 +82,17 @@ def run(target, models: dict, *, panel=None, n_jobs: int = 8,
                    for f in (bt, live) if len(f)], ignore_index=True)
             if len(live) else bt)
 
+    spec = metadata.combo(target.name)
     rc_all, weights = rcyc.adaptive_combine(
         full, mpanel, metadata.ADAPTIVE_MEMBERS[target.name],
-        index_col=target.adaptive_index, n_bins=metadata.ADAPTIVE["n_bins"],
-        min_train=metadata.ADAPTIVE["min_train"], method=metadata.ADAPTIVE["method"],
-        name=metadata.ADAPTIVE["name"], window_months=metadata.ADAPTIVE["window_months"],
+        index_col=target.adaptive_index, n_bins=spec["n_bins"],
+        min_train=spec["min_train"], method=spec["method"],
+        name=spec["name"], window_months=spec["window_months"],
         index_exclude=getattr(target, "index_exclude", ()))
 
     bands, pools = rcyc.conditional_bands(
-        rc_all, metadata.ADAPTIVE["name"], index_col=target.adaptive_index,
-        n_bins=metadata.ADAPTIVE["n_bins"], levels=metadata.BANDS["levels"],
+        rc_all, spec["name"], index_col=target.adaptive_index,
+        n_bins=spec["n_bins"], levels=metadata.BANDS["levels"],
         lookback_years=metadata.BANDS["lookback_years"],
         exclude_years=metadata.BANDS["exclude_years"],
         min_quarters=metadata.BANDS["min_quarters"], collect_pools=True)
@@ -99,7 +100,7 @@ def run(target, models: dict, *, panel=None, n_jobs: int = 8,
     subs = _production_subperiods(as_of)
     summary = scoring.subperiod_summary(rc_all, subs, baseline=target.baseline)
     curves = scoring.subperiod_curves(rc_all, subs)
-    latest = rcyc.latest_nowcast(rc_all, bands, metadata.ADAPTIVE["name"],
+    latest = rcyc.latest_nowcast(rc_all, bands, spec["name"],
                                  levels=metadata.BANDS["levels"])
     members = [m for m in metadata.ADAPTIVE_MEMBERS[target.name] if m in full["model"].unique()]
 

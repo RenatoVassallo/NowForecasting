@@ -25,7 +25,8 @@ MEMBERS = ("RW", "Q-AR", "Bridge(leaders)", "P-MIDAS(leaders)")
 
 def _frame(members=MEMBERS, target="g_pbiq"):
     rows = []
-    for m in list(members) + ["Adaptive-IC"]:
+    from pipeline.config import metadata
+    for m in list(members) + [metadata.combo("peru_gdp")["name"]]:
         rows.append({"target": target, "ref_quarter": "2026-03-01",
                      "origin_date": "2026-04-01", "days_to_publication": -30,
                      "model": m, "y_true": 2.0, "y_hat": 2.1, "y_std": None})

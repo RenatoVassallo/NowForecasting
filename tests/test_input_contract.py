@@ -118,10 +118,13 @@ def test_fed_alias_is_reconciled():
             f"registry entry {code} does not cross-reference its alias {other}")
 
 
-def test_challenger_inputs_are_monitored_warn_only_and_not_required():
-    """Inputs consumed ONLY by scoreboard-only challengers (the INEI flash) are
-    monitored so staleness is visible, flagged ``warn_if_stale``, and NOT
-    required: a stale flash must never block the headline publication."""
+def test_level_and_flash_inputs_are_monitored_warn_only():
+    """Inputs read through the level/flash keys (INEI flash, NSA levels, surveys)
+    are monitored so staleness is visible and flagged ``warn_if_stale``. Since
+    2026-12-04 their models are headline members, but the members are fail-open
+    (a NaN member drops out of the mean), so these inputs keep the status they
+    had: a stale flash warns and never blocks. Series that were already required
+    (the old leaders, e.g. exp_sec3m) stay required: never weaken the preflight."""
     reg = json.loads((REPO / "pipeline/config/data_registry.json").read_text())
     by_code = {s["internal_code"]: s for s in reg["series"]}
     consumed = consumed_series()
@@ -130,6 +133,8 @@ def test_challenger_inputs_are_monitored_warn_only_and_not_required():
     assert challenger, "no challenger inputs declared in metadata.MODELS"
     for col in sorted(challenger - headline):
         s = by_code[ALIASES.get(col, col)]
-        assert s["required_for_publication"] is False, col
         mon = s.get("monitor") or {}
-        assert mon.get("type") == "target_panel" and mon.get("warn_if_stale") is True, col
+        assert mon.get("type") == "target_panel", col
+        if s["required_for_publication"]:
+            continue                                   # already blocking: stronger than a warning
+        assert mon.get("warn_if_stale") is True, col
