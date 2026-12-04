@@ -55,11 +55,23 @@ def load_processed():
             pd.read_csv(PROCESSED_DIR / "metadata_map_spec3.csv"))
 
 
-def load_panel(extra: pd.DataFrame | None = None, extra_meta: list | None = None):
+def load_panel(extra: pd.DataFrame | None = None, extra_meta: list | None = None,
+               *, inei_flash: bool = True, sector_levels: bool = True):
     """Transformed monthly panel (+ YoY proxy) and quarterly YoY target.
 
     ``extra`` / ``extra_meta`` promote screened candidate variables (see
     ``notebooks/peru/candidates.py``) into the pool for backtesting.
+
+    ``inei_flash`` appends the INEI flash block (``inei_flash_block``) that
+    feeds the scoreboard-only challengers. It never blocks the panel: if the
+    INEI store is missing or unreadable the two columns are ABSENT, a loud
+    message is printed, and the challengers report no value; the headline
+    ladder does not use these columns.
+
+    ``sector_levels`` appends the SA levels of primary / non-primary monthly GDP
+    (``sector_level_block``) for the sectoral flash challenger, with the same
+    fail-open rule: if they cannot be built the columns are ABSENT with a
+    warning and that challenger reports no value.
     """
 
     monthly, q_sa, m_sa, mm = load_processed()
@@ -71,12 +83,89 @@ def load_panel(extra: pd.DataFrame | None = None, extra_meta: list | None = None
     metas = [VariableMeta(column=c, frequency="M", group=GROUPS.get(c, "other"),
                           publication_delay_days=int(DELAYS[c]))
              for c in monthly.columns if c in DELAYS]
+    # challenger-only blocks: never block the panel (fail open, loudly)
+    blocks = []
+    if inei_flash:
+        blocks.append(("INEI flash", [f"inei_{c}" for c in INEI_FLASH], inei_flash_block))
+    if sector_levels:
+        blocks.append(("primary/non-primary GDP levels", list(SECTOR_LEVELS),
+                       lambda: sector_level_block(m_sa)))
+    for label, cols, build in blocks:
+        try:
+            blk, blk_meta = build()
+        except Exception as exc:
+            print(f"    [peru_gdp] WARNING: {label} block unavailable "
+                  f"({type(exc).__name__}: {exc}); columns {cols} are ABSENT and "
+                  "the challengers using them report no value. The headline is unaffected.")
+            continue
+        blk = blk.drop(columns=[c for c in blk.columns
+                                if extra is not None and c in extra.columns])
+        extra = blk if extra is None else pd.concat([extra, blk], axis=1)
+        extra_meta = list(extra_meta or []) + [m for m in blk_meta if m.column in blk.columns]
     if extra is not None:
         monthly = pd.concat([monthly, extra.reindex(monthly.index)], axis=1)
         metas.extend(extra_meta or [])
     metas.append(VariableMeta(column=TARGET, frequency="Q", group=TARGET_GROUP,
                               publication_delay_days=TARGET_DELAY_DAYS))
     return monthly, quarterly, MetadataPanel.from_frames(monthly, quarterly, metas)
+
+
+# INEI "Avance Coyuntural" flash block: in the production panel since 2026-12-04,
+# consumed ONLY by the scoreboard-only challengers (never by the headline).
+# The two GDP-composing sector production indices that the bulletin publishes
+# BEFORE monthly GDP and with a complete history in the vintage lake: electricity
+# (from 2001) and domestic cement consumption (from 2005). Agro and manufacturing
+# come out ~62 days after month end (after monthly GDP, 51d), mining is not in
+# the parsed bulletins, hydrocarbons and fishing have broken histories in the
+# lake. Release lag: 31-32 days in the six regular 2026 bulletins (published on
+# the 1st of month m+2, checked against the CDN upload stamps); historically the
+# bulletins always carry CPI one month AHEAD of electricity/cement, so the lag
+# was never below ~31 days, but the historical publication dates themselves are
+# not recoverable from the lake (gob.pe stamps are re-upload dates).
+# See docs/status/2026-12-04_new_models.md.
+INEI_FLASH = ("prod_electricidad", "consumo_cemento")
+INEI_FLASH_DELAY_DAYS = 32
+INEI_FLASH_GROUP = "INEI flash"
+
+
+def inei_flash_block(indicators=INEI_FLASH, delay_days: int = INEI_FLASH_DELAY_DAYS):
+    """Log YoY (x100) of INEI flash indicators + their metas, for ``load_panel(extra=...)``.
+
+    Built from the cross-vintage consensus levels (``sources.inei``,
+    ``kind="level_chained"``): latest-vintage values, so the backtest stays in the
+    same pseudo-real-time final-vintage regime as the rest of the panel. Columns
+    are ``inei_<key>`` on month-start stamps.
+    """
+
+    from sources.inei import get_inei_series
+
+    lv = get_inei_series(list(indicators), kind="level_chained")
+    lv.index = lv.index.to_timestamp()
+    lv = lv.astype(float).where(lambda d: d > 0)
+    yoy = 100.0 * (np.log(lv) - np.log(lv.shift(12)))
+    yoy.columns = [f"inei_{c}" for c in yoy.columns]
+    metas = [VariableMeta(column=c, frequency="M", group=INEI_FLASH_GROUP,
+                          publication_delay_days=int(delay_days)) for c in yoy.columns]
+    return yoy, metas
+
+
+SECTOR_LEVELS = {"pbim_prim_sa": "pbim_prim", "pbim_noprim_sa": "pbim_noprim"}
+
+
+def sector_level_block(m_sa: pd.DataFrame | None = None):
+    """SA LEVELS of primary / non-primary monthly GDP (BCRP PN01771AM / PN01772AM,
+    2007 = 100) + metas at the monthly GDP lag, for the sectoral flash bridge.
+    The lagged level shares are computed inside the model from these levels."""
+
+    if m_sa is None:
+        _, _, m_sa, _ = load_processed()
+    missing = [v for v in SECTOR_LEVELS.values() if v not in m_sa.columns]
+    if missing:
+        raise KeyError(f"SA cache lacks {missing}")
+    lv = m_sa[list(SECTOR_LEVELS.values())].rename(columns={v: k for k, v in SECTOR_LEVELS.items()})
+    metas = [VariableMeta(column=c, frequency="M", group="Sectoral activity",
+                          publication_delay_days=TARGET_DELAY_DAYS) for c in lv.columns]
+    return lv, metas
 
 
 def metadata_map() -> pd.DataFrame:

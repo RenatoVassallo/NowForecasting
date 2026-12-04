@@ -12,10 +12,14 @@ from MIDAS import (
     GBTreesNowcaster, PooledMIDASNowcaster, RandomWalkNowcaster,
 )
 from forecast.models import BVARNowcaster, DirectARXNowcaster
+from nowcast.models import (
+    FlashBridgeNowcaster, MonthlyYoYARNowcaster, SectoralFlashBridgeNowcaster,
+)
 
 CLASSES = {c.__name__: c for c in [
     RandomWalkNowcaster, ARNowcaster, BridgeNowcaster, PooledMIDASNowcaster,
     ADLMIDASNowcaster, BVARNowcaster, DFMNowcaster, DirectARXNowcaster, GBTreesNowcaster,
+    MonthlyYoYARNowcaster, FlashBridgeNowcaster, SectoralFlashBridgeNowcaster,
 ]}
 
 

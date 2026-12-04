@@ -66,6 +66,22 @@ def evaluate(table: pd.DataFrame, registry: dict,
     return offenders, waived, tolerated, unknown
 
 
+def challenger_warnings(table: pd.DataFrame, registry: dict) -> list[str]:
+    """Non-blocking warnings for monitored inputs that feed only challengers.
+
+    A series whose registry ``monitor`` sets ``warn_if_stale`` and that is NOT
+    ``required_for_publication`` (e.g. the INEI flash, consumed only by the
+    scoreboard-only Peru challengers) is reported when its status would block
+    a required series, but it NEVER blocks: the headline stays fail-closed on
+    its own required inputs only.
+    """
+    flagged = {s["internal_code"] for s in registry["series"]
+               if (s.get("monitor") or {}).get("warn_if_stale")
+               and not s.get("required_for_publication")}
+    bad = table[table.status.isin(BLOCKING) & table.internal_code.isin(flagged)]
+    return [f"{r.internal_code} [{r.status}] {r.detail}" for _, r in bad.iterrows()]
+
+
 def run_preflight(store, params) -> pd.DataFrame:
     """Build, persist and enforce the availability dashboard for this run."""
     from pipeline.lib import refresh_events as ev
@@ -123,6 +139,9 @@ def run_preflight(store, params) -> pd.DataFrame:
     offenders, waived, tolerated, unknown = evaluate(
         table, registry, overrides, grace_days=grace_default,
         grace_by_code=grace_by_code)
+    warned = challenger_warnings(table, registry)
+    for w in warned:
+        print(f"    [preflight] WARNING (challenger input, non-blocking): {w}")
     table["tolerated_late"] = table.internal_code.isin(tolerated)
     store.save_df(d / "availability.csv", table.set_index("internal_code"),
                   kind="data-quality")
@@ -134,6 +153,7 @@ def run_preflight(store, params) -> pd.DataFrame:
                   override_effective_from=str(as_of.date()))
     store.set_meta(availability={"blocking": offenders, "waived": waived,
                                  "tolerated_late": tolerated,
+                                 "challenger_warnings": warned,
                                  "unknown_overrides": unknown,
                                  "release_probe": {"hits": probe_hits,
                                                    "errors": probe_errors}})

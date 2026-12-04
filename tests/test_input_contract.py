@@ -36,6 +36,10 @@ def consumed_series() -> dict[str, set]:
         for name, (_cls, kw) in specs.items():
             add(f"nowcast:{target}", kw.get("indicators", []))
             add(f"nowcast:{target}", kw.get("monthly_vars", []))
+            # scoreboard-only challengers: declared and monitored, never required
+            add(f"challenger:{target}", kw.get("flash", []))
+            add(f"challenger:{target}", [kw[k] for k in ("primary_level", "nonprimary_level")
+                                          if k in kw])
 
     add("china:system", [c for c in cm.SYSTEM if c != "gdp_yoy"])
     add("china:us_block", cm.US_COLS)
@@ -81,6 +85,8 @@ def test_publication_critical_series_are_required_and_monitored():
     by_code = {s["internal_code"]: s for s in reg["series"]}
     problems = []
     for consumer, cols in consumed_series().items():
+        if consumer.startswith("challenger:"):
+            continue                          # see the challenger test below
         for col in sorted(cols):
             s = by_code.get(ALIASES.get(col, col))
             if s is None:
@@ -106,3 +112,20 @@ def test_fed_alias_is_reconciled():
         note = json.dumps(entry).lower()
         assert other in note, (
             f"registry entry {code} does not cross-reference its alias {other}")
+
+
+def test_challenger_inputs_are_monitored_warn_only_and_not_required():
+    """Inputs consumed ONLY by scoreboard-only challengers (the INEI flash) are
+    monitored so staleness is visible, flagged ``warn_if_stale``, and NOT
+    required: a stale flash must never block the headline publication."""
+    reg = json.loads((REPO / "pipeline/config/data_registry.json").read_text())
+    by_code = {s["internal_code"]: s for s in reg["series"]}
+    consumed = consumed_series()
+    headline = set().union(*(v for k, v in consumed.items() if not k.startswith("challenger:")))
+    challenger = set().union(*(v for k, v in consumed.items() if k.startswith("challenger:")))
+    assert challenger, "no challenger inputs declared in metadata.MODELS"
+    for col in sorted(challenger - headline):
+        s = by_code[ALIASES.get(col, col)]
+        assert s["required_for_publication"] is False, col
+        mon = s.get("monitor") or {}
+        assert mon.get("type") == "target_panel" and mon.get("warn_if_stale") is True, col

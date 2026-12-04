@@ -10,6 +10,9 @@ from __future__ import annotations
 
 # --- indicator blocks (from the step-2 information analysis) ------------------
 PERU_LEADERS = ["g_pbim_yoy", "exp_sec3m", "exp_eco3m", "cem"]     # proxy + 3m expectations + cement
+# INEI Avance Coyuntural flash (electricity, cement; 32-day lag), consumed ONLY by
+# the scoreboard-only challenger below (docs/status/2026-12-04_new_models.md).
+PERU_FLASH = ["inei_prod_electricidad", "inei_consumo_cemento"]
 CHINA_ACTIVITY = ["ip_cum_yoy", "retail_sales_yoy", "electricity_output_yoy"]
 CHINA_LEADERS = ["ip_cum_yoy", "m2_yoy", "property_sales_floor_cum_yoy"]
 
@@ -26,6 +29,18 @@ MODELS: dict[str, dict[str, tuple]] = {
         "Q-AR":             ("ARNowcaster", {"order": 1}),
         "Bridge(leaders)":  ("BridgeNowcaster", {"indicators": PERU_LEADERS}),
         "P-MIDAS(leaders)": ("PooledMIDASNowcaster", {"monthly_vars": PERU_LEADERS}),
+        # Challengers: scoreboard ONLY, deliberately NOT in ADAPTIVE_MEMBERS (owner
+        # decision 2026-12-04): M-AR = identity-only benchmark B2; the flash bridge
+        # awaits a pre-registered prospective check before any headline role.
+        "M-AR":             ("MonthlyYoYARNowcaster", {"monthly_gdp": "g_pbim_yoy"}),
+        "Bridge (INEI flash)": ("FlashBridgeNowcaster", {"monthly_gdp": "g_pbim_yoy",
+                                                        "flash": PERU_FLASH}),
+        # Second flash challenger (owner decision 2026-12-04): non-primary GDP from
+        # the flash, primary GDP by AR, lagged 2007-base level shares; both flash
+        # challengers are judged prospectively on 2026Q4-2027Q2.
+        "Bridge (INEI flash, sectoral)": ("SectoralFlashBridgeNowcaster", {
+            "monthly_gdp": "g_pbim_yoy", "primary_level": "pbim_prim_sa",
+            "nonprimary_level": "pbim_noprim_sa", "flash": PERU_FLASH}),
         #"DFM-F":            ("DFMNowcaster", {"factors": 3, "factor_orders": 2,
         #                                      "idiosyncratic_ar1": True, "maxiter": 200}),
     },

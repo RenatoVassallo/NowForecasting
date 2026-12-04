@@ -3232,6 +3232,55 @@
    "required_for_publication": false
   },
   {
+   "variable_name": "Non-primary GDP index, seasonally adjusted level",
+   "internal_code": "pbim_noprim_sa",
+   "provider_code": "PN01772AM",
+   "source_institution": "Banco Central de Reserva del Peru",
+   "source_url": "https://estadisticas.bcrp.gob.pe/estadisticas/series/api",
+   "frequency": "M",
+   "unit": "Index, 2007 = 100 (project X13 seasonally adjusted level)",
+   "transformation": "none: SA level; the sectoral challenger computes the 12-month log change and the lagged 2007-base level shares itself",
+   "geographic_coverage": "PE",
+   "start_date": "1994-01-01",
+   "release_calendar": {
+    "rule": "period_end_plus_lag",
+    "source": "same assumed scalar lag as monthly GDP (targets/peru_gdp.py TARGET_DELAY_DAYS)"
+   },
+   "publication_lag_days": 51,
+   "revision_policy": "latest-revised snapshot; no source-vintage archive",
+   "seasonal_adjustment_status": "Project-generated X13 adjustment estimated on the full cached sample",
+   "vintage_availability": "run snapshots only",
+   "expected_update_frequency": "monthly",
+   "current_availability_status": null,
+   "ingestion_script": "legacy Peru spec3 preprocess; targets/peru_gdp.py:sector_level_block",
+   "downstream_models": [
+    "Bridge (INEI flash, sectoral) (scoreboard-only challenger)"
+   ],
+   "fallback_source": null,
+   "validation_rules": {
+    "unique_periods": true,
+    "monotonic_periods": true,
+    "allow_all_missing": false,
+    "plausible_range": [
+     1,
+     1000
+    ]
+   },
+   "last_successful_refresh": null,
+   "known_issues": [
+    "Alias of pbim_noprim (same BCRP series PN01772AM) carried as an SA level for the sectoral challenger only; NOT required for publication; stale or missing warns in the preflight and never blocks"
+   ],
+   "monitor": {
+    "type": "target_panel",
+    "target": "peru_gdp",
+    "frame": "monthly",
+    "column": "pbim_noprim_sa",
+    "path": "input/peru/monthly_sa_spec3.parquet",
+    "warn_if_stale": true
+   },
+   "required_for_publication": false
+  },
+  {
    "variable_name": "Potato Production",
    "internal_code": "pbim_papa",
    "provider_code": "PN01777AM",
@@ -3316,6 +3365,55 @@
     "frame": "monthly",
     "column": "g_pbim_prim",
     "path": "input/peru/monthly_panel_spec3.parquet"
+   },
+   "required_for_publication": false
+  },
+  {
+   "variable_name": "Primary GDP index, seasonally adjusted level",
+   "internal_code": "pbim_prim_sa",
+   "provider_code": "PN01771AM",
+   "source_institution": "Banco Central de Reserva del Peru",
+   "source_url": "https://estadisticas.bcrp.gob.pe/estadisticas/series/api",
+   "frequency": "M",
+   "unit": "Index, 2007 = 100 (project X13 seasonally adjusted level)",
+   "transformation": "none: SA level; the sectoral challenger computes the 12-month log change and the lagged 2007-base level shares itself",
+   "geographic_coverage": "PE",
+   "start_date": "1994-01-01",
+   "release_calendar": {
+    "rule": "period_end_plus_lag",
+    "source": "same assumed scalar lag as monthly GDP (targets/peru_gdp.py TARGET_DELAY_DAYS)"
+   },
+   "publication_lag_days": 51,
+   "revision_policy": "latest-revised snapshot; no source-vintage archive",
+   "seasonal_adjustment_status": "Project-generated X13 adjustment estimated on the full cached sample",
+   "vintage_availability": "run snapshots only",
+   "expected_update_frequency": "monthly",
+   "current_availability_status": null,
+   "ingestion_script": "legacy Peru spec3 preprocess; targets/peru_gdp.py:sector_level_block",
+   "downstream_models": [
+    "Bridge (INEI flash, sectoral) (scoreboard-only challenger)"
+   ],
+   "fallback_source": null,
+   "validation_rules": {
+    "unique_periods": true,
+    "monotonic_periods": true,
+    "allow_all_missing": false,
+    "plausible_range": [
+     1,
+     1000
+    ]
+   },
+   "last_successful_refresh": null,
+   "known_issues": [
+    "Alias of pbim_prim (same BCRP series PN01771AM) carried as an SA level for the sectoral challenger only; NOT required for publication; stale or missing warns in the preflight and never blocks"
+   ],
+   "monitor": {
+    "type": "target_panel",
+    "target": "peru_gdp",
+    "frame": "monthly",
+    "column": "pbim_prim_sa",
+    "path": "input/peru/monthly_sa_spec3.parquet",
+    "warn_if_stale": true
    },
    "required_for_publication": false
   },
@@ -3677,41 +3775,52 @@
    "required_for_publication": false
   },
   {
-   "variable_name": "consumo_cemento",
+   "variable_name": "INEI flash: domestic cement consumption growth",
    "internal_code": "inei_consumo_cemento",
    "provider_code": "consumo_cemento",
    "source_institution": "Instituto Nacional de Estadistica e Informatica",
    "source_url": "https://www.inei.gob.pe/biblioteca-virtual/boletines/",
    "frequency": "M",
-   "unit": "Index",
-   "transformation": "none, used as published",
+   "unit": "percent year over year, log change",
+   "transformation": "cross-vintage consensus level of the INEI Avance Coyuntural (Consumo interno de cemento index), then 100 times the twelve-month log difference",
    "geographic_coverage": "PE",
-   "start_date": null,
+   "start_date": "2006-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "verified on the six regular 2026 bulletins (published on the 1st of month m+2, CDN upload stamps); historical lag not recoverable"
    },
-   "publication_lag_days": 31,
-   "revision_policy": "latest-revised snapshot; no source-vintage archive",
-   "seasonal_adjustment_status": "undeclared in the catalog",
-   "vintage_availability": "run snapshots only",
+   "publication_lag_days": 32,
+   "revision_policy": "Revisable flash; the panel uses the cross-vintage consensus of the per-bulletin vintage lake",
+   "seasonal_adjustment_status": "not seasonally adjusted (YoY)",
+   "vintage_availability": "per-bulletin vintage lake under input/inei/vintages (2003 onward, sparse before 2024)",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/inei.py",
+   "ingestion_script": "sources/inei.py; targets/peru_gdp.py:inei_flash_block",
    "downstream_models": [
-    "catalog only"
+    "Bridge (INEI flash) (scoreboard-only challenger)"
    ],
    "fallback_source": null,
    "validation_rules": {
     "unique_periods": true,
     "monotonic_periods": true,
     "allow_all_missing": false,
-    "plausible_range": null
+    "plausible_range": [
+     -100,
+     150
+    ]
    },
    "last_successful_refresh": null,
-   "known_issues": [],
+   "known_issues": [
+    "Feeds only a scoreboard-only challenger: NOT required for publication; a stale or missing flash warns in the preflight and never blocks",
+    "Historical publication dates are gob.pe re-upload dates; only a ~31-day lower bound on the lag is established before 2026"
+   ],
    "monitor": {
-    "type": "none"
+    "type": "target_panel",
+    "target": "peru_gdp",
+    "frame": "monthly",
+    "column": "inei_consumo_cemento",
+    "path": "input/inei/inei_level_chained.parquet",
+    "warn_if_stale": true
    },
    "required_for_publication": false
   },
@@ -3950,41 +4059,52 @@
    "required_for_publication": false
   },
   {
-   "variable_name": "prod_electricidad",
+   "variable_name": "INEI flash: electricity production growth",
    "internal_code": "inei_prod_electricidad",
    "provider_code": "prod_electricidad",
    "source_institution": "Instituto Nacional de Estadistica e Informatica",
    "source_url": "https://www.inei.gob.pe/biblioteca-virtual/boletines/",
    "frequency": "M",
-   "unit": "Index",
-   "transformation": "none, used as published",
+   "unit": "percent year over year, log change",
+   "transformation": "cross-vintage consensus level of the INEI Avance Coyuntural (Subsector electricidad index), then 100 times the twelve-month log difference",
    "geographic_coverage": "PE",
-   "start_date": null,
+   "start_date": "2002-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "verified on the six regular 2026 bulletins (published on the 1st of month m+2, CDN upload stamps); historical lag not recoverable"
    },
-   "publication_lag_days": 31,
-   "revision_policy": "latest-revised snapshot; no source-vintage archive",
-   "seasonal_adjustment_status": "requires seasonal adjustment (project X13 preprocess)",
-   "vintage_availability": "run snapshots only",
+   "publication_lag_days": 32,
+   "revision_policy": "Revisable flash; the panel uses the cross-vintage consensus of the per-bulletin vintage lake",
+   "seasonal_adjustment_status": "not seasonally adjusted (YoY)",
+   "vintage_availability": "per-bulletin vintage lake under input/inei/vintages (2003 onward, sparse before 2024)",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/inei.py",
+   "ingestion_script": "sources/inei.py; targets/peru_gdp.py:inei_flash_block",
    "downstream_models": [
-    "catalog only"
+    "Bridge (INEI flash) (scoreboard-only challenger)"
    ],
    "fallback_source": null,
    "validation_rules": {
     "unique_periods": true,
     "monotonic_periods": true,
     "allow_all_missing": false,
-    "plausible_range": null
+    "plausible_range": [
+     -100,
+     150
+    ]
    },
    "last_successful_refresh": null,
-   "known_issues": [],
+   "known_issues": [
+    "Feeds only a scoreboard-only challenger: NOT required for publication; a stale or missing flash warns in the preflight and never blocks",
+    "Historical publication dates are gob.pe re-upload dates; only a ~31-day lower bound on the lag is established before 2026"
+   ],
    "monitor": {
-    "type": "none"
+    "type": "target_panel",
+    "target": "peru_gdp",
+    "frame": "monthly",
+    "column": "inei_prod_electricidad",
+    "path": "input/inei/inei_level_chained.parquet",
+    "warn_if_stale": true
    },
    "required_for_publication": false
   },
