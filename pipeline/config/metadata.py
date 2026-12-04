@@ -30,14 +30,13 @@ MODELS: dict[str, dict[str, tuple]] = {
         "Bridge(leaders)":  ("BridgeNowcaster", {"indicators": PERU_LEADERS}),
         "P-MIDAS(leaders)": ("PooledMIDASNowcaster", {"monthly_vars": PERU_LEADERS}),
         # Challengers: scoreboard ONLY, deliberately NOT in ADAPTIVE_MEMBERS (owner
-        # decision 2026-12-04): M-AR = identity-only benchmark B2; the flash bridge
-        # awaits a pre-registered prospective check before any headline role.
+        # decision 2026-12-04): M-AR = identity-only benchmark B2.
         "M-AR":             ("MonthlyYoYARNowcaster", {"monthly_gdp": "g_pbim_yoy"}),
-        "Bridge (INEI flash)": ("FlashBridgeNowcaster", {"monthly_gdp": "g_pbim_yoy",
-                                                        "flash": PERU_FLASH}),
-        # Second flash challenger (owner decision 2026-12-04): non-primary GDP from
-        # the flash, primary GDP by AR, lagged 2007-base level shares; both flash
-        # challengers are judged prospectively on 2026Q4-2027Q2.
+        # The flash challenger (owner decision 2026-12-04): non-primary GDP from
+        # the INEI flash, primary GDP by AR, lagged 2007-base level shares; judged
+        # prospectively on 2026Q4-2027Q2. The unsplit FlashBridgeNowcaster it nests
+        # left production the same day (errors 0.92 correlated, never better on
+        # 2017-2026 ex-COVID); it stays in nowcast/models.py as a research ablation.
         "Bridge (INEI flash, sectoral)": ("SectoralFlashBridgeNowcaster", {
             "monthly_gdp": "g_pbim_yoy", "primary_level": "pbim_prim_sa",
             "nonprimary_level": "pbim_noprim_sa", "flash": PERU_FLASH}),

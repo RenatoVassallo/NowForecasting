@@ -25,7 +25,8 @@ LEVELS = ["pbim_prim_sa", "pbim_noprim_sa"]
 
 def test_challengers_are_scoreboard_only():
     peru = metadata.MODELS["peru_gdp"]
-    assert "M-AR" in peru and "Bridge (INEI flash)" in peru and SECTORAL in peru
+    assert "M-AR" in peru and SECTORAL in peru
+    assert "Bridge (INEI flash)" not in peru          # nested by the sectoral model
     assert metadata.ADAPTIVE_MEMBERS["peru_gdp"] == ["RW", "Bridge(leaders)", "P-MIDAS(leaders)"]
 
 
@@ -44,11 +45,9 @@ def test_missing_inei_store_does_not_fail_the_panel(tmp_path, monkeypatch, capsy
     from pipeline.lib import modelset
 
     models = modelset.build({k: metadata.MODELS["peru_gdp"][k]
-                             for k in ("M-AR", "Bridge (INEI flash)", SECTORAL)})
+                             for k in ("M-AR", SECTORAL)})
     info = RealtimeEngine(panel).information_set(pd.Timestamp("2019-12-20"), tgt.TARGET,
                                                  target_period=pd.Timestamp("2019-12-01"))
-    bridge = models["Bridge (INEI flash)"].fit(info).nowcast(info)
-    assert np.isnan(bridge.mean) and bridge.extra["absent_flash"] == FLASH
     sect = models[SECTORAL].fit(info).nowcast(info)
     assert np.isnan(sect.mean) and sect.extra["absent_inputs"] == FLASH
     assert np.isfinite(models["M-AR"].fit(info).nowcast(info).mean)   # needs no flash
@@ -98,12 +97,12 @@ def test_missing_sector_levels_give_nan_and_a_warning(monkeypatch, capsys):
     assert not set(LEVELS) & set(monthly.columns)
     assert set(FLASH) <= set(monthly.columns)
     assert "primary/non-primary GDP levels block unavailable" in capsys.readouterr().out
-    models = modelset.build({k: metadata.MODELS["peru_gdp"][k] for k in (SECTORAL, "Bridge (INEI flash)")})
+    models = modelset.build({k: metadata.MODELS["peru_gdp"][k] for k in (SECTORAL, "M-AR")})
     info = RealtimeEngine(panel).information_set(pd.Timestamp("2019-12-20"), tgt.TARGET,
                                                  target_period=pd.Timestamp("2019-12-01"))
     sect = models[SECTORAL].fit(info).nowcast(info)
     assert np.isnan(sect.mean) and sect.extra["absent_inputs"] == LEVELS
-    assert np.isfinite(models["Bridge (INEI flash)"].fit(info).nowcast(info).mean)
+    assert np.isfinite(models["M-AR"].fit(info).nowcast(info).mean)
 
 
 def _registry():

@@ -3797,7 +3797,7 @@
    "current_availability_status": null,
    "ingestion_script": "sources/inei.py; targets/peru_gdp.py:inei_flash_block",
    "downstream_models": [
-    "Bridge (INEI flash) (scoreboard-only challenger)"
+    "Bridge (INEI flash, sectoral) (scoreboard-only challenger)"
    ],
    "fallback_source": null,
    "validation_rules": {
@@ -4081,7 +4081,7 @@
    "current_availability_status": null,
    "ingestion_script": "sources/inei.py; targets/peru_gdp.py:inei_flash_block",
    "downstream_models": [
-    "Bridge (INEI flash) (scoreboard-only challenger)"
+    "Bridge (INEI flash, sectoral) (scoreboard-only challenger)"
    ],
    "fallback_source": null,
    "validation_rules": {
