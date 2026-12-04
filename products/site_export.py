@@ -35,10 +35,12 @@ if str(REPO) not in sys.path:
 
 from forecast.fan_mc import tpn_shortest_bands  # noqa: E402  (the pipeline's own bands)
 from pipeline.config.metadata import PERU_LEADERS  # noqa: E402
+from pipeline.config import metadata as META  # noqa: E402
 
 RUNS = REPO / "output" / "runs"
 GDP_DELAY_DAYS = 51          # registry lag of quarterly GDP (targets/peru_gdp.py)
-LEVEL = 0.68                 # the one band the site shows
+LEVEL = 0.68                 # the headline band (readout, bulletin)
+LEVELS = (0.50, 0.68)        # the shades of the path chart and its fan
 COMBO = "Adaptive-IC"
 MODEL_INFO = {
     "Adaptive-IC": ("Ensemble", "Combines the models with weights learned from their "
@@ -53,13 +55,12 @@ MODEL_INFO = {
     "M-AR": ("Monthly autoregression", "Forecasts the missing months of monthly GDP from "
              "its own past and averages them to the quarter. No indicators: the bar any "
              "indicator has to clear."),
-    "Bridge (INEI flash)": ("Flash bridge", "Monthly GDP from INEI's early electricity and "
-                            "cement readings, out about three weeks before monthly GDP. In 2026 "
-                            "both have run well ahead of GDP, and it over-predicted 2026Q2 and "
-                            "Q3 by about 1 pp."),
     "Bridge (INEI flash, sectoral)": ("Flash bridge, by sector", "Non-primary GDP from INEI's "
-                                      "early electricity and cement readings, primary GDP "
-                                      "from its own dynamics, recombined with sector shares."),
+                                      "early electricity and cement readings, out about three "
+                                      "weeks before monthly GDP; primary GDP from its own "
+                                      "dynamics; recombined with sector shares. In 2026 the "
+                                      "flash has run ahead of GDP: it over-predicted all three "
+                                      "quarters, by 0.6 to 0.8 pp just before publication."),
 }
 DISPLAY = {"Adaptive-IC": "Adaptive ensemble", "Bridge(leaders)": "Bridge (leaders)",
            "P-MIDAS(leaders)": "P-MIDAS (leaders)", "Q-AR": "AR(1), quarterly",
@@ -83,6 +84,91 @@ def band68(mode, sl, sr):
     lo, hi = tpn_shortest_bands(np.array([mode], float), np.array([sl], float),
                                 np.array([sr], float), (LEVEL,))
     return float(lo[0, 0]), float(hi[0, 0])
+
+
+def bands_at(mode, sl, sr) -> dict:
+    """50% and 68% shortest bands of a two-piece normal; a zero-width TPN is a point."""
+    if not (sl > 0 or sr > 0):
+        return {"lo50": mode, "hi50": mode, "lo68": mode, "hi68": mode}
+    lo, hi = tpn_shortest_bands(np.array([mode], float), np.array([max(sl, 1e-9)], float),
+                                np.array([max(sr, 1e-9)], float), LEVELS)
+    return {"lo50": float(lo[0, 0]), "hi50": float(hi[0, 0]),
+            "lo68": float(lo[0, 1]), "hi68": float(hi[0, 1])}
+
+
+def info_bin(info: float, n_bins: int) -> int:
+    return int(np.clip(np.digitize([info], np.linspace(0, 1, n_bins + 1)[1:-1]), 0, n_bins - 1)[0])
+
+
+def bin_sigmas(run: Path, off) -> dict:
+    """Two-piece-normal scales per information bin, exactly as the official artifact
+    fits them (pipeline/lib/nowcast_artifact.py:official_from): the bin's newest
+    real-time residual pool, MLE. Guarded against the published sigmas."""
+    from forecast.fan_mc import fit_tpn_mle
+    from nowcast.release_cycle import conditional_bands
+
+    rc = pd.read_parquet(run / "domestic/peru_gdp/nowcasts.parquet")
+    nb = META.ADAPTIVE["n_bins"]
+    _, pools = conditional_bands(rc, COMBO, index_col="info_index", n_bins=nb,
+                                 levels=META.BANDS["levels"],
+                                 lookback_years=META.BANDS["lookback_years"],
+                                 exclude_years=META.BANDS["exclude_years"],
+                                 min_quarters=META.BANDS["min_quarters"], collect_pools=True)
+    out = {}
+    for b in range(nb):
+        cands = [(q, v) for (q, bb), v in pools.items() if bb == b]
+        if not cands:
+            continue
+        pool = np.asarray(max(cands, key=lambda t: t[0])[1], float)
+        fit = fit_tpn_mle(float(off["value"]) + pool)
+        out[b] = ((float(fit["sigma_left"]), float(fit["sigma_right"])) if fit is not None
+                  else (float(np.std(pool)),) * 2)
+    b_now = int(off["information_bin"])
+    sl, sr = out[b_now]
+    if abs(sl - off["sigma_left"]) > 1e-3 or abs(sr - off["sigma_right"]) > 1e-3:
+        raise SystemExit(f"bin {b_now} sigmas ({sl:.4f}, {sr:.4f}) do not reproduce the "
+                         f"official ({off['sigma_left']}, {off['sigma_right']})")
+    return out
+
+
+def lead_profile(nc: pd.DataFrame, as_of) -> tuple[np.ndarray, np.ndarray]:
+    """Real-time RMSE of the ensemble by days to publication (production window:
+    last 10 years, 2020-2021 out), made non-increasing toward publication; 0 at
+    publication, when the nowcast becomes the outcome."""
+    a = nc[(nc.model == COMBO) & nc.y_true.notna()].copy()
+    yr = a.ref_quarter.dt.year
+    a = a[(a.ref_quarter >= pd.Timestamp(as_of) - pd.DateOffset(years=META.BANDS["lookback_years"]))
+          & ~yr.isin(META.BANDS["exclude_years"])]
+    r = (a.assign(e2=(a.y_true - a.y_hat) ** 2).groupby("days_to_publication").e2.mean() ** 0.5)
+    r = r.sort_index(ascending=False)          # -1, -15, ..., -120
+    r = r.cummax().sort_index()                # a farther lead is never more precise
+    leads = np.append(r.index.to_numpy(float), 0.0)
+    return leads, np.append(r.to_numpy(float), 0.0)
+
+
+def fan_ahead(off, as_of, pub, nc) -> list[dict]:
+    """Where the nowcast itself can still go between today and publication.
+
+    An efficient nowcast is a martingale: centred on today's value, the variance of
+    its value on day d is Var_today(y) - Var_d(y), which GROWS to today's whole
+    outcome variance at publication (the nowcast becomes the outcome). Each side of
+    today's two-piece normal is scaled by sqrt(1 - (r(d) / r(today))^2), r being the
+    real-time RMSE profile by days to publication."""
+    leads, rmse = lead_profile(nc, as_of)
+    r_now = float(np.interp(off["days_to_publication"], leads, rmse))
+    t0 = pd.Timestamp(as_of)
+    dates = list(pd.date_range(t0, pub, freq="7D"))
+    if dates[-1] != pub:
+        dates.append(pub)
+    out = []
+    for d in dates:
+        lead = (d - pub).days
+        k = np.sqrt(max(0.0, 1.0 - (float(np.interp(lead, leads, rmse)) / r_now) ** 2))
+        b = bands_at(float(off["value"]), k * off["sigma_left"], k * off["sigma_right"])
+        out.append({"date": str(d.date()), "days_to_publication": int(lead),
+                    "rmse_profile": _r(float(np.interp(lead, leads, rmse))), "scale": _r(k),
+                    **{kk: _r(v) for kk, v in b.items()}})
+    return out
 
 
 def parse_pairs(s) -> dict:
@@ -338,25 +424,51 @@ def move_label(move) -> str:
 
 def charts(data: dict) -> dict:
     out = {}
-    # 1. the quarter's path: the ensemble as a step line, members as context
-    path = data["path"]
-    xs = [pd.Timestamp(p["date"]).strftime("%-d %b") for p in path]
+    # 1. the quarter's path to publication: the ensemble (step) with its real-time
+    #    50/68 bands, members as context, and the fan of where the nowcast can still
+    #    go between today and publication (opens to today's band; see fan_ahead)
+    path, fan = data["path"], data["fan"]
+    days = [p["date"] for p in path] + [f["date"] for f in fan[1:]]
+    xs = [pd.Timestamp(d).strftime("%-d %b") for d in days]
+    nP, now = len(path), len(path) - 1
+    pad = [None] * (len(days) - nP)
     lines = [{"cls": "ch-line--accent", "label": "Adaptive ensemble", "step": True,
-              "segments": segments([p["value"] for p in path])}]
+              "segments": segments([p["value"] for p in path] + pad)}]
     for m, cls in (("P-MIDAS(leaders)", "ch-line--context"), ("Bridge(leaders)", "ch-line--ink"),
                    ("RW", "ch-line--muted")):
-        seg = segments([p["members"].get(m) for p in path])
+        seg = segments([p["members"].get(m) for p in path] + pad)
         if seg:                      # a silent model (no value yet) stays out of chart and legend
             lines.append({"cls": cls, "label": DISPLAY[m], "step": True, "segments": seg})
+    lines.append({"cls": "ch-line--proj", "label": "Today's nowcast, carried ahead",
+                  "segments": segments([None] * now + [path[-1]["value"]] * (len(days) - now))})
+    rt = [p["band"] for p in path]
+    fa = [None] * now + fan
+    get = lambda rows, k: [r[k] if r is not None else None for r in rows]
+    bands = [
+        {"cls": "ch-band--rt68", "label": "68% band", "step": True, "segments": band_segments(
+            get(rt, "lo68") + pad, get(rt, "hi68") + pad)},
+        {"cls": "ch-band--rt50", "label": "50% band", "step": True, "segments": band_segments(
+            get(rt, "lo50") + pad, get(rt, "hi50") + pad)},
+        {"cls": "ch-band--fan68", "label": "68% range of the nowcast", "segments": band_segments(
+            get(fa, "lo68"), get(fa, "hi68"))},
+        {"cls": "ch-band--fan50", "label": "50% range of the nowcast", "segments": band_segments(
+            get(fa, "lo50"), get(fa, "hi50"))}]
     idx = {p["date"]: i for i, p in enumerate(path)}
     notes = [{"i": idx[m["to"]], "y": m["after"], "n": m["n"], "text": move_label(m)}
              for m in data["ledger"] if m["to"] in idx]
-    allv = [p["value"] for p in path] + [v for p in path for v in p["members"].values()
-                                         if v is not None]
-    out["path"] = {"x": xs, "xticks": list(range(0, len(xs), max(1, len(xs) // 6))) + [len(xs) - 1],
-                   "y": yrange(allv, step=0.5), "lines": lines, "notes": notes,
+    allv = ([p["value"] for p in path] + [v for p in path for v in p["members"].values()
+                                          if v is not None]
+            + get(rt, "lo68") + get(rt, "hi68") + get(fan, "lo68") + get(fan, "hi68"))
+    ticks = sorted(set(list(range(0, len(xs) - 1, max(1, len(xs) // 7))) + [now, len(xs) - 1]))
+    ticks = [t for t in ticks if t in (now, len(xs) - 1) or min(abs(t - now), abs(t - len(xs) + 1)) > 1]
+    out["path"] = {"x": xs, "xticks": ticks, "y": yrange(allv, step=0.5), "lines": lines,
+                   "bands": bands, "notes": notes,
+                   "vlines": [{"i": now, "text": "today"},
+                              {"i": len(xs) - 1, "text": "GDP out"}],
                    "unit": "%", "aria": "Weekly path of the nowcast of GDP growth "
-                   f"for {data['nowcast']['quarter']}, ensemble and member models."}
+                   f"for {data['nowcast']['quarter']} with real-time 50% and 68% bands, "
+                   "member models, and the range the nowcast can still move through "
+                   "until GDP is published."}
     # 2. GDP growth: recent quarters and the nowcast with its 68% band
     hist = data["history"][-12:]
     n = data["nowcast"]
@@ -403,8 +515,7 @@ def charts(data: dict) -> dict:
     xs = [f"{a['days_to_publication']}" for a in acc]
     lines = []
     stroke = {"Adaptive-IC": "ch-line--accent", "Bridge(leaders)": "ch-line--ink",
-              "P-MIDAS(leaders)": "ch-line--context", "RW": "ch-line--muted",
-              "Bridge (INEI flash, sectoral)": "ch-line--alt2"}
+              "P-MIDAS(leaders)": "ch-line--context", "RW": "ch-line--muted"}
     shown = [m for m in data["models"] if m["id"] != "Q-AR"]          # Q-AR adds clutter, not news
     for m in sorted(shown, key=lambda m: m["id"] == COMBO):            # headline drawn last, on top
         seg = segments([a.get(m["id"]) for a in acc])
@@ -443,6 +554,15 @@ def build(run: Path, uc_path: Path | None, window_days: int) -> dict:
     if recon_err > 0.01:
         raise SystemExit(f"weight reconstruction off by {recon_err:.3f}pp: refusing to "
                          "publish a decomposition that does not add up")
+    # real-time 50/68 bands along the path: each reading with its own bin's scales
+    sig = bin_sigmas(run, off)
+    for p in path:
+        sl, sr = sig[info_bin(p["info_index"], META.ADAPTIVE["n_bins"])]
+        p["band"] = {k: _r(v) for k, v in bands_at(p["value"], sl, sr).items()}
+    b_now = path[-1]["band"]
+    if abs(b_now["lo68"] - lo) > 1e-2 or abs(b_now["hi68"] - hi) > 1e-2:
+        raise SystemExit("path band at today does not match the official 68% band")
+    fan = fan_ahead(off, as_of, pub, nc)
 
     weights_now = parse_pairs(off.get("weights_realized"))
     last = path[-1]["members"]
@@ -479,6 +599,7 @@ def build(run: Path, uc_path: Path | None, window_days: int) -> dict:
         "target": "Real GDP, year-on-year growth (%), seasonally adjusted (BCRP PN02538AQ)",
         "nowcast": {"quarter": str(quarter), "value": _r(off["value"], 2),
                     "lo68": _r(lo, 2), "hi68": _r(hi, 2),
+                    "lo50": _r(b_now["lo50"], 2), "hi50": _r(b_now["hi50"], 2),
                     "skew": "upside" if off["sigma_right"] > off["sigma_left"] else "downside",
                     "days_to_publication": int(-off["days_to_publication"]),
                     "publication_date": str(pub.date()),
@@ -487,6 +608,7 @@ def build(run: Path, uc_path: Path | None, window_days: int) -> dict:
         "change": change_since(path, window_days, delays),
         "ledger": ledger(path, delays),
         "path": path,
+        "fan": fan,
         "clock": information_clock(quarter, as_of, delays),
         "models": models,
         "accuracy": accuracy_by_day(nc, as_of, [m["id"] for m in models]),
@@ -538,9 +660,10 @@ def write_site(data: dict, site: Path) -> list[Path]:
     rows = []
     for p in data["path"]:
         rows.append({"origin_date": p["date"], "quarter": data["nowcast"]["quarter"],
-                     "nowcast": p["value"], "information_index": p["info_index"],
+                     "nowcast": p["value"], **p["band"], "information_index": p["info_index"],
                      **{f"member_{k}": v for k, v in p["members"].items()}})
     csv("nowcast_path.csv", pd.DataFrame(rows))
+    csv("nowcast_fan.csv", pd.DataFrame(data["fan"]).assign(quarter=data["nowcast"]["quarter"]))
     csv("models.csv", pd.DataFrame(data["models"]).drop(columns=["description"]))
     csv("accuracy.csv", pd.DataFrame(data["accuracy"]))
     csv("gdp_quarterly.csv", pd.DataFrame(data["history"]))
