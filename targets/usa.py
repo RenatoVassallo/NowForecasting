@@ -60,6 +60,32 @@ SUBPERIODS = {
 }
 
 
+def bridge_skipped_months(level: pd.Series, max_gap: int = 1) -> pd.Series:
+    """Fill INTERIOR runs of at most ``max_gap`` missing months in a price
+    index by log-linear (geometric) interpolation between the published
+    neighbours; edges and longer runs stay missing.
+
+    Why: BLS never published the October 2025 CPI (2025 federal shutdown), so
+    FRED's CPIAUCSL has a permanent hole there. A plain 12-month ratio then
+    leaves the YoY missing at October 2025 AND, a year later, at October 2026,
+    even though October 2026 itself was published: the derived series looks
+    stale to the availability gate although the source is current. Bridging
+    the skipped base month (geometric midpoint for a one-month gap) restores a
+    defined YoY; it is a disclosed project assumption, not a BLS figure.
+    """
+    s = pd.to_numeric(level, errors="coerce")
+    if not s.isna().any():
+        return s
+    logs = np.log(s.where(s > 0))
+    filled = logs.interpolate(method="linear", limit_area="inside")
+    run_id = s.notna().cumsum()
+    run_len = s.isna().groupby(run_id).transform("sum")
+    ok = s.isna() & (run_len <= max_gap) & filled.notna()
+    out = s.copy()
+    out[ok] = np.exp(filled[ok])
+    return out
+
+
 def _spf_monthly(index: pd.DatetimeIndex) -> pd.DataFrame:
     """SPF survey paths as monthly columns (survey quarter's first month)."""
 
@@ -80,7 +106,8 @@ def load_panel():
     monthly["g_us_indpro"] = 100.0 * (monthly["us_indpro"] / monthly["us_indpro"].shift(12) - 1.0)
     monthly["g_us_dollar"] = 100.0 * (monthly["us_dollar_broad"] / monthly["us_dollar_broad"].shift(12) - 1.0)
     if "us_cpi_index" in monthly.columns:
-        monthly["us_cpi_yoy"] = 100.0 * (monthly["us_cpi_index"] / monthly["us_cpi_index"].shift(12) - 1.0)
+        cpi = bridge_skipped_months(monthly["us_cpi_index"])   # Oct-2025 BLS gap
+        monthly["us_cpi_yoy"] = 100.0 * (cpi / cpi.shift(12) - 1.0)
     monthly = monthly.join(_spf_monthly(monthly.index))
 
     q_raw = src.load("quarterly").copy()
