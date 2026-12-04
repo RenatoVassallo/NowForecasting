@@ -28,8 +28,12 @@ TARGET_DELAY_DAYS = 51
 TARGET_GROUP = "Real activity"
 MONTHLY_PROXY = "g_pbim_yoy"
 
-# Delays + groups + labels come from the committed spec3 metadata (data-driven).
-_mm = pd.read_csv(PROCESSED_DIR / "metadata_map_spec3.csv")
+# Delays + groups + labels come from the spec3 metadata map (data-driven). It lives
+# in the git-ignored input/ layer, so a public clone imports this module with empty
+# maps (the pipeline itself refuses to run without its inputs; CI fakes the stages).
+_META = PROCESSED_DIR / "metadata_map_spec3.csv"
+_mm = (pd.read_csv(_META) if _META.exists() else
+       pd.DataFrame(columns=["column", "frequency", "publication_delay_days", "group", "label"]))
 _m = _mm[_mm.frequency == "M"]
 DELAYS = {c: int(d) for c, d in zip(_m.column, _m.publication_delay_days)}
 DELAYS["g_pbim_yoy"] = 51
