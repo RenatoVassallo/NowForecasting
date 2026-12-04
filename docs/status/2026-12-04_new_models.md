@@ -1,0 +1,433 @@
+# New Peru nowcasters: M-AR (B2) and Bridge (INEI flash) (Q1), 2026-12-04
+
+**Update (afternoon): diff A was applied and run as `2026-12-04__161358`; the primary/non-primary split was tested. See section 11.**
+
+Regime of every score: `pseudo_real_time_final_vintage` (final-vintage data, full-sample X13, scalar release lags). Production behavior was NOT changed: `pipeline/config/metadata.py`, `params.py` and the Adaptive-IC member list are untouched. Nothing was committed.
+
+## Executive summary
+
+1. Both models are implemented in `nowcast/models.py` on the MIDAS `BaseNowcaster` contract, run in the unchanged production harness, and the existing ladder reproduces the production run exactly (1404 rows, max abs diff 0.0).
+2. **Bridge (INEI flash)** uses electricity and cement from INEI's Avance Coyuntural (verified lag 31 to 32 days, 19 to 20 days ahead of monthly GDP); agro and manufacturing come out after monthly GDP and mining is not in the bulletins, so they were not usable.
+3. Late cycle it is the best single model: at leads -15/-1, RMSE 0.42 vs 0.61 for production Adaptive-IC (last 10y ex-COVID, 31 quarters; DM p = 0.16) and 0.49 vs 0.75 on 2010-2026 ex-COVID (59 quarters; DM p = 0.003). Clark-West vs M-AR rejects at every lead where a flash month arrives (p <= 0.03).
+4. Early cycle it does not help: at -90/-75 neither new model beats RW (M-AR 1.24, Bridge 1.24/1.05 of RW); the -90/-75 hole stays open.
+5. **M-AR** (identity only, no indicators) is 0.47 of RW from -30 on, beating Bridge(leaders) (0.49), so the 4-leader bridge adds nothing over the identity late in the cycle; M-AR is worse than RW at -90/-75 (mean reversion to a ~4% long-run mean, bias +0.36).
+6. Research Adaptive-IC (production members + both new models): all-leads RMSE 0.986 vs 1.050 (last 10y; pooled DM p = 0.28) and 1.057 vs 1.189 (2010-2026 ex-COVID; p = 0.016). It is WORSE than production at -90 to -60 (equal weights in bins 1-2).
+7. **Red flag:** since January 2026 every monthly bridge residual is negative (mean about -1.6pp): electricity (+5 to +7%) and cement (+8 to +16%) run far above GDP. On the only clean prospective outcomes (2026Q2, 2026Q3) the bridge erred +0.93 and +1.01 at -1, vs +0.23 and +0.28 for production.
+8. Today (origin 2026-12-04, lead -78): M-AR **3.03**, Bridge (INEI flash) **3.81** (October flash: electricity +6.5%, cement +7.6%), research Adaptive-IC 3.19, production Adaptive-IC 2.96 (reproduced). A post-hoc 6-month intercept correction gives 2.68: today's bridge number is fragile.
+9. Recommendation: add both as **scoreboard-only shadows now** (diff A, no headline change), and promote the bridge to an Adaptive-IC member (diff B) only after a pre-registered prospective check, because the gain is not significant on the production window and the 2026 break works against it.
+10. Small sample caveat: 31 quarters; the DM tests are per lead with h = 1 and the pooled test averages the leads per quarter; all inference is on final-vintage data with a scalar, partly unverifiable flash lag.
+
+## 1. What was built
+
+### Model B2: `MonthlyYoYARNowcaster` ("M-AR")
+
+- AR(p) on `g_pbim_yoy` (monthly GDP YoY, log), p by BIC over 1..12 on a COMMON sample (all orders scored on the same rows), stepped down until stationary, expanding window, iterated to the end of the target quarter, released months used as they are, the three months averaged. Selected p = 7 at every recent origin; sum of AR coefficients 0.75 to 0.78; implied long-run mean 4.4 (2016) to 4.0 (2026).
+- **Why not MIDAS `MonthlyARNowcaster(monthly_gdp="g_pbim_yoy")`:** with that column its transform IS correct (mean of monthly YoY = quarterly YoY), so it is not wrong, but its order is fixed (default 2, no criterion) and it has no estimation-exclusion window. It was run as a sensitivity ("M-AR(2) [MIDAS class]", COVID in): see section 5.
+- **COVID:** months 2020-03 to 2021-12 are excluded from estimation (any row whose left-hand side or any lag falls in the window is dropped); they still serve as lags when they are the most recent data. This departs from the quarterly ladder convention (COVID in estimation, no dummies); `exclude=None` restores it and is reported as a sensitivity.
+
+### Model Q1: `FlashBridgeNowcaster` ("Bridge (INEI flash)")
+
+- Monthly bridge, expanding window, COVID rows excluded: `y_t = c + phi y_{t-1} + b_e elec_t + b_c cem_t + e_t` (y = `g_pbim_yoy`, x = 100 x 12-month log change of the INEI chained levels). One OLS per non-empty subset of indicators, so a month with a partial flash uses what is released.
+- At each origin, month by month from the first unreleased monthly GDP month to the end of the target quarter: released monthly GDP if any; else the bridge if that month's flash is released; else one M-AR step from the filled path (same AR coefficients as M-AR). The three months are averaged. With no flash month beyond the last GDP month the model returns exactly M-AR, so Bridge minus M-AR is the value of the flash data, and the pair is nested (Clark-West applies).
+- Missing flash: handled by the subset equations; months with no flash fall back to M-AR. Cement history starts 2005 (YoY 2006), so until about 2011 the full equation has fewer than 60 rows and the electricity-only equation is used.
+- Today's estimated full equation (n = 226): c 0.313, phi 0.365, b_e 0.322, b_c 0.131, in-sample RMSE 1.40pp per month.
+- Research option `intercept_correction=k` (default 0, off): adds the mean of the last k in-sample residuals to each bridge step. Added AFTER seeing the 2026 residuals; reported as a post-hoc diagnostic only.
+
+### Indicator choice (coverage, timeliness, fit)
+
+Checked in the vintage lake (`input/inei/inei_vintages.parquet`):
+
+| indicator | sector | lag in the six regular 2026 bulletins | clean history |
+|-|-|-|-|
+| prod_electricidad | electricity | 31 to 32 days | 2001 onward, no gaps |
+| consumo_cemento | construction proxy | 31 to 32 days | 2005 onward, no gaps |
+| prod_agropecuaria, prod_manufactura | agro, manufacturing | 62 to 63 days (after monthly GDP at 51) | 2002 / 2014 |
+| prod_hidrocarburos, prod_pesca | hydrocarbons, fishing | 31 to 92, irregular | broken in the lake |
+| mining | mining | absent from the parsed bulletins | none |
+| IPC, FX, WTI, rates, reserves | not GDP components | 1 day | |
+
+- **Lag verification.** The 2026 bulletins n-8 to n-12 were uploaded on the 1st of each month (CDN `?v=` stamps decode to 07:40 to 10:31 Lima time, including a Saturday and a Sunday), carrying electricity and cement through month m-2 and CPI through m-1. The report that "a bulletin dated 2026-09-01 already covered August" is TRUE only for CPI, FX, WTI, rates and reserves; production indices cover July. Scalar delay used: 32 days after month end (exact for 30-day months, one day conservative for 31-day months).
+- **Historical lag: NOT verifiable.** Pre-2026 `pub_date`s in the lake are gob.pe re-upload dates (e.g. the October 2024 bulletin is stamped 2025-05-01). What IS stable 2003-2026: every bulletin carries CPI one month ahead of electricity and cement, so the lag was never below ~31 days. The upper bound is assumed. A 45-day sensitivity is in section 5.
+- **Fit screen** (one-step monthly OOS, tuning window 2008-2016, before the evaluation window, COVID excluded): relative to AR(1), electricity alone 0.87, cement 0.88, both 0.69 (2011-2016 only: 0.88); adding imports gained at most 0.02 to 0.03. The two-indicator ARDL(1,0) was fixed before running the release-cycle evaluation. Nominal indicators (IGV, imports, government spending) were weaker and are not sector production indices.
+- **Flash revisions** (first print vs latest vintage, ~60 months): RMSE 0.46pp (cement) and 0.72pp (electricity) on YoY; through the coefficients this is about 0.08pp on a quarter with one flash month. Small, but not zero, and the backtest uses the latest vintage.
+
+## 2. Results: last 10 years ex-COVID (production window)
+
+Ref quarters 2017Q1 to 2026Q3, 31 ex-COVID quarters, same origins (leads -120..-15 every 15 days plus -1), same 51-day target and panel masking, Adaptive-IC re-estimated on this window exactly as production does. Cells: RMSE (ratio to RW on the same rows).
+
+| model | -120 | -105 | -90 | -75 | -60 | -45 | -30 | -15 | -1 |
+|-|-|-|-|-|-|-|-|-|-|
+| RW | 2.015 (1.00) | 2.015 (1.00) | 1.254 (1.00) | 1.254 (1.00) | 1.254 (1.00) | 1.254 (1.00) | 1.254 (1.00) | 1.254 (1.00) | 1.254 (1.00) |
+| Q-AR | 1.727 (0.86) | 1.727 (0.86) | 1.383 (1.10) | 1.383 (1.10) | 1.383 (1.10) | 1.383 (1.10) | 1.383 (1.10) | 1.383 (1.10) | 1.383 (1.10) |
+| M-AR | 1.889 (0.94) | 1.889 (0.94) | 1.557 (1.24) | 1.557 (1.24) | 1.208 (0.96) | 0.963 (0.77) | 0.585 (0.47) | 0.585 (0.47) | 0.585 (0.47) |
+| Bridge(leaders) | n/a | n/a | n/a | n/a | 0.981 (0.75) | 1.001 (0.80) | 0.612 (0.49) | 0.612 (0.49) | 0.612 (0.49) |
+| P-MIDAS(leaders) | 1.504 (0.75) | 1.608 (0.80) | 1.318 (1.05) | 1.324 (1.06) | 1.070 (0.85) | 1.016 (0.81) | 0.932 (0.74) | 0.932 (0.74) | 0.932 (0.74) |
+| Bridge (INEI flash) | 1.889 (0.94) | 1.625 (0.81) | 1.557 (1.24) | 1.314 (1.05) | 1.087 (0.87) | 0.747 (0.60) | 0.585 (0.47) | **0.423 (0.34)** | **0.423 (0.34)** |
+| Adaptive-IC (production) | 1.474 (0.73) | 1.499 (0.74) | 1.210 (0.96) | 1.216 (0.97) | 0.887 (0.71) | 0.800 (0.64) | 0.613 (0.49) | 0.613 (0.49) | 0.613 (0.49) |
+| Adaptive-IC (research) | 1.282 (0.64) | 1.263 (0.63) | 1.342 (1.07) | 1.237 (0.99) | 0.967 (0.77) | 0.747 (0.60) | 0.537 (0.43) | 0.450 (0.36) | 0.450 (0.36) |
+
+Where the flash enters (scalar 32-day lag): -105 (month 3 of the PREVIOUS quarter, before its GDP), -75 (month 1; still the newest month-1 information at -60 in the ~23% of quarters whose month-1 GDP is not yet out, which is why Bridge(leaders) is finite in only 77% of quarters there), -45 (month 2), -15 and -1 (month 3, which monthly GDP never reveals before publication). At -120, -90 and -30 the bridge equals M-AR by construction.
+
+**Availability share by lead** (share of the 31 quarters with a finite nowcast): 1.00 at every lead for RW, Q-AR, M-AR, P-MIDAS, Bridge (INEI flash) and both combinations. Bridge(leaders): 0, 0, 0, 0, 0.77, 1, 1, 1, 1. The INEI flash month was present for every quarter at -105, -75, -45, -15 and -1 (no holes in the electricity and cement history since 2006).
+
+Summary (same window). "All leads" = RMSE over all 9 leads (Bridge(leaders) on its own 53% of rows); "common" = production convention, the rows where every model is finite (Bridge(leaders) late leads only).
+
+| model | RMSE all leads (rel RW) | RMSE common (rel RW) |
+|-|-|-|
+| Adaptive-IC (research) | 0.986 (0.68) | 0.614 (0.49) |
+| Adaptive-IC (production) | 1.050 (0.72) | 0.695 (0.55) |
+| Bridge (INEI flash) | 1.193 (0.82) | 0.635 (0.50) |
+| P-MIDAS(leaders) | 1.207 (0.83) | 0.969 (0.77) |
+| M-AR | 1.308 (0.90) | 0.741 (0.59) |
+| Bridge(leaders) | 0.775 on 53% of rows | 0.775 (0.61) |
+| RW | 1.458 (1.00) | 1.262 (1.00) |
+| Q-AR | 1.467 (1.01) | 1.386 (1.10) |
+
+## 3. Results by sub-period (full 2010-2026 floor)
+
+One backtest over 2010-2026; combinations re-estimated from 2010 (as in the research notebooks). Ratio to RW by lead; RW RMSE in the first row.
+
+**2010-2019 (40 quarters)**
+
+| model | -120 | -105 | -90 | -75 | -60 | -45 | -30 | -15 | -1 |
+|-|-|-|-|-|-|-|-|-|-|
+| RW (RMSE) | 2.136 | 2.136 | 1.477 | 1.477 | 1.477 | 1.477 | 1.477 | 1.477 | 1.477 |
+| Q-AR | 0.88 | 0.88 | 0.95 | 0.95 | 0.95 | 0.95 | 0.95 | 0.95 | 0.95 |
+| M-AR | 0.80 | 0.80 | 1.03 | 1.03 | 0.75 | 0.69 | 0.42 | 0.42 | 0.42 |
+| Bridge(leaders) | n/a | n/a | n/a | n/a | 0.81 | 0.84 | 0.45 | 0.45 | 0.45 |
+| P-MIDAS(leaders) | 0.80 | 0.78 | 0.89 | 0.89 | 0.76 | 0.75 | 0.66 | 0.66 | 0.66 |
+| Bridge (INEI flash) | 0.80 | 0.76 | 1.03 | 0.79 | 0.71 | 0.62 | 0.42 | 0.33 | 0.33 |
+| Adaptive-IC | 0.87 | 0.87 | 0.93 | 0.93 | 0.72 | 0.70 | 0.57 | 0.57 | 0.57 |
+| Adaptive-IC (research) | 0.75 | 0.74 | 0.95 | 0.86 | 0.71 | 0.64 | 0.47 | 0.44 | 0.44 |
+
+**2010-2026 ex-COVID (59 quarters)**
+
+| model | -120 | -105 | -90 | -75 | -60 | -45 | -30 | -15 | -1 |
+|-|-|-|-|-|-|-|-|-|-|
+| RW (RMSE) | 2.182 | 2.182 | 1.337 | 1.337 | 1.337 | 1.337 | 1.337 | 1.337 | 1.337 |
+| Q-AR | 0.86 | 0.86 | 1.03 | 1.03 | 1.03 | 1.03 | 1.03 | 1.03 | 1.03 |
+| M-AR | 0.78 | 0.78 | 1.09 | 1.09 | 0.84 | 0.71 | 0.44 | 0.44 | 0.44 |
+| Bridge(leaders) | n/a | n/a | n/a | n/a | 0.81 | 0.83 | 0.48 | 0.48 | 0.48 |
+| P-MIDAS(leaders) | 0.75 | 0.77 | 0.95 | 0.95 | 0.80 | 0.78 | 0.72 | 0.72 | 0.72 |
+| Bridge (INEI flash) | 0.78 | 0.71 | 1.09 | 0.90 | 0.77 | 0.65 | 0.44 | 0.36 | 0.36 |
+| Adaptive-IC | 0.80 | 0.80 | 0.93 | 0.94 | 0.73 | 0.70 | 0.56 | 0.56 | 0.56 |
+| Adaptive-IC (research) | 0.66 | 0.65 | 0.97 | 0.90 | 0.74 | 0.65 | 0.48 | 0.44 | 0.44 |
+
+**2022-2026 (19 quarters; INSPECTED in the August audits, not a holdout)**
+
+| model | -120 | -105 | -90 | -75 | -60 | -45 | -30 | -15 | -1 |
+|-|-|-|-|-|-|-|-|-|-|
+| RW (RMSE) | 2.276 | 2.276 | 0.978 | 0.978 | 0.978 | 0.978 | 0.978 | 0.978 | 0.978 |
+| Q-AR | 0.83 | 0.83 | 1.34 | 1.34 | 1.34 | 1.34 | 1.34 | 1.34 | 1.34 |
+| M-AR | 0.74 | 0.74 | 1.37 | 1.37 | 1.18 | 0.82 | 0.56 | 0.56 | 0.56 |
+| Bridge(leaders) | n/a | n/a | n/a | n/a | 0.79 | 0.74 | 0.59 | 0.59 | 0.59 |
+| P-MIDAS(leaders) | 0.66 | 0.74 | 1.20 | 1.21 | 0.98 | 0.92 | 0.95 | 0.95 | 0.95 |
+| Bridge (INEI flash) | 0.74 | 0.61 | 1.37 | 1.28 | 0.99 | 0.80 | 0.56 | 0.49 | 0.49 |
+| Adaptive-IC | 0.64 | 0.67 | 0.97 | 0.98 | 0.78 | 0.68 | 0.51 | 0.51 | 0.51 |
+| Adaptive-IC (research) | 0.44 | 0.46 | 1.10 | 1.04 | 0.87 | 0.68 | 0.53 | 0.45 | 0.45 |
+
+All-leads RMSE (rel RW): 2010-2019: research 1.151 (0.70), production 1.289 (0.78), Bridge (INEI) 1.154 (0.70), M-AR 1.239 (0.75). 2010-2026 ex-COVID: research 1.057 (0.68), production 1.189 (0.76), Bridge (INEI) 1.130 (0.72), M-AR 1.215 (0.78). 2022-2026: research 0.825 (0.60), production 0.945 (0.69), Bridge (INEI) 1.075 (0.78), M-AR 1.162 (0.84).
+
+Reading: the late-cycle gain of the flash bridge is large in 2010-2019 (and 2017-2019: -1 RMSE 0.32 vs 0.76 for production) but small in 2022-2026 (0.475 vs 0.494 at -1). Its advantage is concentrated in the earlier part of the sample, and it reverses in 2026 (section 6).
+
+## 4. Tests (one error per quarter per lead; small samples)
+
+Ratio = RMSE(a)/RMSE(b) on common rows; p in brackets. DM: Harvey-corrected, two-sided, squared loss, h = 1 (`core.evaluation.dm`). CW: Clark-West one-sided for nested pairs (`core.evaluation.cw`); CW is reported where the flash adds information, and is uninformative (ratio 1, p 0.5) where the two models coincide. "Pooled": per quarter, the mean squared error over the 9 leads, then DM on that one series (one observation per quarter, so within-quarter dependence across leads is not double counted).
+
+**Last 10y ex-COVID (n = 31)**
+
+| a vs b | test | -120 | -105 | -90 | -75 | -60 | -45 | -30 | -15 | -1 | pooled |
+|-|-|-|-|-|-|-|-|-|-|-|-|
+| M-AR vs RW | DM | 0.94 (0.73) | 0.94 (0.73) | 1.24 (0.09) | 1.24 (0.09) | 0.96 (0.84) | 0.77 (0.12) | 0.47 (0.002) | 0.47 (0.002) | 0.47 (0.002) | 0.90 (0.19) |
+| Bridge (INEI) vs RW | DM | 0.94 (0.73) | 0.81 (0.36) | 1.24 (0.09) | 1.05 (0.75) | 0.87 (0.40) | 0.60 (0.02) | 0.47 (0.002) | 0.34 (0.002) | 0.34 (0.002) | 0.82 (0.04) |
+| Bridge (INEI) vs M-AR | CW | = | 0.86 (0.017) | = | 0.84 (<0.001) | 0.90 (0.026) | 0.78 (0.002) | = | 0.72 (0.001) | 0.72 (0.001) | 0.91 (0.04, DM) |
+| Bridge (INEI) vs Adaptive-IC | DM | 1.28 (0.22) | 1.08 (0.61) | 1.29 (0.04) | 1.08 (0.55) | 1.23 (0.13) | 0.93 (0.68) | 0.95 (0.80) | 0.69 (0.16) | 0.69 (0.16) | 1.14 (0.22) |
+| Adaptive-IC research vs production | DM | 0.87 (0.32) | 0.84 (0.19) | 1.11 (0.10) | 1.02 (0.78) | 1.09 (0.29) | 0.93 (0.42) | 0.88 (0.17) | 0.73 (0.03) | 0.73 (0.03) | 0.94 (0.28) |
+| M-AR vs Q-AR | DM | 1.09 (0.65) | 1.09 (0.65) | 1.13 (0.34) | 1.13 (0.34) | 0.87 (0.43) | 0.70 (0.04) | 0.42 (0.001) | 0.42 (0.001) | 0.42 (0.001) | 0.89 (0.40) |
+
+**2010-2026 ex-COVID (n = 59)**
+
+| a vs b | test | -120 | -105 | -90 | -75 | -60 | -45 | -30 | -15 | -1 | pooled |
+|-|-|-|-|-|-|-|-|-|-|-|-|
+| Bridge (INEI) vs RW | DM | 0.78 (0.10) | 0.71 (0.05) | 1.09 (0.37) | 0.90 (0.37) | 0.77 (0.05) | 0.65 (0.005) | 0.44 (<0.001) | 0.36 (<0.001) | 0.36 (<0.001) | 0.72 (0.007) |
+| Bridge (INEI) vs M-AR | CW | = | 0.91 (0.013) | = | 0.82 (<0.001) | 0.91 (0.006) | 0.91 (0.001) | = | 0.82 (<0.001) | 0.82 (<0.001) | 0.93 (0.011, DM) |
+| Bridge (INEI) vs Adaptive-IC | DM | 0.98 (0.87) | 0.88 (0.31) | 1.17 (0.07) | 0.96 (0.67) | 1.05 (0.62) | 0.93 (0.42) | 0.79 (0.05) | 0.65 (0.003) | 0.65 (0.003) | 0.95 (0.57) |
+| Adaptive-IC research vs production | DM | 0.83 (0.016) | 0.81 (0.007) | 1.04 (0.35) | 0.96 (0.34) | 1.00 (0.92) | 0.93 (0.11) | 0.86 (0.007) | 0.79 (<0.001) | 0.79 (<0.001) | 0.89 (0.016) |
+| M-AR vs RW | DM | 0.78 (0.10) | 0.78 (0.10) | 1.09 (0.37) | 1.09 (0.37) | 0.84 (0.22) | 0.71 (0.013) | 0.44 (<0.001) | 0.44 (<0.001) | 0.44 (<0.001) | 0.78 (0.022) |
+
+Caveats on inference: (i) with 31 quarters, a DM t of 2 needs a mean loss differential of about 0.36 of its standard deviation; (ii) h = 1 assumes no serial correlation of loss differentials across consecutive quarters, which the persistent 2026 bridge errors already contradict; (iii) every pair here was looked at after the tuning window, so p-values are descriptive, not confirmatory; (iv) the research combination nests the production one only loosely (different member sets), so DM is a convenience, not a nested test.
+
+## 5. Sensitivities (last 10y ex-COVID, ratio to RW; full tables in the CSVs)
+
+| variant | -120 | -105 | -90 | -75 | -60 | -45 | -30 | -15 | -1 |
+|-|-|-|-|-|-|-|-|-|-|
+| M-AR (main: COVID excluded) | 0.94 | 0.94 | 1.24 | 1.24 | 0.96 | 0.77 | 0.47 | 0.47 | 0.47 |
+| M-AR, COVID in estimation | 0.91 | 0.91 | 1.40 | 1.40 | 0.96 | 0.83 | 0.53 | 0.53 | 0.53 |
+| M-AR(2), MIDAS class, COVID in | 0.79 | 0.79 | 1.27 | 1.27 | 0.89 | 0.77 | 0.52 | 0.52 | 0.52 |
+| Bridge (INEI) (main) | 0.94 | 0.81 | 1.24 | 1.05 | 0.87 | 0.60 | 0.47 | 0.34 | 0.34 |
+| Bridge (INEI), COVID in estimation | 0.91 | 1.00 | 1.40 | 1.25 | 0.96 | 0.84 | 0.53 | 0.40 | 0.40 |
+| Bridge (INEI), flash lag 45 days | 0.94 | 0.94 | 1.24 | 1.24 | 0.87 | 0.77 | 0.47 | 0.47 | 0.34 |
+| Bridge (INEI), intercept correction 6m (post hoc) | 0.94 | 0.81 | 1.24 | 0.98 | 0.84 | 0.53 | 0.47 | 0.26 | 0.26 |
+| Bridge (INEI), intercept correction 12m (post hoc) | 0.94 | 0.83 | 1.24 | 1.06 | 0.88 | 0.57 | 0.47 | 0.28 | 0.28 |
+
+- Excluding COVID from estimation matters (in 2022-2026 the COVID-in bridge is 0.59 of RW at -1 vs 0.49). In 2010-2019 the variants coincide, as they must.
+- MIDAS's fixed AR(2) is better than the BIC M-AR at -120/-105 and worse late; neither beats RW at -90/-75.
+- If the true flash lag were 45 days, the month-1 and month-2 flash would still arrive before GDP but miss the -75/-45 grid nodes; the month-3 gain at -1 survives.
+- The intercept correction cuts the 2022-2026 -1 RMSE from 0.475 to 0.301 but slightly worsens 2010-2019 (0.490 to 0.503). It was designed after seeing the 2026 residuals and the 2022-2026 window was already inspected: treat it as a hypothesis to pre-register, not as evidence.
+
+## 6. The 2026 break (why the prospective record is bad)
+
+One-step monthly bridge residuals (actual minus fitted, today's coefficients) were negative in every month from January to September 2026 (mean about -1.6pp; September -3.0: electricity +7.4%, cement +11.5%, GDP +2.4%). Prospective outcomes, error (nowcast minus outcome) by lead:
+
+| quarter | model | -120 | -105 | -90 | -75 | -60 | -45 | -30 | -15 | -1 |
+|-|-|-|-|-|-|-|-|-|-|-|
+| 2026Q2 (2.86) | Adaptive-IC | 0.50 | -0.02 | 0.38 | 0.38 | 0.85 | 0.85 | 0.23 | 0.23 | 0.23 |
+| | Adaptive-IC (research) | 0.70 | 0.51 | 0.57 | 0.83 | 0.98 | 1.14 | 0.35 | 0.58 | 0.58 |
+| | Bridge (INEI flash) | 0.89 | 1.19 | 0.75 | 1.80 | 1.04 | 1.41 | 0.41 | 0.93 | 0.93 |
+| | M-AR | 0.89 | 0.89 | 0.75 | 0.75 | 1.04 | 1.04 | 0.41 | 0.41 | 0.41 |
+| 2026Q3 (3.04) | Adaptive-IC | 0.69 | 1.09 | 0.23 | 0.23 | 0.33 | 0.33 | 0.28 | 0.28 | 0.28 |
+| | Adaptive-IC (research) | 0.52 | 0.87 | 0.03 | 0.32 | 0.18 | 0.52 | 0.25 | 0.58 | 0.58 |
+| | Bridge (INEI flash) | 0.35 | 0.94 | -0.17 | 1.00 | 0.10 | 0.90 | 0.23 | 1.01 | 1.01 |
+| | M-AR | 0.35 | 0.35 | -0.17 | -0.17 | 0.10 | 0.10 | 0.23 | 0.23 | 0.23 |
+
+Every flash arrival in 2026 moved the bridge UP and away from the outcome. Two readings, which the data cannot yet separate: a structural shift in what electricity and cement say about GDP (new large electricity loads or a construction-specific boom; I did not verify either), or a transitory divergence. The expanding-window OLS adapts slowly either way, and the bin-3 inverse-MSE weights (about 0.43 on the bridge in the research combination, 0.57 in the +INEI-only variant) would pass the bias into the headline late in the quarter (2026Q3 at -1: research +0.58 vs production +0.28).
+
+## 7. Today's 2026Q4 nowcast (origin 2026-12-04, lead -78, info index 0.649, bin 2)
+
+Data at the origin: monthly GDP through September 2026; INEI flash through October 2026 (bulletin n-12, 2026-12-01).
+
+| model | 2026Q4 YoY | months Oct / Nov / Dec |
+|-|-|-|
+| RW | 3.04 | |
+| Q-AR | 3.41 | |
+| P-MIDAS(leaders) | 2.87 | |
+| Bridge(leaders) | NaN (no October GDP yet) | |
+| **M-AR** | **3.03** | 2.88 / 2.95 / 3.27 (all AR, p = 7) |
+| **Bridge (INEI flash)** | **3.81** | 4.27 (flash: electricity +6.48%, cement +7.59%) / 3.42 (AR) / 3.74 (AR) |
+| Adaptive-IC (production, reproduced) | 2.96 | weights RW 0.5, P-MIDAS 0.5 |
+| Adaptive-IC (research) | 3.19 | equal weights 0.25 over RW, P-MIDAS, M-AR, Bridge (INEI); Bridge(leaders) missing |
+| Bridge (INEI), intercept correction 6m (post hoc) | 2.68 | |
+| Bridge (INEI), intercept correction 12m (post hoc) | 3.01 | |
+
+Live path of the bridge: 3.32 (Oct 23 to 30), 4.20 (Nov 6, September flash), 3.03 (Nov 20, September GDP 2.38 replaces the flash), 3.81 (Dec 4, October flash). Its record at this point of the cycle is about RW-level (1.05 of RW at -75 in the last 10y) and the 2026 residual pattern says the October signal is likely overstated; the intercept-corrected range 2.7 to 3.0 is closer to the production 2.96.
+
+## 8. Proposed production diffs (diff A APPLIED later the same day, see section 11; diff B not applied)
+
+**Diff A (recommended now): shadow both models, no headline change.** They appear in `nowcasts.parquet`, `latest.parquet` and the scoreboard; Adaptive-IC is unchanged.
+
+File `targets/peru_gdp.py`, function `load_panel` (append the flash block to every Peru panel; this changes no information-index bin: checked on 603 origin rows, max index change 0.003):
+
+```
+ def load_panel(extra: pd.DataFrame | None = None, extra_meta: list | None = None):
+     monthly, q_sa, m_sa, mm = load_processed()
+     ...
++    fl, fl_meta = inei_flash_block()
++    extra = fl if extra is None else pd.concat([extra, fl], axis=1)
++    extra_meta = list(extra_meta or []) + fl_meta
+     if extra is not None:
+```
+
+File `pipeline/lib/modelset.py`:
+
+```
++from nowcast.models import FlashBridgeNowcaster, MonthlyYoYARNowcaster
+ CLASSES = {c.__name__: c for c in [
+     RandomWalkNowcaster, ARNowcaster, BridgeNowcaster, PooledMIDASNowcaster,
+     ADLMIDASNowcaster, BVARNowcaster, DFMNowcaster, DirectARXNowcaster, GBTreesNowcaster,
++    MonthlyYoYARNowcaster, FlashBridgeNowcaster,
+ ]}
+```
+
+File `pipeline/config/metadata.py`:
+
+```
+ PERU_LEADERS = ["g_pbim_yoy", "exp_sec3m", "exp_eco3m", "cem"]     # proxy + 3m expectations + cement
++PERU_FLASH = ["inei_prod_electricidad", "inei_consumo_cemento"]    # INEI Avance Coyuntural, 32-day lag
+ ...
+     "peru_gdp": {
+         "RW":               ("RandomWalkNowcaster", {}),
+         "Q-AR":             ("ARNowcaster", {"order": 1}),
++        "M-AR":             ("MonthlyYoYARNowcaster", {"monthly_gdp": "g_pbim_yoy"}),
+         "Bridge(leaders)":  ("BridgeNowcaster", {"indicators": PERU_LEADERS}),
+         "P-MIDAS(leaders)": ("PooledMIDASNowcaster", {"monthly_vars": PERU_LEADERS}),
++        "Bridge (INEI flash)": ("FlashBridgeNowcaster", {"monthly_gdp": "g_pbim_yoy",
++                                                        "flash": PERU_FLASH}),
+```
+
+**Diff B (only after the prospective check below): make the bridge an Adaptive-IC member.** M-AR stays a benchmark (it is nested in the bridge, and equal weights in bins 1-2 would give its weak -90 forecasts a quarter of the weight).
+
+```
+-    "peru_gdp": ["RW", "Bridge(leaders)", "P-MIDAS(leaders)"],
++    "peru_gdp": ["RW", "Bridge(leaders)", "P-MIDAS(leaders)", "Bridge (INEI flash)"],
+```
+
+For reference, this +INEI-only member set (chosen after seeing the results) scores all-leads RMSE 0.955 vs 1.050 (last 10y; pooled DM p = 0.035) and 1.064 vs 1.189 (2010-2026 ex-COVID; p = 0.001), close to the pre-specified research set (0.986 / 1.057). Suggested pre-registered rule for diff B: over 2026Q4 to 2027Q2, promote if the bridge's mean squared error at -15/-1 is not above production Adaptive-IC's and its mean monthly residual since 2026-01 is back within one in-sample RMSE (1.4pp) of zero; otherwise pre-register the intercept-corrected variant and restart the clock.
+
+Required with either diff: registry entries for the two `inei_*` columns (32-day lag, INEI source) in `pipeline/config/data_registry.json` (this changes the registry hash, so the next run re-runs the backtest instead of reusing it, which is correct), a preflight staleness rule for the flash, and a decision whether `load_panel` should fail closed when the INEI lake is missing (today `get_inei_series` raises `INEIError`).
+
+## 9. Files
+
+New or changed (uncommitted):
+
+- `nowcast/models.py` (new): `MonthlyYoYARNowcaster`, `FlashBridgeNowcaster`, `fit_monthly_ar`, `quarter_months`, `COVID_WINDOW`.
+- `targets/peru_gdp.py` (additive): `INEI_FLASH`, `INEI_FLASH_DELAY_DAYS`, `inei_flash_block()`; `load_panel` was unchanged at this stage (changed by diff A, section 11).
+- `tests/test_nowcast_monthly_models.py` (new, 10 deterministic offline tests): BIC order recovery, COVID exclusion, manual AR iteration, refusal without history, flash-then-AR sourcing, equality with M-AR without new flash, subset equations for partial flash, released GDP wins, intercept correction.
+- Evaluation script (git-ignored lab): `notebooks/peru/nowcast/eval_new_models.py` (`backtest` then `score`). Artifacts: `notebooks/peru/nowcast/output/new_models_2026-12-04/` (`bt_main.parquet`, `bt_lag45.parquet`, `bt_ic.parquet`, `live.parquet`, `live_ic.parquet`, `rmse_by_lead.csv`, `summary.csv`, `tests.csv`, `weights_*_last10y.csv`, `today_2026Q4.csv`, `live_path_2026Q4.csv`, `avail_combos_*.parquet`).
+
+Test suite: `.venv-macos/bin/python -m pytest tests/ -q`: 308 passed (298 before + 10 new).
+
+## 10. Open issues and what I could not verify
+
+1. **Historical flash lag.** Verified only for the six regular 2026 bulletins (31 to 32 days). Before 2026 the lake's dates are re-upload dates; only a ~31-day lower bound is established. If INEI published later in some years, the backtest flatters the bridge at -75/-45/-15 (the 45-day sensitivity keeps the -1 gain only).
+2. **Final-vintage flash and GDP.** The flash enters as the cross-vintage consensus, not the first print (first-print revisions: RMSE 0.46 to 0.72pp on YoY, about 0.08pp on the quarter). Monthly and quarterly GDP are final vintage with full-sample X13, like every other model.
+3. **The 51-day monthly GDP lag is itself an assumption.** If INEI's monthly production report comes earlier (it is usually mid month), the window in which the flash is the newest information for months 1 and 2 is shorter than modelled; the month-3 advantage is unaffected because month 3 arrives with GDP.
+4. **2026 break** in the electricity/cement to GDP relation (section 6): not explained; would need sector detail (mining electricity demand, public works) that the repo does not hold.
+5. **M-AR mean reversion.** BIC picks p = 7 with persistence 0.75 to 0.78 and a full-sample long-run mean near 4%, against a post-2022 mean of 2.45: bias +0.36 at -90 and worse than RW there. A level-based M-AR (`MonthlyLevelARNowcaster`, m/m growth) or a rolling mean was NOT tried, deliberately (it would be tuning on the evaluation window).
+6. **-90/-75 remains unsolved.** No model in the set beats RW right after the previous quarter's release. The available-members combination fix (status doc, item 7) does not cure it either: a counterfactual that learns weights over the members available at each origin gives research 1.08/0.99 of RW at -90/-75. The binning pools leads where RW is stale (-120/-105) with leads where it is fresh, which is the deeper issue.
+7. **Coverage gaps of the flash:** mining (about 12% of GDP and the main swing sector) is absent from the parsed bulletins; hydrocarbons and fishing have broken histories in the lake. Fixing the parser for these is the natural next data task.
+8. **Bands** were not evaluated for the research combination; the production band under-coverage (0.82 at 90%) would need re-checking if diff B is adopted.
+
+## 11. Update, 2026-12-04 afternoon: diff A applied; primary/non-primary split
+
+### 11.1 What was applied (production, scoreboard only)
+
+The owner approved diff A. The Adaptive-IC member list is untouched (RW, Bridge(leaders), P-MIDAS(leaders)).
+
+| change | file:line |
+|-|-|
+| `PERU_FLASH` constant | `pipeline/config/metadata.py:15` |
+| challengers "M-AR" and "Bridge (INEI flash)" in `MODELS["peru_gdp"]` (comment: scoreboard only, not members) | `pipeline/config/metadata.py:32-37` |
+| classes registered | `pipeline/lib/modelset.py:15`, `:20` |
+| flash block appended to every Peru panel, fail-open (`inei_flash=True` default; a failing INEI store prints a WARNING and leaves the two columns ABSENT) | `targets/peru_gdp.py:58-110` (`if inei_flash:` at `:81`) |
+| bridge returns NaN (never a silent M-AR) when a flash COLUMN is absent | `nowcast/models.py:282` |
+| registry entries rewritten: lag 32, monitored (`target_panel`, column `inei_*`), `warn_if_stale: true`, `required_for_publication: false`, downstream = challenger | `pipeline/config/data_registry.json:3681` (cement), `:3965` (electricity) |
+| non-blocking preflight warning for `warn_if_stale` non-required rows; listed as `challenger_warnings` in the manifest; headline inputs still fail closed through `evaluate` | `pipeline/lib/preflight.py:69` (function), `:142`, `:156` |
+| input contract: challenger inputs are a separate consumer class that must be registered and monitored but NOT required | `tests/test_input_contract.py:39-40`, `:86`, new test at the end |
+| new tests: missing INEI store (panel loads, columns absent, loud message, bridge NaN, M-AR still finite), flash present by default with the 32-day delay, stale flash warns and never blocks, headline input still blocks, challengers not in Adaptive-IC | `tests/test_peru_flash_challengers.py` (5 tests) |
+
+The registry hash changed (`f570fd52...`), so the run did a fresh back-test, as intended.
+
+### 11.2 Production run and verification
+
+Run **`2026-12-04__161358`**: status success, promoted (`_SUCCESS`, `output/runs/latest` points to it), all stages ok, preflight blocking none, `challenger_warnings` empty (both flash rows `not_yet_released`: last observation 2026-10, November due 2027-01-01), 22 artifacts published. The data refresh found nothing new.
+
+| check against run `2026-12-04__150712` | result |
+|-|-|
+| 2026Q4 headline (`peru_nowcast_official.csv`) | **2.9572**, identical |
+| Adaptive-IC rows in `nowcasts.parquet` (358 rows, backtest plus live) | max abs diff **0.0**, no NaN mismatch |
+| RW, Q-AR, Bridge(leaders), P-MIDAS(leaders) rows | max abs diff 0.0 |
+| live sweep `peru_nowcast_sweep.csv` y_hat | max abs diff 0.0 |
+| bands (`bands.parquet`), fan centres/bands (`peru_gdp_fan.csv`), S1/S2 paths | identical |
+| only difference | the reported `information_index` label: 0.649 to 0.651 (two more panel columns in the share); bin 2 unchanged, so weights, bands and fan are unchanged |
+
+Challengers in the run: `latest.parquet` has M-AR 3.0318 and Bridge (INEI flash) 3.8120 at origin 2026-12-04; `nowcasts.parquet` challenger rows equal my evaluation back-test exactly (702 rows, max diff 0.0); `metrics/summary_last_10y_ex-COVID.csv`: Bridge (INEI flash) rmse 1.193, common 0.635, rel_RW 0.503; M-AR 1.308 / 0.741 / 0.587 (same as section 2). RMSE by lead from the production nowcasts reproduces section 2 to the third decimal.
+
+### 11.3 Primary / non-primary split: data and identity
+
+- Primary (`pbim_prim`, PN01771AM) and non-primary (`pbim_noprim`, PN01772AM) are in the spec3 caches as 2007=100 indices; the panel carries them only as annualized m/m. I used the SA LEVELS (`input/peru/monthly_sa_spec3.parquet`) and built 12-month log YoY.
+- Weights: on the RAW levels, total = 0.25394 primary + 0.74606 non-primary exactly (max relative error 8e-15): the 2007 base structure. Lagged level share of primary: s_t = w_p P_{t-12} / (w_p P_{t-12} + w_n N_{t-12}); 0.256 in 2008, 0.214 in 2020, 0.212 now.
+- Identity check of the share-weighted aggregate of SA component YoY against `g_pbim_yoy` (SA total): monthly RMSE 0.147pp since 2010 (max 0.60), mean +0.003; quarterly RMSE 0.134pp vs 0.078 for the plain mean of total monthly YoY. The extra noise comes from SA of the total not being the sum of SA components; it is unbiased and used as is. (NSA components: 0.197 monthly, worse.)
+
+### 11.4 Diagnosis: is the 2026 overshoot a composition shift?
+
+Contributions to monthly GDP YoY (pp, arithmetic):
+
+| period | total YoY | primary YoY | non-primary YoY | primary contribution | non-primary contribution |
+|-|-|-|-|-|-|
+| 2025 average | 3.38 | 2.93 | 3.51 | 0.65 | 2.79 |
+| 2026 Jan-Sep average | 3.15 | **-1.95** | **4.56** | **-0.42** | 3.64 |
+
+Primary GDP fell in 7 of 9 months of 2026 (to -5.9% in May, -6.5% in June, -4.4% in September) while non-primary ran at 3.9 to 5.0%. So the composition shift is real.
+
+Monthly bridge residuals (electricity, cement, own lag; COVID excluded), 2026 January to September:
+
+| bridge target | in-sample mean residual 2026 | months negative | real-time one-step mean residual 2024 / 2025 / 2026 |
+|-|-|-|-|
+| total GDP (current bridge) | -1.66 | 9 of 9 | +1.25 / +0.03 / **-1.77** |
+| non-primary GDP only | -1.21 | 9 of 9 | +0.81 / -0.30 / **-1.28** |
+| primary GDP | -2.95 (in-sample RMSE 4.55) | 8 of 9 | |
+
+**The drift does NOT disappear.** Targeting non-primary GDP shrinks the 2026 bias by about a quarter to a third (-1.77 to -1.28 real time), and the non-primary residual is still negative in every 2026 month: electricity (+5 to +7%) and cement (+8 to +16%) overstate even non-primary growth (+4.6%). The composition story explains part of the overshoot, not most of it.
+
+### 11.5 Model "Bridge (INEI flash, sectoral)"
+
+`SectoralFlashBridgeNowcaster` (`nowcast/models.py:325`): non-primary YoY from a `FlashBridgeNowcaster` on non-primary (electricity, cement, own lag; same fallback: released, else flash, else its AR step); primary YoY from a BIC M-AR on primary YoY; months aggregated with the lagged level shares; released total monthly GDP always wins; the three months averaged. Panel inputs: `pbim_prim_sa`, `pbim_noprim_sa` (SA levels, 51-day lag; `targets/peru_gdp.py:144` `sector_level_block()`, research only, not in the production panel). Unit tests: 2 more in `tests/test_nowcast_monthly_models.py` (aggregation formula with lagged shares, released total wins, absent flash gives NaN).
+
+Primary indicator search (one-step monthly OOS vs AR(1) on primary YoY, tuning windows before 2017): traditional exports value (40-day lag, panel from 2012 only) 0.93 to 0.94; exports deflated by the export price index 0.94 to 0.95; copper and gold prices (3 days) 1.00 to 1.02 (no help); the INEI flash has no mining, and its hydrocarbons/fishing histories are broken; BCRP mining/hydrocarbon/fishing sub-indices arrive at 51 days with GDP. A 5 to 7% gain on a 21% GDP share, from a 2012 start, available only at -1 under a 40-day lag, does not justify an indicator, so **primary is an AR** (BIC picks p = 12).
+
+Same harness, origins, masking and windows as sections 2-3 (one 2010-2026 back-test). RMSE (ratio to RW):
+
+| window | model | -120 | -105 | -90 | -75 | -60 | -45 | -30 | -15 / -1 | all leads |
+|-|-|-|-|-|-|-|-|-|-|-|
+| last 10y ex-COVID (31 q) | Bridge (INEI flash) | 1.889 (0.94) | 1.625 (0.81) | 1.557 (1.24) | 1.314 (1.05) | 1.087 (0.87) | 0.747 (0.60) | 0.585 (0.47) | 0.423 (0.34) | 1.193 |
+| | **sectoral** | 1.771 (0.88) | 1.510 (0.75) | 1.395 (1.11) | 1.244 (0.99) | 0.928 (0.74) | 0.734 (0.59) | 0.508 (0.41) | **0.363 (0.29)** | **1.097** |
+| | M-AR | 1.889 (0.94) | 1.889 (0.94) | 1.557 (1.24) | 1.557 (1.24) | 1.208 (0.96) | 0.963 (0.77) | 0.585 (0.47) | 0.585 (0.47) | 1.308 |
+| 2010-2026 ex-COVID (59 q) | Bridge (INEI flash) | 1.698 (0.78) | 1.549 (0.71) | 1.462 (1.09) | 1.197 (0.90) | 1.025 (0.77) | 0.871 (0.65) | 0.593 (0.44) | 0.485 (0.36) | 1.130 |
+| | **sectoral** | 1.567 (0.72) | 1.441 (0.66) | 1.334 (1.00) | 1.188 (0.89) | 0.904 (0.68) | 0.820 (0.61) | 0.497 (0.37) | **0.407 (0.30)** | **1.043** |
+| | M-AR | 1.698 (0.78) | 1.698 (0.78) | 1.462 (1.09) | 1.462 (1.09) | 1.129 (0.84) | 0.955 (0.71) | 0.593 (0.44) | 0.593 (0.44) | 1.215 |
+
+Sectoral vs unsplit, DM (two-sided, h = 1), ratio (p): last 10y: -90 0.90 (0.09), -60 0.85 (0.13), -30 0.87 (0.04), -15/-1 0.86 (0.12); 2010-2026 ex-COVID: -120 0.92 (0.10), -90 0.91 (0.08), -60 0.88 (0.06), -30 0.84 (0.011), -15/-1 0.84 (0.06). 2022-2026: -15/-1 0.81 (0.09), but -120/-105 slightly worse (1.03 to 1.04). Historically the split is better at almost every lead, including -30, where no flash is involved: the gain there comes from forecasting primary and non-primary separately, not from the flash.
+
+**Prospective 2026Q2-Q3** (error = nowcast minus outcome):
+
+| quarter | model | -120 | -105 | -90 | -75 | -60 | -45 | -30 | -15 | -1 |
+|-|-|-|-|-|-|-|-|-|-|-|
+| 2026Q2 | Bridge (INEI flash) | 0.89 | 1.19 | 0.75 | 1.80 | 1.04 | 1.41 | 0.41 | 0.93 | 0.93 |
+| | sectoral | 1.67 | 2.17 | 1.58 | 2.37 | 1.35 | 1.44 | 0.37 | 0.77 | 0.77 |
+| 2026Q3 | Bridge (INEI flash) | 0.35 | 0.94 | -0.17 | 1.00 | 0.10 | 0.90 | 0.23 | 1.01 | 1.01 |
+| | sectoral | 0.90 | 1.49 | 0.63 | 1.31 | 0.58 | 0.78 | 0.22 | 0.65 | 0.65 |
+
+Mean error over 2026Q2-Q3: all 9 leads, unsplit **+0.82**, sectoral **+1.10**; at -15/-1 only, unsplit +0.97, sectoral +0.71. Early in the cycle the sectoral model is WORSE in 2026 because its primary AR expects primary GDP to rebound after the falls (per modelled month, the primary contribution error is +1.7 to +1.8pp in 2026Q2 at -120/-75). Late in the cycle it is better because only one month is modelled and the non-primary bridge overshoots less than the total bridge. Its non-primary part still overshoots: at -1, contribution errors of +1.34 (2026Q2) and +1.61 (2026Q3) pp per modelled month.
+
+### 11.6 Rule outcome: does NOT fire; the unsplit challenger stays
+
+Pre-registered rule as given: replace iff (a) lower RMSE than the unsplit bridge at -15/-1 on 2010-2026 ex-COVID AND (b) smaller |mean error| on 2026Q2-Q3. The rule did not name the leads for (b). Before scoring I fixed "all 9 leads x 2 quarters" as the reading (docstring of `notebooks/peru/nowcast/eval_sectoral.py`) and the -15/-1 reading as secondary.
+
+- (a) 0.407 / 0.407 vs 0.485 / 0.485: **TRUE**.
+- (b) all leads: |1.095| vs |0.817|: **FALSE**. Secondary reading (-15/-1): |0.708| vs |0.967|: TRUE.
+- **Outcome: the rule does not fire under the pre-fixed reading.** "Bridge (INEI flash)" remains the production challenger; the sectoral model stays research; no second pipeline run was needed. The owner should know the outcome depends on that reading: under the -15/-1 reading it would fire. I did not switch readings after seeing the results.
+
+My read: the sectoral model is the better historical model (all-leads 1.043 vs 1.130 on 2010-2026 ex-COVID) and the better late-cycle one even in 2026, but its primary AR hurts precisely in a primary slump. It is a natural candidate for the next pre-registered prospective round, together with an intercept correction; neither fixes the core problem that the flash itself has decoupled from activity in 2026.
+
+### 11.7 Today's values of every challenger (2026Q4, origin 2026-12-04, lead -78)
+
+| model | 2026Q4 | role |
+|-|-|-|
+| Adaptive-IC (headline) | 2.957 | production |
+| M-AR | 3.032 | production challenger (scoreboard) |
+| Bridge (INEI flash) | 3.812 | production challenger (scoreboard) |
+| Bridge (INEI flash, sectoral) | 3.860 | research: October 3.42 (primary contribution -0.58, non-primary +4.06; flash), November 4.15 and December 4.01 (both AR; the primary AR rebounds to +0.6 to +0.8 contribution) |
+| Bridge (INEI flash), intercept correction 6m / 12m | 2.68 / 3.01 | research, post hoc |
+| Adaptive-IC (research, + M-AR + unsplit bridge) | 3.19 | research |
+
+### 11.8 Files added or changed in this update
+
+`pipeline/config/metadata.py`, `pipeline/lib/modelset.py`, `pipeline/lib/preflight.py`, `pipeline/config/data_registry.json`, `targets/peru_gdp.py` (`load_panel` flash block, `sector_level_block`), `nowcast/models.py` (absent-flash guard, `SectoralFlashBridgeNowcaster`, `PERU_SECTOR_WEIGHTS`), `tests/test_input_contract.py`, `tests/test_peru_flash_challengers.py` (new), `tests/test_nowcast_monthly_models.py` (+2 tests). Lab: `notebooks/peru/nowcast/eval_sectoral.py`; artifacts `bt_sectoral.parquet`, `live_sectoral.parquet`, `sectoral_vs_unsplit_dm.csv` under `notebooks/peru/nowcast/output/new_models_2026-12-04/`. Nothing committed.
+
+## 12. Update, 2026-12-04 evening: sectoral bridge promoted to second challenger (scoreboard only)
+
+Owner decision: "Bridge (INEI flash, sectoral)" joins production as a SECOND challenger next to "Bridge (INEI flash)" and "M-AR". Both flash challengers are judged prospectively on 2026Q4 to 2027Q2. The rule outcome of section 11.6 is not reinterpreted. Adaptive-IC members are unchanged: RW, Bridge(leaders), P-MIDAS(leaders).
+
+### 12.1 Wiring
+
+- `pipeline/config/metadata.py:41-43`: new `MODELS["peru_gdp"]` entry `SectoralFlashBridgeNowcaster` (monthly_gdp `g_pbim_yoy`, levels `pbim_prim_sa` / `pbim_noprim_sa`, flash `PERU_FLASH`). `ADAPTIVE_MEMBERS` untouched.
+- `pipeline/lib/modelset.py:16,22`: class registered.
+- `targets/peru_gdp.py:58-110`: `load_panel(..., sector_levels=True)` appends the SA primary and non-primary levels through `sector_level_block` (`:152-155`; 51 day delay, same as the target proxy). Both optional blocks (INEI flash, sector levels) are fail-open: a failure prints a WARNING, the columns are absent, the headline is unaffected.
+- `nowcast/models.py:370-389`: absent level or flash columns give `NaN` with `extra["absent_inputs"]`, never a fallback value.
+- `pipeline/config/data_registry.json`: `pbim_noprim_sa` (:3236) and `pbim_prim_sa` (:3373), lag 51, monitored in the target panel, `warn_if_stale: true`, `required_for_publication: false`. Registry now has 118 series. Stale levels raise the existing non-blocking `[preflight] WARNING (challenger input, non-blocking)`.
+
+### 12.2 Tests (318 passed)
+
+`tests/test_peru_flash_challengers.py`: sectoral is in MODELS and not in Adaptive-IC; present by default with finite values; levels present with a 51 day delay; missing INEI store gives NaN with an absent list; missing level columns (monkeypatched SA cache) give NaN plus a WARNING and the run continues; stale flash or level inputs warn and never block. `tests/test_input_contract.py`: challenger inputs (flash and levels) must be registered, monitored, warn only and not required.
+
+### 12.3 Pipeline run 2026-12-04__163856 (success, promoted to `latest`)
+
+- 2026Q4 headline 2.9572 (identical). Every pre-existing model row in `nowcasts.parquet` (2506 rows, Adaptive-IC 358) has `y_hat` / `y_true` max difference 0.0; Adaptive-IC weights identical; China satellite identical; fan, bands, model paths and sweep differ only in the `information_index` label (max 0.0053) and `run_id`. Information bins: 0 changes.
+- Sectoral rows: 358 in production (2017Q1 to 2026Q4). The 351 back-test rows match `bt_sectoral.parquet` with max difference 0.0; the 7 live 2026Q4 rows match `live_sectoral.parquet` exactly. Today (lead -78): 3.860.
+- `metrics/summary_last_10y_ex-COVID.csv` (rmse / rmse_common / rel_RW / finite): sectoral 1.0971 / 0.5729 / 0.4541 / 1.0; Bridge (INEI flash) 1.1925 / 0.6351 / 0.5034 / 1.0; M-AR 1.3079 / 0.7410 / 0.5873 / 1.0; Adaptive-IC 1.0497 / 0.6946 / 0.5506 / 1.0.
+- Availability: `pbim_prim_sa` / `pbim_noprim_sa` last observation 2026-09, next expected 2026-12-21, status not_yet_released; no challenger warnings.
+
+### 12.4 Caveats
+
+- The information index counts all monthly panel columns, so adding two columns moved it by up to 0.0053 while the nearest bin edge was 0.0059 away. No bin changed this time, but the margin is thin: the next challenger column could move a headline weight bin without any change to a member. Decoupling the index from challenger-only columns would remove this fragility; not done here (it would touch the headline path).
+- The scoreboard ranking (sectoral rel_RW 0.45 best) is an in-sample choice made after seeing these numbers; it is not evidence for promotion. The prospective 2026Q4 to 2027Q2 record is the test, and with three quarters it will be weak evidence either way.

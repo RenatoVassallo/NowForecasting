@@ -169,28 +169,43 @@ provider_code, country, frequency, group, publication_delay_days, transform,
 active). `sources.available(p)` / `sources.fetch(p, series)` are uniform across
 providers; `sources.registry.ingest(cat)` is the monthly-automation entry point.
 Open metadata gap: publication delays are missing for the INEI/NBS blocks.
+Known permanent source gap: BLS never published the October 2025 CPI (2025
+shutdown; FRED CPIAUCSL is blank there). `targets/usa.py:bridge_skipped_months`
+fills that single interior month geometrically before the 12-month YoY, else
+`us_cpi_yoy` reads as stale every October (it blocked the 2026-12-04 run).
+When the preflight blocks, check the provider before concluding a release is
+late: both preflight stops so far (g_invq_m, us_cpi_yoy) were project defects.
 
 ## Environment
 
-- The published wheel is pinned in `pyproject.toml` (`MIDAS 0.2.2`, `MacroPy`).
-  Run `uv sync`. To develop against a local MIDAS checkout, uncomment
-  `[tool.uv.sources]`.
-- **Agent dev shortcut** (the repo `.venv` may be stale): run scripts with
-  `PYTHONPATH=<local MIDAS checkout>/src python3.11` (pandas 2.x). Verify
-  notebooks by executing their code cells as a script; **do not run the .ipynb
-  files** (edit and let the user run them).
+- The published wheels are pinned in `pyproject.toml` (`MIDAS 0.2.3`,
+  `MacroPy 0.1.11`). On a machine with `uv`, `uv sync` builds `.venv/`; to
+  develop against a local MIDAS checkout, uncomment `[tool.uv.sources]`.
+- **The working local environment on the owner's Mac is `.venv-macos/`**
+  (homebrew python3.11 with system site-packages enabled, plus the MIDAS 0.2.3 and
+  MacroPy 0.1.11 wheels; MacroPy ships the darwin-arm64 `x13as` binary the
+  spec3 rebuild needs). `uv` is not installed there, and the repo `.venv/`
+  holds Linux aarch64 binaries: do NOT use it on the Mac. From the repo root:
+  - pipeline: `.venv-macos/bin/python -m pipeline.main` (10-15 min, network)
+  - tests: `.venv-macos/bin/python -m pytest tests/ -q` (one INEI test hits
+    the network)
+  Verify notebooks by executing their code cells as a script; **do not run the
+  .ipynb files** (edit and let the user run them).
 - Never commit `.env` (FRED key). **Publish policy (the repo is a public
-  framework showcase):** the committed surface is the modeling framework and the
-  pipeline stages (`analysis/`, `core/`, `nowcast/`, `forecast/`, `scenario/`,
-  `targets/`, `pipeline/`, `products/*.py`, `tests/`). The entire data layer
-  (`sources/`, `input/`, `output/`, caches, database files), the development
-  `notebooks/` and every generated artifact (`products/**/*.csv`, figures, the
-  weekly report) are git-ignored. Each `targets/<block>.py` documents the series
-  a block consumes, so the data interface stays transparent without the
-  retrieval code. A fresh clone therefore does NOT run end-to-end (no data);
+  framework showcase):** the committed surface is the modeling framework, the
+  pipeline stages and the DATA-RETRIEVAL code (`analysis/`, `core/`, `nowcast/`,
+  `forecast/`, `scenario/`, `targets/`, `pipeline/`, `sources/`,
+  `products/*.py`, `tests/`); `sources/` has been versioned since 666b34b (see
+  the `.gitignore` header). The data itself (`input/`, `output/`, caches,
+  `*.parquet`/`*.xlsx`, database files), the development `notebooks/` and every
+  generated artifact (`products/**/*.csv`, figures, the weekly report) are
+  git-ignored. A fresh clone therefore does NOT run end-to-end (no data);
   results live on the website.
 
 ## Status (2026-07-24)
+
+Latest operational status and the Peru data brief: `docs/status/` (newest
+file first, e.g. `2026-12-04_pipeline_status.md`).
 
 Both apps built end-to-end on the identical framework (01 data + information,
 02 subperiod horse race, 03 Adaptive-IC + uncertainty + GDPNow report). Ready for

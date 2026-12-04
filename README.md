@@ -17,7 +17,7 @@ lifecycle **stages** (nowcast &rarr; forecast &rarr; scenario) are model familie
 that all rest on one engine, and **apps** pick a target and compose the engine.
 
 ```
-sources/     data ingestion, one loader per provider, driven by the registry   [private]
+sources/     data ingestion, one loader per provider, driven by the registry
 analysis/    prepare + analyze: transforms, panel assembly, information, plots
 core/        stage-agnostic engine: config, backtest harness, scoring, evaluation
 nowcast/     stage h=0    release-cycle horse race + the Adaptive-IC combination
@@ -30,12 +30,11 @@ calibration/ frozen research artifacts production consumes; MANIFEST.json tracke
 notebooks/   experimentation per country (china/, peru/) + research             [private]
 ```
 
-The repository publishes the modeling framework and the production pipeline.
-The data-retrieval layer (`sources/`), local databases and caches, development
-notebooks and generated artifacts (fans, figures, the weekly report) are kept
-out of version control; each `targets/<block>.py` documents the series a block
-consumes, so the data interface is fully transparent even though the retrieval
-code is not.
+The repository publishes the modeling framework, the production pipeline and
+the data-retrieval code (`sources/`). The data itself (local databases and
+caches), development notebooks and generated artifacts (fans, figures, the
+weekly report) are kept out of version control (provider licensing); each
+`targets/<block>.py` documents the series a block consumes.
 
 ## Production runs
 
@@ -112,7 +111,7 @@ uv run pytest -q
 
 Built on the `MIDAS` and `MacroPy` packages (pinned to published wheels in
 `pyproject.toml`; `uv.lock` is the reproducible environment). Secrets (a FRED
-key) load from a git-ignored `.env`; the China and Peru data loaders are not
-distributed. `docs/pipeline.md` documents the production path and run
+key) load from a git-ignored `.env`; the loaders are versioned in `sources/`,
+the data they pull is not. `docs/pipeline.md` documents the production path and run
 lifecycle in full; `docs/audit/` records the 2026-08 technical audit and its
 implementation log.
