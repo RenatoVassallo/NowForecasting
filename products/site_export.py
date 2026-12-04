@@ -136,7 +136,6 @@ TEXT = {
         "b_gap": "Output gap in {q}: {gap}% of potential ({band}UC-SV model).",
         "b_gap_band": "68% band: {lo} to {hi}; ",
         "b_pot": "Potential growth in {q}: {pot}% year on year ({pot2}% on average over two years).",
-        "b_hp": "Benchmark, HP filter: a gap of {hp}% of potential.",
         "b_next_h": "Next",
         "b_next_item": "{label}, {period}: {date}.",
         "b_next_bulletin": "Next bulletin: {date}.",
@@ -209,7 +208,6 @@ TEXT = {
         "b_gap": "Brecha del producto en {q}: {gap}% del potencial ({band}modelo UC-SV).",
         "b_gap_band": "banda al 68%: {lo} a {hi}; ",
         "b_pot": "Crecimiento potencial en {q}: {pot}% interanual ({pot2}% en promedio en dos años).",
-        "b_hp": "Referencia, filtro HP: una brecha de {hp}% del potencial.",
         "b_next_h": "Próximo",
         "b_next_item": "{label}, {period}: {date}.",
         "b_next_bulletin": "Próximo boletín: {date}.",
@@ -1575,8 +1573,6 @@ def write_bulletin(data: dict, site: Path, lang: str = "en") -> Path:
         gap = [tx(lang, "b_gap", q=n["quarter"], gap=sg(gb["median"]), band=band),
                tx(lang, "b_pot", q=n["quarter"], pot=m1(g["potential_yoy"]["median"]),
                   pot2=m1(g.get("potential_2y", g["potential_yoy"])["median"]))]
-        if g.get("hp_gap") is not None:
-            gap.append(tx(lang, "b_hp", hp=sg(g["hp_gap"])))
         sections.append({"id": "gap", "h": tx(lang, "b_gap_h"), "items": gap})
     nxt = [tx(lang, "b_next_item", label=r["label"], period=r["period"],
               date=fdate(r["date"], lang, "day_long")) for r in data["clock"]["upcoming"][:3]]
@@ -1603,8 +1599,7 @@ def write_bulletin(data: dict, site: Path, lang: str = "en") -> Path:
         "chart": data.get("charts", {}).get("forecast"),
         "gap": ({"quarter": n["quarter"], **{k: g["gap"].get(k) for k in ("median", "lo68", "hi68")},
                  "potential_yoy": g["potential_yoy"]["median"],
-                 "potential_2y": g.get("potential_2y", {}).get("median"),
-                 "hp_gap": g.get("hp_gap")} if g else None),
+                 "potential_2y": g.get("potential_2y", {}).get("median")} if g else None),
         "sections": sections,
         "next_update": data.get("next_update"),
         "parts": c["parts"], "releases": c["releases"], "run_id": data["run_id"],

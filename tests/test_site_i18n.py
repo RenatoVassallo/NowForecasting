@@ -187,6 +187,7 @@ def test_both_languages_export_charts_and_bulletin(lang, tmp_path):
         for v in ch.get("vlines", []):
             assert not stale.search(v["text"]), v
     assert not stale.search(json.dumps(fm["sections"], ensure_ascii=False))
+    assert "HP" not in json.dumps(fm["sections"])            # the HP benchmark stays on the charts
 
 
 def test_nowcast_bands_are_30_60_90_with_a_60_headline():
