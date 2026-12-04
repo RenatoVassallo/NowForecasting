@@ -189,6 +189,12 @@ late: both preflight stops so far (g_invq_m, us_cpi_yoy) were project defects.
   - pipeline: `.venv-macos/bin/python -m pipeline.main` (10-15 min, network)
   - tests: `.venv-macos/bin/python -m pytest tests/ -q` (one INEI test hits
     the network)
+  - website: `products/site_export.py` (data, downloads, bulletin) and
+    `products/uc_gap.py` (UC output gap; needs MacroPy >= 0.3.3 via
+    PYTHONPATH to the local checkout). `products/publish_site.py run` chains
+    pipeline, UC gap, export, Hugo build and a commit of the generated paths on
+    the website's `develop` (fail closed, never touches `main`); `install`
+    registers a macOS LaunchAgent for the 8th and 22nd. Logs in output/logs/.
   Verify notebooks by executing their code cells as a script; **do not run the
   .ipynb files** (edit and let the user run them).
 - Never commit `.env` (FRED key). **Publish policy (the repo is a public
