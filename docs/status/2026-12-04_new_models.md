@@ -628,3 +628,62 @@ Also in `scores_by_lead.csv`: 2010-2019, where (a) = (b) at 0.60 / 0.58 / 0.67 /
   - backtests: `bt_dfm_mm.parquet`, `bt_dfm_mm_tune.parquet`, `bt_dfm_mm_rtsa.parquet`, `bt_carry.parquet`;
   - live path and scoring: `live_dfm_mm.parquet`, `scores_by_lead.csv`, `rule.json`, `spec.json`, `identity_gap.json`, `today_spread.csv`;
   - news: `news_checks.csv`, `news_by_series.csv`, `news_cumulative_2026Q4.csv`.
+
+## 15. Update, 2026-12-04 night: three level-based challengers wired into production (scoreboard only)
+
+Owner decision 2026-12-04: "DFM (m/m)" (section 14, spec B, COVID variant (b)), "BVAR (monthly)" (docs/status/2026-12-04_bvar_monthly.md: 9 variables, 13 lags, GLP hyperparameters, Lenza-Primiceri scaling from 2020-03, conditional forecast at the posterior mean) and "Level carry" (median m/m of the last 60 released months, quarter average of levels, YoY against the known Q-4 levels) enter `MODELS["peru_gdp"]`. They are NOT in `ADAPTIVE_MEMBERS`; the headline is unchanged. PROVISIONAL, judged prospectively from 2026Q4.
+
+### 15.1 Wiring
+
+- **Models:** `nowcast/state_space.py` (new). One base class `_LevelChallenger` (BaseNowcaster contract) carries the shared machinery; the three subclasses port the research code with the evaluated specs.
+  - **Real-time SA inside the models.** Every NSA level is truncated to the information set (first to last released value) and adjusted by X13 at each origin, with the project's own call (`core.preprocess._seasonally_adjust_series`, MacroPy's darwin-arm64 `x13as`). US IP is SA at source and the BVAR's US IP and terms-of-trade levels are used as they are; surveys are untouched. X13 results are memoized on the values.
+  - **Absent inputs:** NaN with `extra["absent_inputs"]`.
+  - **Plausibility guard:** a non-finite nowcast, or one outside [min, max] of the RELEASED quarterly target widened by 10pp, gives NaN, `extra["implausible"]`, `extra["bounds"]` and a RuntimeWarning.
+  - **Disk cache:** `output/cache/challengers/<model>/`, one JSON per call, keyed by sha256 of the code version, class, name, spec, target, target quarter, origin, and the index and values of the model's monthly inputs and of the released target. Any data revision changes the key. Exceptions are never cached. `NOWCAST_CHALLENGER_CACHE=off` disables it; bump `CODE_VERSION` when the numerics change.
+- **Panel:** `targets/peru_gdp.py:load_panel(level_challengers=True)` appends two fail-open blocks: the raw spec3 levels (`nsa_pbim`, `nsa_imp_bk`, `nsa_imp_ins`, `nsa_imp_bc`, `nsa_fis_fbk`, `lvl_us_indpro`, `lvl_tdi`, each at the lag of its `g_` transform) and the INEI NSA levels (`nsa_inei_elec`, `nsa_inei_cem`, 32 days). A missing block leaves the panel loadable, the columns absent, and a loud WARNING line. All 9 columns are in `CHALLENGER_ONLY_COLUMNS`, hence `Target.index_exclude`.
+- **Registry:** 9 new entries (target_panel monitor, `warn_if_stale`, not required); `exp_act`, `exp_ord`, `exp_ven` now also `warn_if_stale`. 127 series.
+- **Specs:** `pipeline/config/metadata.py` (`PERU_LEVEL_HARD` and the three entries); classes registered in `pipeline/lib/modelset.py`.
+- **Tests:** `tests/test_state_space_challengers.py` (13 tests: scoreboard only, `index_exclude` coverage, absent inputs, four implausible values, the guard passing a plausible value, cache hit identical and revision miss, cache off switch, fail-open panel, default panel delays, real-time SA reproduction); `tests/test_input_contract.py` reads the new kwargs; `tests/test_peru_flash_challengers.py` updated for the larger `index_exclude`. Full suite: 332 passed.
+
+### 15.2 Verification
+
+- **Real-time SA equals the project SA on the full sample.** The in-model X13 of the full released span of `nsa_pbim` equals `m_sa["pbim"]` to 0.0 (test `test_realtime_sa_reproduces_the_project_sa_on_the_full_sample`, atol 1e-9; MacroPy `seasonal_adjust` also matched to 0.0 on full and truncated pbim and the INEI series during the research).
+- **Pre-existing artifacts unchanged.** Runs 2026-12-04__180307 (cold cache) and 2026-12-04__181457 (warm) against 2026-12-04__171348: every pre-existing row of `domestic/peru_gdp/nowcasts.parquet` is present, with y_hat, y_true, info_index and y_std max |diff| 0.0 and identical NaN patterns. `peru_nowcast_official.csv` is identical (2.9572, information index 0.6491, sigmas 0.3857 / 0.9253 / 1.3897). The pre-existing rows of `summary_last_10y_ex-COVID.csv` are identical (the new models are finite on every scored row, so the common sample does not move).
+- **New back-test rows equal the research real-time-SA rows.** Against `bt_dfm_mm_rtsa.parquet`, `bt_bvar_posthoc.parquet` and the "Level carry [real-time SA]" rows of `bt_carry.parquet`: max |diff| 0.0 on every row where both are finite (331, 334 and 333 rows). The only differences are guard-nulled rows, all in 2020-2021 (DFM 20, BVAR 17, carry 18): research values of -18 to -160 or inf for 2020Q2 and 2020Q3, and +33 to +42 for 2021Q2. Per-lead rel_RW in the last-10y ex-COVID window reproduces the research tables (BVAR 0.71/0.63/0.99/0.85/0.72/0.51/0.40/0.29/0.29).
+- **Cold and warm runs agree.** All 3580 rows identical (max |diff| 0.0, same NaN pattern); 1074 cache records (4.2 MB).
+- **Live path.** Today's values equal the research live runs exactly (DFM 3.186362, BVAR 2.517089). Earlier weekly points differ (for example DFM 3.899 vs 3.922 and BVAR 2.774 vs 2.646 on 2026-10-30) because the research live runs used full-sample SA; substituting the full-sample SA into the production models reproduces the research values exactly (3.9224, 2.6458 on 2026-10-30; 3.7210, 3.2087 on 2026-11-13). At today's origin the two SA choices coincide.
+
+### 15.3 Today and the scoreboard
+
+2026Q4 at origin 2026-12-04 (lead -78): DFM (m/m) 3.186, BVAR (monthly) 2.517, Level carry 2.851; Adaptive-IC 2.957, sectoral bridge 3.860, M-AR 3.032.
+
+`summary_last_10y_ex-COVID.csv`, run 2026-12-04__181457:
+
+| model | rmse_common | rel_RW |
+|-|-|-|
+| DFM (m/m) | 0.523 | 0.415 |
+| BVAR (monthly) | 0.526 | 0.417 |
+| Bridge (INEI flash, sectoral) | 0.573 | 0.454 |
+| Level carry | 0.585 | 0.464 |
+| Adaptive-IC | 0.695 | 0.551 |
+| RW | 1.262 | 1.000 |
+
+Caution: `rmse_common` is computed on rows where every model is finite, and Bridge(leaders) is finite on only 52% of rows (the second half of the cycle). That ranking therefore describes late leads, where the level models are strongest. By lead (last 10y ex-COVID, 31 quarters, ratio to RW, leads -120 to -1): DFM 0.58/0.58/0.91/0.88/0.69/0.54/0.35/0.33/0.33; BVAR 0.71/0.63/0.99/0.85/0.72/0.51/0.40/0.29/0.29; carry 0.64/0.64/1.11/1.11/0.84/0.57/0.40/0.40/0.40; Adaptive-IC 0.73/0.74/0.96/0.97/0.71/0.64/0.49/0.49/0.49.
+
+### 15.4 Runtimes
+
+| run | data | nowcast | forecast | total wall |
+|-|-|-|-|-|
+| 2026-12-04__171348 (reference, no new models) | 203 s | 46 s | 408 s | not recorded |
+| 2026-12-04__180307 (cold cache) | 186 s | 230 s | 273 s | 700 s |
+| 2026-12-04__181457 (warm cache) | 157 s | 20 s | 270 s | 458 s |
+
+The cold nowcast stage adds about 185 s (1074 model calls, X13 at every origin). Warm, the stage is no slower than before. The data and forecast stages vary by run (network, machine load) and are unaffected by this change.
+
+### 15.5 Caveats
+
+- **The guard nulls real outcomes in 2020-2021.** Its bounds are the released history widened by 10pp: before the 2020Q2 print the minimum is about -5, so the BVAR and carry nowcasts of -18 to -50 for an actual -35.5 (2020Q2) are nulled together with the DFM's inf and -160; for 2020Q3 (actual -9.1) the nulled values of -28 to -41 were genuinely wrong. Before the 2021Q2 print the maximum is about 10.6, so nowcasts of +33 to +42 for an actual +35.4 are nulled too. No scored window includes 2020-2021, so no score changes, but the guard would misfire on any future break of COVID size. It trades that for never publishing an inf or -160.
+- **Errors are silent apart from `extra["error"]`.** An exception inside a model (for example X13 failing) gives NaN without a warning; it is not cached, so the next run retries.
+- **The live path refits only when the panel cell count changes** (harness behavior); the cache makes the extra refits cheap.
+- **Data vintages:** only the seasonal factors are real time; the levels themselves are final vintage, as everywhere in the harness.
+- **Provisional:** the DFM is the second specification after a failure and failed R2 in W2 under real-time SA (section 14); the BVAR selection is post hoc (its own document). Judge all three prospectively from 2026Q4.

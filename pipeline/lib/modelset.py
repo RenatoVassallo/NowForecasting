@@ -15,11 +15,13 @@ from forecast.models import BVARNowcaster, DirectARXNowcaster
 from nowcast.models import (
     FlashBridgeNowcaster, MonthlyYoYARNowcaster, SectoralFlashBridgeNowcaster,
 )
+from nowcast.state_space import DFMmmNowcaster, LevelCarryNowcaster, MonthlyBVARNowcaster
 
 CLASSES = {c.__name__: c for c in [
     RandomWalkNowcaster, ARNowcaster, BridgeNowcaster, PooledMIDASNowcaster,
     ADLMIDASNowcaster, BVARNowcaster, DFMNowcaster, DirectARXNowcaster, GBTreesNowcaster,
     MonthlyYoYARNowcaster, FlashBridgeNowcaster, SectoralFlashBridgeNowcaster,
+    DFMmmNowcaster, MonthlyBVARNowcaster, LevelCarryNowcaster,
 ]}
 
 

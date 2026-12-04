@@ -40,6 +40,10 @@ def consumed_series() -> dict[str, set]:
             add(f"challenger:{target}", kw.get("flash", []))
             add(f"challenger:{target}", [kw[k] for k in ("primary_level", "nonprimary_level")
                                           if k in kw])
+            # level-based challengers (nowcast/state_space.py): NSA levels + surveys
+            for key in ("hard", "sa_at_source", "surveys", "flash_levels", "sa_levels"):
+                add(f"challenger:{target}", kw.get(key, []))
+            add(f"challenger:{target}", [kw[k] for k in ("level", "gdp_level") if k in kw])
 
     add("china:system", [c for c in cm.SYSTEM if c != "gdp_yoy"])
     add("china:us_block", cm.US_COLS)

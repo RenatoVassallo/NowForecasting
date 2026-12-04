@@ -145,7 +145,8 @@ def test_challenger_columns_stay_out_of_the_information_index():
     from MIDAS import add_information_index
     from nowcast.release_cycle import index_panel
 
-    assert set(tgt.SPEC.index_exclude) == set(f"inei_{c}" for c in tgt.INEI_FLASH) | set(LEVELS)
+    assert set(tgt.SPEC.index_exclude) == (set(f"inei_{c}" for c in tgt.INEI_FLASH) | set(LEVELS)
+                                           | set(tgt.NSA_LEVELS) | set(tgt.INEI_NSA_LEVELS))
     rng = pd.date_range("2018-01-01", "2020-12-01", freq="MS")
     base = pd.DataFrame({"a": np.arange(len(rng), dtype=float)}, index=rng)
     with_ch = base.assign(**{c: 1.0 for c in tgt.SPEC.index_exclude})

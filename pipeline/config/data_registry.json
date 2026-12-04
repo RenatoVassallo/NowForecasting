@@ -363,6 +363,52 @@
    "required_for_publication": true
   },
   {
+   "variable_name": "Peru terms of trade index level (for the level-based challengers)",
+   "internal_code": "lvl_tdi",
+   "provider_code": "PN38923BM",
+   "source_institution": "Banco Central de Reserva del Peru",
+   "source_url": "https://estadisticas.bcrp.gob.pe/estadisticas/series/api",
+   "frequency": "M",
+   "unit": "Index (level)",
+   "transformation": "none: level; the challenger takes logs / m/m changes itself after real-time SA",
+   "geographic_coverage": "Peru",
+   "start_date": "1996-01-01",
+   "release_calendar": {
+    "rule": "period_end_plus_lag",
+    "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
+   },
+   "publication_lag_days": 40,
+   "revision_policy": "Official index is revisable; the production model uses a latest-revised cache",
+   "seasonal_adjustment_status": "no seasonal adjustment in the project (need_sa = 0); used as is",
+   "vintage_availability": "Run snapshots only",
+   "expected_update_frequency": "monthly",
+   "current_availability_status": null,
+   "ingestion_script": "targets/peru_gdp.py:nsa_level_block",
+   "downstream_models": [
+    "BVAR (monthly) (scoreboard-only challenger)"
+   ],
+   "fallback_source": "pipeline commodity block based on the same BCRP index",
+   "validation_rules": {
+    "unique_periods": true,
+    "monotonic_periods": true,
+    "allow_all_missing": false,
+    "plausible_range": null
+   },
+   "last_successful_refresh": null,
+   "known_issues": [
+    "Level twin of g_tdi consumed ONLY by the level-based scoreboard challengers (nowcast/state_space.py); NOT required for publication; stale or missing warns in the preflight and never blocks"
+   ],
+   "monitor": {
+    "type": "target_panel",
+    "target": "peru_gdp",
+    "frame": "monthly",
+    "column": "lvl_tdi",
+    "path": "input/peru/monthly_raw_spec3.parquet",
+    "warn_if_stale": true
+   },
+   "required_for_publication": false
+  },
+  {
    "variable_name": "United States real GDP growth, year over year",
    "internal_code": "us_gdp_yoy_m",
    "provider_code": "GDPC1",
@@ -1310,6 +1356,53 @@
    "required_for_publication": true
   },
   {
+   "variable_name": "United States industrial production level (for the level-based challengers)",
+   "internal_code": "lvl_us_indpro",
+   "provider_code": "INDPRO",
+   "source_institution": "Federal Reserve Board via FRED",
+   "source_url": "https://fred.stlouisfed.org/series/INDPRO",
+   "frequency": "M",
+   "unit": "Index, 2017 = 100 (level)",
+   "transformation": "none: level; the challenger takes logs / m/m changes itself after real-time SA",
+   "geographic_coverage": "United States",
+   "start_date": "1994-01-01",
+   "release_calendar": {
+    "rule": "period_end_plus_lag",
+    "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
+   },
+   "publication_lag_days": 15,
+   "revision_policy": "Revisable; current FRED history",
+   "seasonal_adjustment_status": "SA at source (FRED INDPRO); used as is",
+   "vintage_availability": "No ALFRED vintages in the current pipeline",
+   "expected_update_frequency": "monthly",
+   "current_availability_status": null,
+   "ingestion_script": "targets/peru_gdp.py:nsa_level_block",
+   "downstream_models": [
+    "DFM (m/m) (scoreboard-only challenger)",
+    "BVAR (monthly) (scoreboard-only challenger)"
+   ],
+   "fallback_source": null,
+   "validation_rules": {
+    "unique_periods": true,
+    "monotonic_periods": true,
+    "allow_all_missing": false,
+    "plausible_range": null
+   },
+   "last_successful_refresh": null,
+   "known_issues": [
+    "Level twin of g_us_indpro consumed ONLY by the level-based scoreboard challengers (nowcast/state_space.py); NOT required for publication; stale or missing warns in the preflight and never blocks"
+   ],
+   "monitor": {
+    "type": "target_panel",
+    "target": "peru_gdp",
+    "frame": "monthly",
+    "column": "lvl_us_indpro",
+    "path": "input/peru/monthly_raw_spec3.parquet",
+    "warn_if_stale": true
+   },
+   "required_for_publication": false
+  },
+  {
    "variable_name": "United States equity volatility index",
    "internal_code": "us_vix",
    "provider_code": "VIXCLS",
@@ -1787,7 +1880,8 @@
    "ingestion_script": "sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
-    "Peru research panel"
+    "Peru research panel",
+    "DFM (m/m) (scoreboard-only challenger)"
    ],
    "fallback_source": null,
    "validation_rules": {
@@ -1805,7 +1899,8 @@
     "target": "peru_gdp",
     "frame": "monthly",
     "column": "exp_act",
-    "path": "input/peru/monthly_panel_spec3.parquet"
+    "path": "input/peru/monthly_panel_spec3.parquet",
+    "warn_if_stale": true
    },
    "required_for_publication": false
   },
@@ -1925,7 +2020,9 @@
    "ingestion_script": "sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
-    "Peru research panel"
+    "Peru research panel",
+    "DFM (m/m) (scoreboard-only challenger)",
+    "BVAR (monthly) (scoreboard-only challenger)"
    ],
    "fallback_source": null,
    "validation_rules": {
@@ -1943,7 +2040,8 @@
     "target": "peru_gdp",
     "frame": "monthly",
     "column": "exp_ord",
-    "path": "input/peru/monthly_panel_spec3.parquet"
+    "path": "input/peru/monthly_panel_spec3.parquet",
+    "warn_if_stale": true
    },
    "required_for_publication": false
   },
@@ -2109,7 +2207,9 @@
    "ingestion_script": "sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
-    "Peru research panel"
+    "Peru research panel",
+    "DFM (m/m) (scoreboard-only challenger)",
+    "BVAR (monthly) (scoreboard-only challenger)"
    ],
    "fallback_source": null,
    "validation_rules": {
@@ -2127,7 +2227,8 @@
     "target": "peru_gdp",
     "frame": "monthly",
     "column": "exp_ven",
-    "path": "input/peru/monthly_panel_spec3.parquet"
+    "path": "input/peru/monthly_panel_spec3.parquet",
+    "warn_if_stale": true
    },
    "required_for_publication": false
   },
@@ -2172,6 +2273,52 @@
     "frame": "monthly",
     "column": "g_fis_fbk",
     "path": "input/peru/monthly_panel_spec3.parquet"
+   },
+   "required_for_publication": false
+  },
+  {
+   "variable_name": "Gross Fixed Capital Formation level (for the level-based challengers)",
+   "internal_code": "nsa_fis_fbk",
+   "provider_code": "PN38635FM",
+   "source_institution": "Banco Central de Reserva del Peru",
+   "source_url": "https://estadisticas.bcrp.gob.pe/estadisticas/series/api",
+   "frequency": "M",
+   "unit": "PEN millions (NSA level)",
+   "transformation": "none: level; the challenger takes logs / m/m changes itself after real-time SA",
+   "geographic_coverage": "PE",
+   "start_date": "2006-01-01",
+   "release_calendar": {
+    "rule": "period_end_plus_lag",
+    "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
+   },
+   "publication_lag_days": 17,
+   "revision_policy": "latest-revised snapshot; no source-vintage archive",
+   "seasonal_adjustment_status": "NSA level; X13 run IN REAL TIME inside the challenger at every origin",
+   "vintage_availability": "run snapshots only",
+   "expected_update_frequency": "monthly",
+   "current_availability_status": null,
+   "ingestion_script": "targets/peru_gdp.py:nsa_level_block",
+   "downstream_models": [
+    "DFM (m/m) (scoreboard-only challenger)"
+   ],
+   "fallback_source": null,
+   "validation_rules": {
+    "unique_periods": true,
+    "monotonic_periods": true,
+    "allow_all_missing": false,
+    "plausible_range": null
+   },
+   "last_successful_refresh": null,
+   "known_issues": [
+    "Level twin of fis_fbk consumed ONLY by the level-based scoreboard challengers (nowcast/state_space.py); NOT required for publication; stale or missing warns in the preflight and never blocks"
+   ],
+   "monitor": {
+    "type": "target_panel",
+    "target": "peru_gdp",
+    "frame": "monthly",
+    "column": "nsa_fis_fbk",
+    "path": "input/peru/monthly_raw_spec3.parquet",
+    "warn_if_stale": true
    },
    "required_for_publication": false
   },
@@ -2308,6 +2455,52 @@
    "required_for_publication": false
   },
   {
+   "variable_name": "Consumer-goods imports level (for the level-based challengers)",
+   "internal_code": "nsa_imp_bc",
+   "provider_code": "PN38719BM",
+   "source_institution": "Banco Central de Reserva del Peru",
+   "source_url": "https://estadisticas.bcrp.gob.pe/estadisticas/series/api",
+   "frequency": "M",
+   "unit": "USD millions (NSA level)",
+   "transformation": "none: level; the challenger takes logs / m/m changes itself after real-time SA",
+   "geographic_coverage": "PE",
+   "start_date": "2012-01-01",
+   "release_calendar": {
+    "rule": "period_end_plus_lag",
+    "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
+   },
+   "publication_lag_days": 40,
+   "revision_policy": "latest-revised snapshot; no source-vintage archive",
+   "seasonal_adjustment_status": "NSA level; X13 run IN REAL TIME inside the challenger at every origin",
+   "vintage_availability": "run snapshots only",
+   "expected_update_frequency": "monthly",
+   "current_availability_status": null,
+   "ingestion_script": "targets/peru_gdp.py:nsa_level_block",
+   "downstream_models": [
+    "DFM (m/m) (scoreboard-only challenger)"
+   ],
+   "fallback_source": null,
+   "validation_rules": {
+    "unique_periods": true,
+    "monotonic_periods": true,
+    "allow_all_missing": false,
+    "plausible_range": null
+   },
+   "last_successful_refresh": null,
+   "known_issues": [
+    "Level twin of imp_bc consumed ONLY by the level-based scoreboard challengers (nowcast/state_space.py); NOT required for publication; stale or missing warns in the preflight and never blocks"
+   ],
+   "monitor": {
+    "type": "target_panel",
+    "target": "peru_gdp",
+    "frame": "monthly",
+    "column": "nsa_imp_bc",
+    "path": "input/peru/monthly_raw_spec3.parquet",
+    "warn_if_stale": true
+   },
+   "required_for_publication": false
+  },
+  {
    "variable_name": "Capital-goods imports",
    "internal_code": "imp_bk",
    "provider_code": "PN38721BM",
@@ -2352,6 +2545,52 @@
    "required_for_publication": false
   },
   {
+   "variable_name": "Capital-goods imports level (for the level-based challengers)",
+   "internal_code": "nsa_imp_bk",
+   "provider_code": "PN38721BM",
+   "source_institution": "Banco Central de Reserva del Peru",
+   "source_url": "https://estadisticas.bcrp.gob.pe/estadisticas/series/api",
+   "frequency": "M",
+   "unit": "USD millions (NSA level)",
+   "transformation": "none: level; the challenger takes logs / m/m changes itself after real-time SA",
+   "geographic_coverage": "PE",
+   "start_date": "2012-01-01",
+   "release_calendar": {
+    "rule": "period_end_plus_lag",
+    "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
+   },
+   "publication_lag_days": 40,
+   "revision_policy": "latest-revised snapshot; no source-vintage archive",
+   "seasonal_adjustment_status": "NSA level; X13 run IN REAL TIME inside the challenger at every origin",
+   "vintage_availability": "run snapshots only",
+   "expected_update_frequency": "monthly",
+   "current_availability_status": null,
+   "ingestion_script": "targets/peru_gdp.py:nsa_level_block",
+   "downstream_models": [
+    "DFM (m/m) (scoreboard-only challenger)"
+   ],
+   "fallback_source": null,
+   "validation_rules": {
+    "unique_periods": true,
+    "monotonic_periods": true,
+    "allow_all_missing": false,
+    "plausible_range": null
+   },
+   "last_successful_refresh": null,
+   "known_issues": [
+    "Level twin of imp_bk consumed ONLY by the level-based scoreboard challengers (nowcast/state_space.py); NOT required for publication; stale or missing warns in the preflight and never blocks"
+   ],
+   "monitor": {
+    "type": "target_panel",
+    "target": "peru_gdp",
+    "frame": "monthly",
+    "column": "nsa_imp_bk",
+    "path": "input/peru/monthly_raw_spec3.parquet",
+    "warn_if_stale": true
+   },
+   "required_for_publication": false
+  },
+  {
    "variable_name": "Intermediate-input imports",
    "internal_code": "imp_ins",
    "provider_code": "PN38720BM",
@@ -2392,6 +2631,52 @@
     "frame": "monthly",
     "column": "g_imp_ins",
     "path": "input/peru/monthly_panel_spec3.parquet"
+   },
+   "required_for_publication": false
+  },
+  {
+   "variable_name": "Intermediate-input imports level (for the level-based challengers)",
+   "internal_code": "nsa_imp_ins",
+   "provider_code": "PN38720BM",
+   "source_institution": "Banco Central de Reserva del Peru",
+   "source_url": "https://estadisticas.bcrp.gob.pe/estadisticas/series/api",
+   "frequency": "M",
+   "unit": "USD millions (NSA level)",
+   "transformation": "none: level; the challenger takes logs / m/m changes itself after real-time SA",
+   "geographic_coverage": "PE",
+   "start_date": "2012-01-01",
+   "release_calendar": {
+    "rule": "period_end_plus_lag",
+    "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
+   },
+   "publication_lag_days": 40,
+   "revision_policy": "latest-revised snapshot; no source-vintage archive",
+   "seasonal_adjustment_status": "NSA level; X13 run IN REAL TIME inside the challenger at every origin",
+   "vintage_availability": "run snapshots only",
+   "expected_update_frequency": "monthly",
+   "current_availability_status": null,
+   "ingestion_script": "targets/peru_gdp.py:nsa_level_block",
+   "downstream_models": [
+    "DFM (m/m) (scoreboard-only challenger)"
+   ],
+   "fallback_source": null,
+   "validation_rules": {
+    "unique_periods": true,
+    "monotonic_periods": true,
+    "allow_all_missing": false,
+    "plausible_range": null
+   },
+   "last_successful_refresh": null,
+   "known_issues": [
+    "Level twin of imp_ins consumed ONLY by the level-based scoreboard challengers (nowcast/state_space.py); NOT required for publication; stale or missing warns in the preflight and never blocks"
+   ],
+   "monitor": {
+    "type": "target_panel",
+    "target": "peru_gdp",
+    "frame": "monthly",
+    "column": "nsa_imp_ins",
+    "path": "input/peru/monthly_raw_spec3.parquet",
+    "warn_if_stale": true
    },
    "required_for_publication": false
   },
@@ -3825,6 +4110,53 @@
    "required_for_publication": false
   },
   {
+   "variable_name": "INEI flash: domestic cement consumption level (for the level-based challengers)",
+   "internal_code": "nsa_inei_cem",
+   "provider_code": "consumo_cemento",
+   "source_institution": "Instituto Nacional de Estadistica e Informatica",
+   "source_url": "https://www.inei.gob.pe/biblioteca-virtual/boletines/",
+   "frequency": "M",
+   "unit": "Index (NSA level, chained across vintages)",
+   "transformation": "none: level; the challenger takes logs / m/m changes itself after real-time SA",
+   "geographic_coverage": "PE",
+   "start_date": "2005-01-01",
+   "release_calendar": {
+    "rule": "period_end_plus_lag",
+    "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
+   },
+   "publication_lag_days": 32,
+   "revision_policy": "Revisable flash; the panel uses the cross-vintage consensus of the per-bulletin vintage lake",
+   "seasonal_adjustment_status": "NSA level; X13 run IN REAL TIME inside the challenger at every origin",
+   "vintage_availability": "per-bulletin vintage lake under input/inei/vintages (2003 onward, sparse before 2024)",
+   "expected_update_frequency": "monthly",
+   "current_availability_status": null,
+   "ingestion_script": "targets/peru_gdp.py:inei_nsa_level_block",
+   "downstream_models": [
+    "DFM (m/m) (scoreboard-only challenger)",
+    "BVAR (monthly) (scoreboard-only challenger)"
+   ],
+   "fallback_source": null,
+   "validation_rules": {
+    "unique_periods": true,
+    "monotonic_periods": true,
+    "allow_all_missing": false,
+    "plausible_range": null
+   },
+   "last_successful_refresh": null,
+   "known_issues": [
+    "Level twin of inei_consumo_cemento consumed ONLY by the level-based scoreboard challengers (nowcast/state_space.py); NOT required for publication; stale or missing warns in the preflight and never blocks"
+   ],
+   "monitor": {
+    "type": "target_panel",
+    "target": "peru_gdp",
+    "frame": "monthly",
+    "column": "nsa_inei_cem",
+    "path": "input/inei/inei_level_chained.parquet",
+    "warn_if_stale": true
+   },
+   "required_for_publication": false
+  },
+  {
    "variable_name": "gasto_consumo_gg",
    "internal_code": "inei_gasto_consumo_gg",
    "provider_code": "gasto_consumo_gg",
@@ -4103,6 +4435,53 @@
     "target": "peru_gdp",
     "frame": "monthly",
     "column": "inei_prod_electricidad",
+    "path": "input/inei/inei_level_chained.parquet",
+    "warn_if_stale": true
+   },
+   "required_for_publication": false
+  },
+  {
+   "variable_name": "INEI flash: electricity production level (for the level-based challengers)",
+   "internal_code": "nsa_inei_elec",
+   "provider_code": "prod_electricidad",
+   "source_institution": "Instituto Nacional de Estadistica e Informatica",
+   "source_url": "https://www.inei.gob.pe/biblioteca-virtual/boletines/",
+   "frequency": "M",
+   "unit": "Index (NSA level, chained across vintages)",
+   "transformation": "none: level; the challenger takes logs / m/m changes itself after real-time SA",
+   "geographic_coverage": "PE",
+   "start_date": "2001-01-01",
+   "release_calendar": {
+    "rule": "period_end_plus_lag",
+    "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
+   },
+   "publication_lag_days": 32,
+   "revision_policy": "Revisable flash; the panel uses the cross-vintage consensus of the per-bulletin vintage lake",
+   "seasonal_adjustment_status": "NSA level; X13 run IN REAL TIME inside the challenger at every origin",
+   "vintage_availability": "per-bulletin vintage lake under input/inei/vintages (2003 onward, sparse before 2024)",
+   "expected_update_frequency": "monthly",
+   "current_availability_status": null,
+   "ingestion_script": "targets/peru_gdp.py:inei_nsa_level_block",
+   "downstream_models": [
+    "DFM (m/m) (scoreboard-only challenger)",
+    "BVAR (monthly) (scoreboard-only challenger)"
+   ],
+   "fallback_source": null,
+   "validation_rules": {
+    "unique_periods": true,
+    "monotonic_periods": true,
+    "allow_all_missing": false,
+    "plausible_range": null
+   },
+   "last_successful_refresh": null,
+   "known_issues": [
+    "Level twin of inei_prod_electricidad consumed ONLY by the level-based scoreboard challengers (nowcast/state_space.py); NOT required for publication; stale or missing warns in the preflight and never blocks"
+   ],
+   "monitor": {
+    "type": "target_panel",
+    "target": "peru_gdp",
+    "frame": "monthly",
+    "column": "nsa_inei_elec",
     "path": "input/inei/inei_level_chained.parquet",
     "warn_if_stale": true
    },
@@ -5350,6 +5729,54 @@
     "frame": "monthly",
     "column": "g_pbim",
     "path": "input/peru/monthly_panel_spec3.parquet"
+   }
+  },
+  {
+   "release_calendar": {
+    "rule": "period_end_plus_lag",
+    "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
+   },
+   "revision_policy": "FRED current history; minor revisions possible",
+   "seasonal_adjustment_status": "NSA level; X13 run IN REAL TIME inside the challenger at every origin",
+   "vintage_availability": "Current history only",
+   "expected_update_frequency": "monthly",
+   "current_availability_status": null,
+   "ingestion_script": "targets/peru_gdp.py:nsa_level_block",
+   "geographic_coverage": "Peru",
+   "validation_rules": {
+    "unique_periods": true,
+    "monotonic_periods": true,
+    "allow_all_missing": false,
+    "plausible_range": null
+   },
+   "fallback_source": null,
+   "known_issues": [
+    "Level twin of g_pbim consumed ONLY by the level-based scoreboard challengers (nowcast/state_space.py); NOT required for publication; stale or missing warns in the preflight and never blocks"
+   ],
+   "last_successful_refresh": null,
+   "required_for_publication": false,
+   "variable_name": "Peru monthly GDP proxy level (for the level-based challengers)",
+   "internal_code": "nsa_pbim",
+   "provider_code": "PN01770AM",
+   "source_institution": "Banco Central de Reserva del Peru",
+   "source_url": "https://estadisticas.bcrp.gob.pe/estadisticas/series/api",
+   "frequency": "M",
+   "unit": "Index, 2007 = 100 (NSA level)",
+   "transformation": "none: level; the challenger takes logs / m/m changes itself after real-time SA",
+   "start_date": "1994-01-01",
+   "publication_lag_days": 51,
+   "downstream_models": [
+    "DFM (m/m) (scoreboard-only challenger)",
+    "BVAR (monthly) (scoreboard-only challenger)",
+    "Level carry (scoreboard-only challenger)"
+   ],
+   "monitor": {
+    "type": "target_panel",
+    "target": "peru_gdp",
+    "frame": "monthly",
+    "column": "nsa_pbim",
+    "path": "input/peru/monthly_raw_spec3.parquet",
+    "warn_if_stale": true
    }
   }
  ],

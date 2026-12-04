@@ -13,6 +13,10 @@ PERU_LEADERS = ["g_pbim_yoy", "exp_sec3m", "exp_eco3m", "cem"]     # proxy + 3m 
 # INEI Avance Coyuntural flash (electricity, cement; 32-day lag), consumed ONLY by
 # the scoreboard-only challenger below (docs/status/2026-12-04_new_models.md).
 PERU_FLASH = ["inei_prod_electricidad", "inei_consumo_cemento"]
+# hard monthly data of the DFM (m/m) challenger, in the research order: NSA levels
+# (real-time X13 inside the model) except US IP, which is SA at source
+PERU_LEVEL_HARD = ["nsa_pbim", "nsa_inei_elec", "nsa_inei_cem", "nsa_imp_bk", "nsa_imp_ins",
+                   "nsa_imp_bc", "lvl_us_indpro", "nsa_fis_fbk"]
 CHINA_ACTIVITY = ["ip_cum_yoy", "retail_sales_yoy", "electricity_output_yoy"]
 CHINA_LEADERS = ["ip_cum_yoy", "m2_yoy", "property_sales_floor_cum_yoy"]
 
@@ -40,6 +44,21 @@ MODELS: dict[str, dict[str, tuple]] = {
         "Bridge (INEI flash, sectoral)": ("SectoralFlashBridgeNowcaster", {
             "monthly_gdp": "g_pbim_yoy", "primary_level": "pbim_prim_sa",
             "nonprimary_level": "pbim_noprim_sa", "flash": PERU_FLASH}),
+        # Level-based challengers (owner decision 2026-12-04): scoreboard ONLY, NOT in
+        # ADAPTIVE_MEMBERS, PROVISIONAL, judged prospectively from 2026Q4. They read
+        # NSA levels and seasonally adjust them IN REAL TIME at every origin
+        # (nowcast/state_space.py); research: docs/status/2026-12-04_new_models.md
+        # sections 14-15 and docs/status/2026-12-04_bvar_monthly.md.
+        "DFM (m/m)": ("DFMmmNowcaster", {
+            "hard": PERU_LEVEL_HARD, "sa_at_source": ["lvl_us_indpro"],
+            "surveys": ["exp_sec3m", "exp_eco3m", "exp_act", "exp_ord", "exp_ven"],
+            "gdp_level": "nsa_pbim"}),
+        "BVAR (monthly)": ("MonthlyBVARNowcaster", {
+            "gdp_level": "nsa_pbim", "flash_levels": ["nsa_inei_elec", "nsa_inei_cem"],
+            "surveys": ["exp_sec3m", "exp_eco3m", "exp_ven", "exp_ord"],
+            "sa_levels": ["lvl_us_indpro", "lvl_tdi"]}),
+        # memory-family reference: the level identity alone (median m/m drift)
+        "Level carry": ("LevelCarryNowcaster", {"level": "nsa_pbim"}),
         #"DFM-F":            ("DFMNowcaster", {"factors": 3, "factor_orders": 2,
         #                                      "idiosyncratic_ar1": True, "maxiter": 200}),
     },

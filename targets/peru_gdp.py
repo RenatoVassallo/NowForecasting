@@ -56,7 +56,8 @@ def load_processed():
 
 
 def load_panel(extra: pd.DataFrame | None = None, extra_meta: list | None = None,
-               *, inei_flash: bool = True, sector_levels: bool = True):
+               *, inei_flash: bool = True, sector_levels: bool = True,
+               level_challengers: bool = True):
     """Transformed monthly panel (+ YoY proxy) and quarterly YoY target.
 
     ``extra`` / ``extra_meta`` promote screened candidate variables (see
@@ -72,6 +73,12 @@ def load_panel(extra: pd.DataFrame | None = None, extra_meta: list | None = None
     (``sector_level_block``) for the sectoral flash challenger, with the same
     fail-open rule: if they cannot be built the columns are ABSENT with a
     warning and that challenger reports no value.
+
+    ``level_challengers`` appends the NSA (or SA-at-source) LEVELS that the
+    level-based challengers (``nowcast/state_space.py``: DFM (m/m), BVAR
+    (monthly), Level carry) seasonally adjust in real time at every origin:
+    ``nsa_level_block`` (BCRP/FRED raw spec3 cache) and ``inei_nsa_level_block``
+    (INEI lake), two independent fail-open blocks.
     """
 
     monthly, q_sa, m_sa, mm = load_processed()
@@ -90,6 +97,9 @@ def load_panel(extra: pd.DataFrame | None = None, extra_meta: list | None = None
     if sector_levels:
         blocks.append(("primary/non-primary GDP levels", list(SECTOR_LEVELS),
                        lambda: sector_level_block(m_sa)))
+    if level_challengers:
+        blocks.append(("NSA levels (level challengers)", list(NSA_LEVELS), nsa_level_block))
+        blocks.append(("INEI NSA levels (level challengers)", list(INEI_NSA_LEVELS), inei_nsa_level_block))
     for label, cols, build in blocks:
         try:
             blk, blk_meta = build()
@@ -151,9 +161,52 @@ def inei_flash_block(indicators=INEI_FLASH, delay_days: int = INEI_FLASH_DELAY_D
 
 SECTOR_LEVELS = {"pbim_prim_sa": "pbim_prim", "pbim_noprim_sa": "pbim_noprim"}
 
+# NSA (or SA-at-source) LEVELS for the level-based scoreboard challengers
+# (nowcast/state_space.py; owner decision 2026-12-04). The models run X13 IN REAL
+# TIME on the values released at each origin, so the panel carries the raw
+# levels, never the full-sample SA ones. US IP is SA at source and the terms of
+# trade have no seasonal adjustment in the project (need_sa = 0): levels as is.
+NSA_LEVELS = {"nsa_pbim": "pbim", "nsa_imp_bk": "imp_bk", "nsa_imp_ins": "imp_ins",
+              "nsa_imp_bc": "imp_bc", "nsa_fis_fbk": "fis_fbk",
+              "lvl_us_indpro": "us_indpro", "lvl_tdi": "tdi"}
+INEI_NSA_LEVELS = {"nsa_inei_elec": "prod_electricidad", "nsa_inei_cem": "consumo_cemento"}
+
 # every column the challenger-only blocks add; the information index of the
 # headline ignores them (Target.index_exclude)
-CHALLENGER_ONLY_COLUMNS = tuple(f"inei_{c}" for c in INEI_FLASH) + tuple(SECTOR_LEVELS)
+CHALLENGER_ONLY_COLUMNS = (tuple(f"inei_{c}" for c in INEI_FLASH) + tuple(SECTOR_LEVELS)
+                           + tuple(NSA_LEVELS) + tuple(INEI_NSA_LEVELS))
+
+
+def nsa_level_block(m_raw: pd.DataFrame | None = None):
+    """Raw spec3 LEVELS (before the project X13) + metas at each series' own
+    release lag (the lag of its ``g_`` transform in metadata_map_spec3.csv)."""
+
+    if m_raw is None:
+        m_raw = pd.read_parquet(PROCESSED_DIR / "monthly_raw_spec3.parquet")
+    missing = [v for v in NSA_LEVELS.values() if v not in m_raw.columns]
+    if missing:
+        raise KeyError(f"raw spec3 cache lacks {missing}")
+    lv = (m_raw[list(NSA_LEVELS.values())].astype(float)
+          .rename(columns={v: k for k, v in NSA_LEVELS.items()}))
+    lv.index = pd.DatetimeIndex(lv.index)
+    metas = [VariableMeta(column=k, frequency="M", group="Challenger levels (NSA)",
+                          publication_delay_days=int(DELAYS[f"g_{v}"]))
+             for k, v in NSA_LEVELS.items()]
+    return lv, metas
+
+
+def inei_nsa_level_block(delay_days: int = INEI_FLASH_DELAY_DAYS):
+    """INEI flash NSA LEVELS (cross-vintage consensus, ``level_chained``) at the
+    flash lag; the level challengers seasonally adjust them in real time."""
+
+    from sources.inei import get_inei_series
+
+    lv = get_inei_series(list(INEI_NSA_LEVELS.values()), kind="level_chained")
+    lv.index = lv.index.to_timestamp()
+    lv = lv.astype(float).where(lambda d: d > 0).rename(columns={v: k for k, v in INEI_NSA_LEVELS.items()})
+    metas = [VariableMeta(column=c, frequency="M", group=INEI_FLASH_GROUP,
+                          publication_delay_days=int(delay_days)) for c in lv.columns]
+    return lv, metas
 
 
 def sector_level_block(m_sa: pd.DataFrame | None = None):
