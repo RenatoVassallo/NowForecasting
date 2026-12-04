@@ -431,3 +431,78 @@ Owner decision: "Bridge (INEI flash, sectoral)" joins production as a SECOND cha
 
 - The information index counts all monthly panel columns, so adding two columns moved it by up to 0.0053 while the nearest bin edge was 0.0059 away. No bin changed this time, but the margin is thin: the next challenger column could move a headline weight bin without any change to a member. Decoupling the index from challenger-only columns would remove this fragility; not done here (it would touch the headline path).
 - The scoreboard ranking (sectoral rel_RW 0.45 best) is an in-sample choice made after seeing these numbers; it is not evidence for promotion. The prospective 2026Q4 to 2027Q2 record is the test, and with three quarters it will be weak evidence either way.
+
+Note added later the same day: the information index coupling flagged above was fixed by the coordinator (`Target.index_exclude`, `nowcast.release_cycle.index_panel`), and the owner later removed the unsplit "Bridge (INEI flash)" from production MODELS (run 2026-12-04__165924 is the last run that still has it).
+
+## 13. Research: F1 monthly-GDP-centred mixed-frequency DFM (statsmodels DynamicFactorMQ)
+
+**Verdict: the pre-registered rule does NOT fire. The DFM is neither a production challenger (R1) nor an Adaptive-IC candidate (R2).** It loses to RW at -90 / -75 in both windows, and from -60 onward to both flash bridges. A post hoc panel fix narrows the gap but still fails R1. Research only: nothing outside the git-ignored lab was edited and no pipeline was run.
+
+### 13.1 Design (pre-registered in the docstring of `notebooks/peru/nowcast/eval_dfm.py` before any out-of-sample score)
+
+- statsmodels 0.14.6 `DynamicFactorMQ`, factor VAR(2), idiosyncratic AR(1), EM (maxiter 500, tol 1e-6), estimation from 2004-01, standardization from the estimation data.
+- Panel (P1). Core: g_pbim_yoy, exp_sec3m, exp_eco3m, cem, inei_prod_electricidad, inei_consumo_cemento. Extras come from a 24-series pool of activity-related series released before monthly GDP. A series is kept if its correlation with g_pbim_yoy over 2004-2016 is at least 0.40 in absolute value; at most 10 are kept. Selected: exp_pbi12m, g_liqmn, emiprim YoY, currency YoY, exp_ord, exp_act, exp_ven, g_credme, US IP YoY (15 series; `screen.csv`, `panel.json`).
+- Quarterly link (P2). There is no quarterly observable; the nowcast is the mean of the three months of the smoothed monthly GDP YoY signal. Observation error is zero, so released months enter exactly (checked: 1e-11). Why: the target equals the mean of the monthly YoY rates to within 0.09pp RMSE. DynamicFactorMQ's Mariano-Murasawa weights are the wrong aggregation for a YoY target. And g_pbiq is published the same day as the third month (51d), so as an observable it adds no timeliness.
+- Spec (P3). A (one global factor) vs B (global plus a hard-data block), tuned on 2010Q1-2016Q4 only. **A selected.** B's EM diverged in 14 of 252 tuning rows (errors above 10pp in 2011-2012; it is kept only as a sensitivity).
+- Real time (P4). The origins are the harness grid (the bt_sectoral rows: 603 rows, 67 quarters x 9 leads). Masking follows RealtimeEngine's rule; the flash is at 32d. **EM is re-run at every origin**, not once per quarter: a fit takes 1.4 to 1.7 s, so the shortcut was not needed. This makes the backtest identical in discipline to the harness, which refits every model at every origin.
+- COVID (P5). Variant (a) has no mask. Variant (b) sets 2020-03..2021-06 to missing in EM only, at origins from 2021-07 on. Before 2021-07, (b) equals (a) exactly (max diff 0.0). **The primary variant is (b).**
+
+### 13.2 RMSE by lead (pp; rel RW in brackets). Comparison rows match run 2026-12-04__165924 exactly (max diff 0.0); Adaptive-IC W2 from that run, W1 from the research ladder trained from 2010
+
+W1 = 2010-2026 ex-COVID (59 quarters)
+
+| model | -120 | -105 | -90 | -75 | -60 | -45 | -30 | -15 | -1 |
+|-|-|-|-|-|-|-|-|-|-|
+| DFM (b) primary | 1.889 (0.87) | 1.857 (0.85) | 1.658 (1.24) | 1.624 (1.21) | 1.286 (0.96) | 1.064 (0.80) | 0.629 (0.47) | 0.616 (0.46) | 0.610 (0.46) |
+| DFM (a) | 1.424 (0.65) | 1.550 (0.71) | 1.588 (1.19) | 1.486 (1.11) | 1.032 (0.77) | 0.928 (0.69) | 0.630 (0.47) | 0.612 (0.46) | 0.619 (0.46) |
+| DFM no-money (b), post hoc | 1.457 (0.67) | 1.445 (0.66) | 1.380 (1.03) | 1.299 (0.97) | 0.956 (0.72) | 0.888 (0.66) | 0.563 (0.42) | 0.547 (0.41) | 0.551 (0.41) |
+| RW | 2.182 | 2.182 | 1.337 | 1.337 | 1.337 | 1.337 | 1.337 | 1.337 | 1.337 |
+| M-AR | 1.698 | 1.698 | 1.462 | 1.462 | 1.129 | 0.955 | 0.593 | 0.593 | 0.593 |
+| Bridge (INEI flash) | 1.698 | 1.549 | 1.462 | 1.197 | 1.025 | 0.871 | 0.593 | 0.485 | 0.485 |
+| Bridge (INEI flash, sectoral) | 1.567 | 1.441 | 1.334 | 1.188 | 0.904 | 0.820 | 0.497 | 0.407 | 0.407 |
+| Adaptive-IC | 1.736 | 1.753 | 1.248 | 1.251 | 0.979 | 0.934 | 0.750 | 0.750 | 0.750 |
+
+W2 = last 10y ex-COVID (31 quarters)
+
+| model | -120 | -105 | -90 | -75 | -60 | -45 | -30 | -15 | -1 |
+|-|-|-|-|-|-|-|-|-|-|
+| DFM (b) primary | 2.194 (1.09) | 2.193 (1.09) | 1.885 (1.50) | 1.874 (1.49) | 1.481 (1.18) | 1.094 (0.87) | 0.571 (0.46) | 0.566 (0.45) | 0.556 (0.44) |
+| DFM (a) | 1.372 (0.68) | 1.678 (0.83) | 1.767 (1.41) | 1.641 (1.31) | 1.036 (0.83) | 0.825 (0.66) | 0.572 (0.46) | 0.557 (0.44) | 0.574 (0.46) |
+| DFM no-money (b), post hoc | 1.431 (0.71) | 1.472 (0.73) | 1.435 (1.14) | 1.370 (1.09) | 0.982 (0.78) | 0.890 (0.71) | 0.533 (0.43) | 0.521 (0.42) | 0.528 (0.42) |
+| RW | 2.015 | 2.015 | 1.254 | 1.254 | 1.254 | 1.254 | 1.254 | 1.254 | 1.254 |
+| M-AR | 1.889 | 1.889 | 1.557 | 1.557 | 1.208 | 0.963 | 0.585 | 0.585 | 0.585 |
+| Bridge (INEI flash) | 1.889 | 1.625 | 1.557 | 1.314 | 1.087 | 0.747 | 0.585 | 0.423 | 0.423 |
+| Bridge (INEI flash, sectoral) | 1.771 | 1.510 | 1.395 | 1.244 | 0.928 | 0.734 | 0.508 | 0.363 | 0.363 |
+| Adaptive-IC | 1.474 | 1.499 | 1.210 | 1.216 | 0.887 | 0.800 | 0.613 | 0.613 | 0.613 |
+
+Full tables, including 2010-2019, 2022-2026 and spec B: `scores_by_lead.csv`. In 2010-2019, (a) = (b), at 0.66 / 0.64 / 0.88 / 0.84 of RW for the first four leads.
+
+### 13.3 The rule (P6), applied to DFM (b), spec A
+
+- R1, W1: beats RW at 7 of 9 leads; **fails at -90 (1.24) and -75 (1.21)**.
+- R1, W2: beats RW only at -45..-1; **fails at -120..-60**.
+- R2 (early leads vs Adaptive-IC, per-quarter mean loss over -120..-75): W1 DFM 1.761 vs IC 1.517, DM p = 0.375; W2 2.043 vs 1.357, p = 0.112. Fails in both windows (the DFM is worse).
+- R1 = False, R2 = False (`rule.json`). Variant (a) and the post hoc panel cannot trigger the rule. For the record, neither would pass R1 either: (a) is 1.19 / 1.11 of RW at -90 / -75 in W1; no-money (b) is 1.03 at -90 in W1 and 1.14 / 1.09 at -90 / -75 in W2.
+
+### 13.4 Why it loses (diagnostics, partly post hoc)
+
+1. **The COVID YoY echo.** Errors of the primary (b) concentrate in 2022Q1-Q3: +5.9, +3.2 and +3.0pp at -90 (2022Q1 at -120: +7.5). The top 3 quarters carry about 50% of its squared error in W2. The EM mask removes 2020-03..2021-06, but YoY data for 2021-03..2022-06 still carries the base effect. Nominal money (liquidity, monetary base, currency: +30% YoY in 2020-2021) then drives the factor up through parameters that never saw such values. Variant (a) errs the other way in the same quarters (-3.3 to -3.5pp). The pre-registered mask window was too short for YoY-transformed data.
+2. **The panel screen picked nominal money.** The 2004-2016 correlations of 0.68-0.70 reflect the common boom-to-slowdown trend, not activity. Dropping the four money and credit series (post hoc) cuts the W1 RMSE at -120 from 1.889 to 1.457 and at -90 from 1.658 to 1.380, and it is still not enough at -90 / -75.
+3. **Dilution of the flash.** Even the best DFM variant is 0.55 at -15 / -1 in W1, against 0.407 for the sectoral bridge and 0.485 for the unsplit bridge. With 15 series, the October flash moved today's DFM nowcast by only -0.017pp, while the bridges read the flash directly. This is the failure mode anticipated in the literature note.
+4. **Where the DFM is competitive:** -120 / -105, before any month of the quarter is known. Variant (a) at -120 is the best model in both windows (W1 1.424 vs sectoral 1.567 vs IC 1.736; W2 1.372 vs IC 1.474). The post hoc no-money (b) is 0.67 of RW. This edge is not pre-registered evidence and is within the noise of 31 to 59 quarters; it is a lead for an F2/BVAR-type early-cycle model, not a promotion case.
+
+### 13.5 Today (2026Q4, origin 2026-12-04, lead -78) and the news decomposition
+
+- DFM (b) primary: **4.206** (Oct 3.85, Nov 4.33, Dec 4.44), against Adaptive-IC 2.957, sectoral bridge 3.860 and M-AR 3.032. The value is fragile to the pre-registered COVID choice and to the panel: DFM (a) 2.648, no-money (b) 3.993, no-money (a) 1.306. A 2.9pp spread across defensible specifications is not bulletin-grade.
+- **News check (live path, 7 weekly origins, EM re-run at each).** At every step, total change = news impacts + revisions + re-estimation effect, with max residual 5.7e-12 pp (guard 0.01). The statsmodels news impacts equal the re-filtered change at the old parameters to 5.7e-12. Revisions are 0 by construction (final-vintage data). Re-estimation effects are -0.014 to +0.003 pp per step.
+- News into today's origin (Oct flash released 2026-12-02): cement -0.013, electricity -0.004, re-estimation -0.0002; total -0.017.
+- Cumulative since 2026-10-23 (4.892 to 4.206, change -0.687, parts sum exactly): monthly GDP (September) -0.441, exp_eco3m -0.100, exp_sec3m -0.094, currency -0.092, exp_pbi12m -0.057, g_credme +0.054, exp_act -0.048, INEI cement +0.039, cem +0.036, g_liqmn +0.028, others below 0.011 in absolute value, re-estimation -0.017 (`news_cumulative_2026Q4.csv`).
+- The news machinery works and is exact. That is a reusable result for the bulletin whatever model hosts it: any linear Gaussian state-space nowcaster gets it for free.
+
+### 13.6 Caveats and runtimes
+
+- EM hit the 500-iteration cap in 39% of the primary fits (45% before 2021-07, when samples are short; 26% after). It also hit the cap in all live 2026Q4 fits. Point nowcasts at a capped EM are close to, but not at, the MLE; the decomposition identity is unaffected.
+- The spec tuning (A vs B) and the panel screen used 2010-2016 / 2004-2016 data, which overlaps W1. This selection bias favours the DFM, and it still lost.
+- The pseudo-real-time data are final-vintage, as in the existing harness. The flash lag (32d) is verified only for 2026.
+- Runtimes (6 jobs, sharing the machine with a pipeline run): screen under 10 s; tuning 103 s (504 fits); backtest 333 s ((a)+(b), 1206 fits, 1.4 to 1.7 s per fit) plus 275 s (spec B) plus 268 s (post hoc); live path with news about 15 s. A production DFM refit costs 2 to 3 s per origin.
+- Files: `notebooks/peru/nowcast/eval_dfm.py`; outputs under `notebooks/peru/nowcast/output/dfm_2026-12-04/` (`bt_dfm.parquet`, `bt_dfm_tune.parquet`, `bt_dfm_otherspec.parquet`, `bt_dfm_posthoc.parquet`, `live_dfm.parquet`, `scores_by_lead.csv`, `rule.json`, `screen.csv`, `panel.json`, `news_checks.csv`, `news_by_series.csv`, `news_cumulative_2026Q4.csv`).
