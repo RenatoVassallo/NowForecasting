@@ -27,6 +27,7 @@ pipeline's own release-delay rules.
 from __future__ import annotations
 
 import argparse
+import shutil
 import json
 import sys
 from pathlib import Path
@@ -103,6 +104,14 @@ TEXT = {
         "output_gap": "Output gap", "potential_growth": "Potential growth",
         "aria_gap": "{name} with a 68% credible band, {y0} to the nowcast quarter.",
         "aria_accuracy": "Back-test RMSE by days before publication, per model.",
+        "fc_median": "Forecast median",
+        "nowcast_q": "Nowcast {q}",
+        "tip_last": "{q} · last published",
+        "tip_fc": "{q} · forecast h{h}",
+        "tip_fc0": "{q} · nowcast",
+        "aria_fc": "Real GDP growth, last {n} quarters; the {q0} nowcast; then the forecast "
+                   "to {q}: the median and the 30%, 60% and 90% bands of the BVAR's draws, "
+                   "opening from the last published quarter.",
         # bulletin
         "b_title": "Peru GDP nowcast, {date}",
         "b_unchanged": "unchanged", "b_up": "up {x} pp", "b_down": "down {x} pp",
@@ -155,6 +164,14 @@ TEXT = {
         "aria_gap": "{name} con banda de credibilidad al 68%, de {y0} al trimestre del nowcast.",
         "aria_accuracy": "RMSE de la evaluación retrospectiva según días antes de la "
                          "publicación, por modelo.",
+        "fc_median": "Mediana del pronóstico",
+        "nowcast_q": "Nowcast {q}",
+        "tip_last": "{q} · último publicado",
+        "tip_fc": "{q} · pronóstico h{h}",
+        "tip_fc0": "{q} · nowcast",
+        "aria_fc": "Crecimiento del PBI real, últimos {n} trimestres; el nowcast de {q0}; "
+                   "luego el pronóstico hasta {q}: la mediana y las bandas al 30%, 60% y 90% "
+                   "de las simulaciones del BVAR, que se abren desde el último trimestre publicado.",
         "b_title": "Nowcast del PBI de Perú, {date}",
         "b_unchanged": "sin cambios", "b_up": "con un alza de {x} p.p.",
         "b_down": "con una baja de {x} p.p.",
@@ -179,10 +196,8 @@ MODEL_INFO = {
     "en": {
         "Adaptive-IC": ("Ensemble", "Combines the models with weights learned from their "
                         "past errors at the same point of the quarter."),
-        "Ensemble": ("Equal-weight average", "The plain mean of the dynamic factor model, the "
-                     "Bayesian VAR and the sectoral flash bridge. In real-time tests, weights "
-                     "estimated from past errors did not beat equal ones (the forecast-"
-                     "combination puzzle), so none are estimated."),
+        "Ensemble": ("Equal-weight average", "Equal-weight mean of the dynamic factor model, the "
+                     "monthly Bayesian VAR and the sectoral flash bridge."),
         "Bridge(leaders)": ("Bridge regression", "GDP on the quarter average of monthly GDP, "
                             "business expectations and cement. Fires once the first month of "
                             "monthly GDP is out."),
@@ -192,15 +207,13 @@ MODEL_INFO = {
         "Q-AR": ("Autoregression", "Quarterly GDP growth on its own past. Reference only."),
         "RW": ("Naive", "The last published quarter, carried forward."),
         "M-AR": ("Monthly autoregression", "Forecasts the missing months of monthly GDP from "
-                 "its own past and averages them to the quarter. No indicators: the bar any "
-                 "indicator has to clear."),
+                 "its own past and averages them to the quarter. Benchmark without "
+                 "indicators."),
         "Bridge (INEI flash, sectoral)": ("Flash bridge, by sector", "Non-primary GDP from "
                                           "INEI's early electricity and cement readings, out "
                                           "about three weeks before monthly GDP; primary GDP "
                                           "from its own dynamics; recombined with sector "
-                                          "shares. In 2026 the flash has run ahead of GDP: it "
-                                          "over-predicted all three quarters, by 0.6 to 0.8 pp "
-                                          "just before publication."),
+                                          "shares."),
         "DFM (m/m)": ("Dynamic factor model", "Three factors (global, hard data, surveys) "
                       "behind monthly GDP, the INEI flash, imports, public investment, US "
                       "industry and five business surveys, in month-on-month terms; monthly "
@@ -218,11 +231,8 @@ MODEL_INFO = {
     "es": {
         "Adaptive-IC": ("Combinación", "Combina los modelos con pesos aprendidos de sus "
                         "errores pasados en el mismo punto del trimestre."),
-        "Ensemble": ("Promedio simple", "La media simple del modelo de factores dinámicos, el "
-                     "VAR bayesiano y la ecuación puente sectorial con el flash del INEI. En "
-                     "pruebas en tiempo real, los pesos estimados a partir de errores pasados "
-                     "no superaron a los pesos iguales (el enigma de la combinación de "
-                     "pronósticos), por lo que no se estiman pesos."),
+        "Ensemble": ("Promedio simple", "Media simple del modelo de factores dinámicos, el "
+                     "VAR bayesiano mensual y la ecuación puente sectorial con el flash del INEI."),
         "Bridge(leaders)": ("Ecuación puente", "PBI sobre el promedio trimestral del PBI "
                             "mensual, las expectativas empresariales y el cemento. Opera desde "
                             "que se publica el primer mes del PBI mensual."),
@@ -233,16 +243,14 @@ MODEL_INFO = {
                  "Solo como referencia."),
         "RW": ("Ingenuo", "El último trimestre publicado, mantenido hacia adelante."),
         "M-AR": ("Autorregresivo mensual", "Proyecta los meses faltantes del PBI mensual a "
-                 "partir de su propio pasado y los promedia al trimestre. Sin indicadores: la "
-                 "referencia que todo indicador debe superar."),
+                 "partir de su propio pasado y los promedia al trimestre. Referencia sin "
+                 "indicadores."),
         "Bridge (INEI flash, sectoral)": ("Puente con flash, por sectores", "PBI no primario a "
                                           "partir de las lecturas tempranas de electricidad y "
                                           "cemento del INEI, disponibles unas tres semanas "
                                           "antes del PBI mensual; PBI primario a partir de su "
                                           "propia dinámica; ambos se recombinan con las "
-                                          "participaciones sectoriales. En 2026 el flash se ha "
-                                          "adelantado al PBI: sobrestimó los tres trimestres, "
-                                          "entre 0,6 y 0,8 p.p. justo antes de la publicación."),
+                                          "participaciones sectoriales."),
         "DFM (m/m)": ("Modelo de factores dinámicos", "Tres factores (global, datos duros, "
                       "encuestas) detrás del PBI mensual, el flash del INEI, las importaciones, "
                       "la inversión pública, la industria de EE. UU. y cinco encuestas "
@@ -685,6 +693,49 @@ def load_news(run: Path) -> pd.DataFrame | None:
     return n
 
 
+def load_var_fan(run: Path, as_of: str, quarter: str, value: float) -> pd.DataFrame | None:
+    """The run's h = 0..7 BVAR fan (pipeline/stages/domestic.py:run_var_fan), or None.
+
+    It must belong to this run's nowcast: same origin, h0 = the nowcast quarter, h0
+    median = the published value (the anchor is recentred on it)."""
+    f = run / "peru_gdp_var_fan.csv"
+    if not f.exists():
+        print(f"  [warn] {f.name} absent in {run.name}: no forecast fan")
+        return None
+    t = pd.read_csv(f).sort_values("h")
+    first = t.iloc[0]
+    if (str(first["origin"]) != as_of or str(first["quarter"]) != quarter
+            or abs(float(first["median"]) - float(value)) > 0.01):
+        print(f"  [warn] {f.name} does not match the nowcast ({first['origin']}, "
+              f"{first['quarter']}, {first['median']:.3f}): no forecast fan")
+        return None
+    return t
+
+
+SCENARIO = None                                  # set by build(): the scenario payload
+SCENARIO_ENGINE = Path(__file__).resolve().parent / "web" / "scenario_engine.js"
+
+
+def load_scenario(run: Path, vfan: pd.DataFrame | None) -> dict | None:
+    """The browser scenario payload (scenario/browser.py), checked against the fan.
+
+    Its "fan" was computed by the reference engine from the payload itself; it must
+    be the run's published fan, else the page's scenario tool would disagree with
+    the static chart."""
+    f = run / "peru_gdp_scenario.json"
+    if vfan is None or not f.exists():
+        if vfan is not None:
+            print(f"  [warn] {f.name} absent in {run.name}: no scenario tool")
+        return None
+    p = json.loads(f.read_text())
+    fan = pd.DataFrame(p.get("fan", []))
+    cols = ["lo90", "lo60", "lo30", "median", "hi30", "hi60", "hi90"]
+    if len(fan) != len(vfan) or np.abs(fan[cols].to_numpy() - vfan[cols].to_numpy()).max() > 2e-3:
+        print(f"  [warn] {f.name} does not reproduce {run.name}'s fan: no scenario tool")
+        return None
+    return p
+
+
 def news_parts(news: pd.DataFrame | None, p0: dict, p1: dict, lang: str = "en") -> list[dict] | None:
     """Exact split of the headline move p0 -> p1 by release (None without news).
 
@@ -977,6 +1028,42 @@ def charts(data: dict, lang: str = "en") -> dict:
                               "hi": n[f"hi{HEAD}"], "band": tx(lang, "band", p=HEAD),
                               "text": tx(lang, "nowcast_point", v=num(n["value"], lang))}],
                   "unit": "%", "aria": tx(lang, "aria_gdp", n=len(hist), q=n["quarter"], p=HEAD)}
+    # 2b. nowcast and forecast in one chart: recent quarters (ink), the nowcast
+    #     segment from the last outcome to h0 (accent, the nowcast's colour), then the
+    #     BVAR's median (forecast colour). The 30/60/90 bands start closed at the
+    #     last outcome, hold the nowcast's bands at h0 and open with the horizon.
+    if "forecast" in data:
+        hist = data["history"][-12:]
+        rows = data["forecast"]["rows"]
+        k, last = len(hist), hist[-1]["gdp_yoy"]
+        xs = [h["quarter"] for h in hist] + [r["quarter"] for r in rows]
+        tip = [h["quarter"] for h in hist[:-1]] + [tx(lang, "tip_last", q=hist[-1]["quarter"])] + [
+            tx(lang, "tip_fc0", q=r["quarter"]) if r["h"] == 0
+            else tx(lang, "tip_fc", q=r["quarter"], h=r["h"]) for r in rows]
+        pad = [None] * (k - 1)
+        bands = [{"cls": f"ch-band--fc{c}", "label": tx(lang, "band", p=c),
+                  "segments": band_segments(pad + [last] + [r[f"lo{c}"] for r in rows],
+                                            pad + [last] + [r[f"hi{c}"] for r in rows])}
+                 for c in reversed(PCT)]
+        h0 = rows[0]
+        out["forecast"] = {
+            "x": xs, "xtip": tip,
+            "xticks": [i for i, q in enumerate(xs) if q.endswith("Q1")],
+            "y": yrange([h["gdp_yoy"] for h in hist] + [r[f"lo{PCT[-1]}"] for r in rows]
+                        + [r[f"hi{PCT[-1]}"] for r in rows], pad=0.05, step=1.0),
+            "lines": [{"cls": "ch-line--ink", "label": tx(lang, "gdp_growth"),
+                       "segments": segments([h["gdp_yoy"] for h in hist] + [None] * len(rows))},
+                      # the nowcast: drawn as a segment, read through its point
+                      {"cls": "ch-line--accent", "label": tx(lang, "nowcast_q", q=h0["quarter"]),
+                       "notip": True, "segments": [[[k - 1, last], [k, h0["median"]]]]},
+                      {"cls": "ch-line--fc", "label": tx(lang, "fc_median"), "tipfrom": k + 1,
+                       "segments": segments([None] * k + [r["median"] for r in rows])}],
+            "bands": bands,
+            "points": [{"i": k, "y": h0["median"], "label": tx(lang, "nowcast_q", q=h0["quarter"]),
+                        "dy": -1.2, "anchor": "start",
+                        "text": tx(lang, "nowcast_point", v=num(h0["median"], lang))}],
+            "unit": "%", "zero": True,
+            "aria": tx(lang, "aria_fc", n=k, q=rows[-1]["quarter"], q0=h0["quarter"])}
     # 3-4. output gap and potential growth (UC), from 2000 to the nowcast quarter
     if "gap" in data:
         g = data["gap"]
@@ -1045,6 +1132,9 @@ def build(run: Path, uc_path: Path | None, window_days: int,
     global COMBO
     COMBO = str(off["adaptive_name"])
     news = load_news(run)
+    vfan = load_var_fan(run, str(off["as_of"])[:10], str(off["quarter"]), off["value"])
+    global SCENARIO
+    SCENARIO = load_scenario(run, vfan)
     members = [m.strip() for m in str(off["members"]).split("+")]
     delays = leader_delays(members)
     quarter = pd.Period(str(off["quarter"]), freq="Q")
@@ -1129,6 +1219,21 @@ def build(run: Path, uc_path: Path | None, window_days: int,
         }
         if gap is not None:
             out["gap"] = gap
+        if vfan is not None:
+            # h0 is the published nowcast with its bands (the BVAR's h0 median equals
+            # it by construction; its h0 spread is the same error pool, resampled);
+            # from h1 on, quantiles of the BVAR's draws
+            rows = [{"h": 0, "quarter": str(quarter), "median": _r(off["value"], 2),
+                     **{k: _r(b_now[k], 2) for p in PCT for k in (f"lo{p}", f"hi{p}")}}]
+            rows += [{"h": int(r.h), "quarter": r.quarter, "median": _r(r.median, 2),
+                      **{k: _r(getattr(r, k), 2) for p in PCT for k in (f"lo{p}", f"hi{p}")}}
+                     for r in vfan.itertuples() if r.h >= 1]
+            out["forecast"] = {"model": "BVAR", "origin": as_of, "rows": rows}
+            if SCENARIO is not None:
+                # the page's scenario tool: payload URL, engine version, observed cells
+                out["forecast"]["scenario"] = {
+                    "url": "data/nowcast/scenario.json", "version": SCENARIO["version"],
+                    "observed": SCENARIO["fixed"], "preset_source": SCENARIO["preset_source"]}
         out["next_update"] = next_update(as_of)
         out["charts"] = charts(out, lang)
         return out
@@ -1194,6 +1299,16 @@ def write_site(datas: dict[str, dict], site: Path) -> list[Path]:
     csv("models.csv", pd.DataFrame(data["models"]).drop(columns=["description"]))
     csv("accuracy.csv", pd.DataFrame(data["accuracy"]))
     csv("gdp_quarterly.csv", pd.DataFrame(data["history"]))
+    if SCENARIO is not None:
+        p = api / "scenario.json"                  # fetched by the page on demand
+        p.write_text(json.dumps(SCENARIO, separators=(",", ":")))
+        written.append(p)
+        js = site / "assets" / "js" / "scenario-engine.js"   # the engine that reads it
+        js.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(SCENARIO_ENGINE, js)
+        written.append(js)
+        fan = pd.DataFrame(SCENARIO["fan"])
+        csv("forecast_fan.csv", fan.assign(origin=data["as_of"], model=SCENARIO.get("model", "BVAR")))
     if "gap" in data:
         g = data["gap"]
         csv("output_gap.csv", pd.DataFrame([{

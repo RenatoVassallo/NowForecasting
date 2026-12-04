@@ -36,6 +36,8 @@ Stages run in order, each writing a short report:
 output/runs/<run_id>/
   manifest.json                 params, timings, and a typed index of every file
   report.md                     the final report
+  peru_gdp_var_fan.csv          Peru h = 0..7 BVAR fan quantiles (forecast/var_fan.py; site forecast chart)
+  peru_gdp_scenario.json        the same draws for the browser scenario tool (scenario/browser.py)
   data/<target>/                monthly.parquet, quarterly.parquet, whats_new.md   (the vintage)
   satellites/<target>/          domestic/<target>/
     nowcasts.parquet              all models + Adaptive-IC, full release cycle + info index

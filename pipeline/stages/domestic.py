@@ -69,6 +69,90 @@ def _write_news(store, result, panel, as_of) -> str:
             f"exact to {max(recon, 0.0):.1e} (news.parquet)")
 
 
+VAR_FAN_FILE = "peru_gdp_var_fan.csv"
+SCENARIO_FILE = "peru_gdp_scenario.json"     # the browser scenario payload
+
+
+def var_fan(root, origin=None):
+    """The h = 0..7 BVAR fan (forecast/var_fan.py) from a run directory's artifacts.
+
+    Reads data/<target>/{quarterly,monthly}.parquet, peru_nowcast_official.csv and
+    domestic/peru_gdp/bands.parquet under ``root``; the origin defaults to the
+    official artifact's as_of. Seeded by the origin date, so a run reproduces.
+    Returns the quantile table (h, quarter, lo90 ... hi90) and the browser
+    scenario payload (scenario/browser.py).
+    """
+    from pathlib import Path
+
+    import pandas as pd
+
+    from forecast import var_fan as vf
+    from targets import peru_gdp as tgt
+
+    from ..config import metadata
+
+    root = Path(root)
+    spec, model = tgt.VAR_FAN, metadata.VAR_FAN["peru_gdp"]
+    off = pd.read_csv(root / "peru_nowcast_official.csv")
+    origin = pd.Timestamp(origin if origin is not None else off["as_of"].iloc[0])
+    q = pd.DataFrame({v: pd.read_parquet(root / "data" / src / "quarterly.parquet")[col]
+                      for v, (src, col) in spec["quarterly"].items()})
+    q.index = pd.DatetimeIndex(q.index)
+    pm = pd.read_parquet(root / "data" / "peru_gdp" / "monthly.parquet")
+    m = pd.DataFrame({v: pm[col] for v, col in spec["monthly"].items()})
+    m.index = pd.DatetimeIndex(m.index)
+    anchor, pool, h0 = vf.anchor_pool(
+        off, pd.read_parquet(root / "domestic" / "peru_gdp" / "bands.parquet"),
+        metadata.combo("peru_gdp")["name"], exclude_years=model["exclude_years"],
+        lookback_years=model["lookback_years"])
+    hist, known = vf.vintage(q.sort_index(), m.sort_index(), origin, h0, spec,
+                             horizon=model["horizon"])
+    seed = int(origin.strftime("%Y%m%d"))
+    table, payload = vf.fan(hist, known, anchor, pool, model, spec, h0, seed)
+    table.insert(0, "origin", str(origin.date()))
+    table["model"] = "BVAR"
+    table["n_obs"] = len(hist)
+    payload.update(origin=str(origin.date()), model="BVAR", n_obs=len(hist))
+    # China's baseline is its own model's forecast (the China satellite), not the
+    # BVAR's: the BVAR mean-reverts China toward its 2000s pace (back-test: it
+    # over-predicts China by 0.6 pp one quarter ahead, 2.3 pp seven ahead).
+    payload["preset_source"] = {v: "bvar" for v in payload["user_vars"]}
+    sat = root / "blocks" / "china_path_uncertainty.csv"
+    if sat.exists():
+        from scenario import browser
+
+        c = pd.read_csv(sat).set_index("quarter")
+        qs = payload["quarters"][1:]
+        if set(qs) <= set(c.index):
+            payload["presets"]["china"] = browser.presets_from_tpn(
+                [c.loc[q] for q in qs])
+            payload["preset_source"]["china"] = "china_satellite"
+    return table, payload
+
+
+def run_var_fan(store, params) -> list[str]:
+    """Write the BVAR fan (csv) and the scenario payload (json) into the run.
+    Explanatory: never blocks."""
+    import json
+    from pathlib import Path
+
+    from pipeline.lib.context import resolve_as_of
+
+    try:
+        t, payload = var_fan(store.root, resolve_as_of(getattr(store, "ctx", None)))
+    except Exception as exc:                               # the site then shows no fan
+        return [f"- BVAR fan FAILED ({type(exc).__name__}: {exc}); not written"]
+    path = Path(store.root) / VAR_FAN_FILE
+    t.to_csv(path, index=False)
+    spath = Path(store.root) / SCENARIO_FILE
+    spath.write_text(json.dumps(payload, separators=(",", ":")))
+    if hasattr(store, "_track"):
+        store._track(path, "var-fan")
+        store._track(spath, "scenario-payload")
+    med = " | ".join(f"{r.quarter}: {r.median:.1f}" for r in t.itertuples())
+    return [f"- BVAR fan h = 0..{len(t) - 1} ({VAR_FAN_FILE}): {med}"]
+
+
 def run_peru_fan(store, params) -> list[str]:
     """The BoE fan for Peru: the terminal block of the chain.
 

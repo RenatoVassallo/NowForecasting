@@ -136,6 +136,23 @@ FORECAST_COMBO = "Combo"
 FORECAST_LOOKBACK_YEARS = 12     # backtest window feeding weights/fans
 FAN = {"level": 0.90, "lookback_years": 10, "exclude_years": (2020, 2021)}
 
+# Peru h = 0..7 draw-based fan (forecast/var_fan.py; data spec targets.peru_gdp.VAR_FAN):
+# BVAR v1 of the closed forecast lab (docs/status/2026-12-04_forecast_var.md),
+# published on the site as the model's own fan. Explanatory: a failure never
+# blocks the run. 20000 sweeps, half burn-in, every tenth kept: 1000 draws for
+# the published fan and the browser scenario tool, whose quantiles are exact
+# mixtures of each draw's conditional Gaussian (scenario/browser.py). Across
+# five independent chains the 90% band edges moved by up to 0.77 pp with the
+# lab's 4000 sweeps and 1000 simulated paths, 0.22 pp with 5000 simulated, and
+# 0.09 pp with this setting (sd 0.02 pp). ~17 s per run, payload ~340 KB gzip.
+VAR_FAN = {"peru_gdp": {
+    "lags": 5, "prior_type": 2, "post_draws": 20000, "burnin": 0.5, "thin": 10, "horizon": 8,
+    "covid_from": "2020-03-01",
+    "covid": {"covid_window": ("2020Q1", "2021Q4"), "covid_mode": "lenza-primiceri",
+              "covid_n_free": 8},
+    "exclude_years": (2020, 2021), "lookback_years": 10,
+}}
+
 # --------------------------------------------------------------------------- #
 # Data-frontier report layout: the curated per-variable information clocks.
 # Entries are (internal_code, display_label) or (code, label, opts); opts

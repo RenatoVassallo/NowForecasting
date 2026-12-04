@@ -176,6 +176,21 @@ INEI_NSA_LEVELS = {"nsa_inei_elec": "prod_electricidad", "nsa_inei_cem": "consum
 CHALLENGER_ONLY_COLUMNS = (tuple(f"inei_{c}" for c in INEI_FLASH) + tuple(SECTOR_LEVELS)
                            + tuple(NSA_LEVELS) + tuple(INEI_NSA_LEVELS))
 
+# The h = 0..7 forecast fan (forecast/var_fan.py): a quarterly VAR, all YoY %,
+# externals first and Peru GDP last (docs/status/2026-12-04_forecast_var.md).
+# Quarterly columns come from the run's data/<target>/quarterly.parquet, the
+# monthly ones from data/peru_gdp/monthly.parquet (quarterly means of released
+# months). Delays in days after the period's end, as in sources/catalog.csv.
+VAR_FAN = {
+    "order": ["china", "tot", "conf", "gdp"],
+    "target": "gdp",
+    "quarterly": {"gdp": ("peru_gdp", TARGET), "china": ("china", "gdp_yoy")},
+    "monthly": {"tot": "g_tdi", "conf": "exp_eco3m"},
+    "delay_q": {"china": 18, "gdp": TARGET_DELAY_DAYS},
+    "delay_m": {"tot": 40, "conf": 7},
+    "sample_start": "2002-06-01",          # first complete quarter of exp_eco3m
+}
+
 # RELEASE UNITS of the headline members' inputs: column -> (unit, group). A unit
 # is one release a reader recognises; several panel columns can carry it (the
 # NSA level, its YoY, the sector splits of monthly GDP, the flash in both

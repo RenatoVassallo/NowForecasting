@@ -108,7 +108,8 @@ def main(as_of=None, run_id: str | None = None,
             from pipeline.stages import domestic as s_dom
             lines += _stage("forecast",
                             lambda: s_chain.run(store, params, panels)
-                            + s_dom.run_peru_fan(store, params))
+                            + s_dom.run_peru_fan(store, params)
+                            + s_dom.run_var_fan(store, params))
             print(f"[3/5] forecast ({timings['forecast']:.0f}s)")
 
         if params.STAGES.get("fanchart"):
