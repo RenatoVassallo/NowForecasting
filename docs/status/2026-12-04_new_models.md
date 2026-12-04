@@ -506,3 +506,125 @@ Full tables, including 2010-2019, 2022-2026 and spec B: `scores_by_lead.csv`. In
 - The pseudo-real-time data are final-vintage, as in the existing harness. The flash lag (32d) is verified only for 2026.
 - Runtimes (6 jobs, sharing the machine with a pipeline run): screen under 10 s; tuning 103 s (504 fits); backtest 333 s ((a)+(b), 1206 fits, 1.4 to 1.7 s per fit) plus 275 s (spec B) plus 268 s (post hoc); live path with news about 15 s. A production DFM refit costs 2 to 3 s per origin.
 - Files: `notebooks/peru/nowcast/eval_dfm.py`; outputs under `notebooks/peru/nowcast/output/dfm_2026-12-04/` (`bt_dfm.parquet`, `bt_dfm_tune.parquet`, `bt_dfm_otherspec.parquet`, `bt_dfm_posthoc.parquet`, `live_dfm.parquet`, `scores_by_lead.csv`, `rule.json`, `screen.csv`, `panel.json`, `news_checks.csv`, `news_by_series.csv`, `news_cumulative_2026Q4.csv`).
+
+## 14. Research: F1 re-specified in Banbura-Modugno form (m/m growth, level aggregation)
+
+**Verdict: the pre-registered rule PASSES (R1 and R2), PROVISIONALLY.** This was a second specification attempt after the failure in section 13, so the most the pass can mean is a scoreboard challenger building a prospective record, never direct entry into Adaptive-IC. A post hoc check matters more than the pass itself. With real-time (concurrent) seasonal adjustment, which is what production would actually compute, the model still beats RW at every lead in both windows (R1 holds). But its early-lead advantage over Adaptive-IC is no longer significant in the last 10 years (R2 fails there). **Recommendation: a scoreboard challenger, scored with concurrent SA; not an Adaptive-IC candidate.**
+
+### 14.1 Design (pre-registered in the docstring of `notebooks/peru/nowcast/eval_dfm_mm.py`)
+
+- **Panel (by content and timeliness; no money or credit series).**
+  - Hard series, as 100 x m/m log change of the SA level: monthly GDP (51d), INEI flash electricity and cement (32d), capital-goods / intermediate / consumer imports (40d, nominal USD, from 2012), US IP (15d), public investment (17d).
+  - Soft series, as standardized levels: exp_sec3m, exp_eco3m, exp_act, exp_ord, exp_ven (7d).
+  - BCRP cement is left out: the cache holds it only as YoY, and it is released with GDP; its content enters through INEI cement at 32d.
+  - SA sources: the project X13 (`m_sa`) for GDP, imports and public investment; US IP is SA at source. The INEI flash levels were seasonally adjusted here, once on the full sample, with the same X13 call (MacroPy's x13as). Every SA factor is final-vintage; for the flash this is a flagged look-ahead.
+  - Entry rule: a series enters once it has at least 24 observations at that origin (imports start in 2012).
+- **Quarterly mapping.** Anchor at the last released SA monthly GDP level, chain the smoothed m/m path, average the quarter's three levels, and take the YoY against the known Q-4 levels.
+  - Identity on history (SA monthly level average vs g_pbiq): RMSE 0.087pp in 2010-2019, 0.054 in 2022-2026 and 0.128 in 2020-2021; max 0.29.
+  - The level average fits better than the mean-of-YoY mapping used in section 13 during COVID (0.128 vs 0.382).
+- **Factors.** VAR(2) factors, idiosyncratic AR(1). Spec A (one global factor) vs spec B (global + hard-block + soft-block factors), chosen on 2010Q1-2016Q4 only.
+  - **B was selected**, at a pooled RMSE of 0.831 vs 0.866.
+  - EM maxiter 2000, tolerance 1e-6, fixed by a convergence-only test. **The convergence rate was 100%** in every run (median 201 to 219 iterations), against 61% for section 13.
+- **COVID.** Variant (b), the primary, masks 2020-03..2021-06 in estimation from 2021-07 origins; before 2021-07, (b) equals (a) exactly (max diff 0.0). Variant (a) has no mask.
+- **Rule and comparison rows.** The rule is R1/R2 from section 13, unchanged. Comparison rows come from run 2026-12-04__171348: the research rows for RW, Q-AR, M-AR and the sectoral bridge match it exactly (1404 rows, max diff 0.0). Adaptive-IC for W2 is taken from 171348; for W1 it comes from the research ladder trained from 2010.
+
+### 14.2 RMSE by lead (pp; rel RW in brackets). Rows marked post hoc were added after the pass and cannot change the verdict
+
+W1 = 2010-2026 ex-COVID (59 quarters)
+
+| model | -120 | -105 | -90 | -75 | -60 | -45 | -30 | -15 | -1 |
+|-|-|-|-|-|-|-|-|-|-|
+| **DFM-MM (b) primary** | 1.141 (.52) | 1.122 (.51) | 0.908 (.68) | 0.850 (.64) | 0.707 (.53) | 0.599 (.45) | 0.407 (.30) | 0.358 (.27) | 0.365 (.27) |
+| DFM-MM (b), real-time SA, post hoc | 1.253 (.57) | 1.214 (.56) | 1.175 (.88) | 1.158 (.87) | 0.940 (.70) | 0.704 (.53) | 0.477 (.36) | 0.450 (.34) | 0.449 (.34) |
+| DFM-MM (a) | 1.345 | 1.352 | 1.172 | 0.939 | 0.876 | 0.661 | 0.477 | 0.345 | 0.351 |
+| Level carry, post hoc | 1.106 | 1.106 | 0.998 | 0.998 | 0.779 | 0.723 | 0.432 | 0.432 | 0.432 |
+| Level carry, real-time SA, post hoc | 1.253 | 1.253 | 1.338 | 1.338 | 1.043 | 0.773 | 0.521 | 0.521 | 0.521 |
+| F1 DFM (b), YoY panel (section 13) | 1.889 | 1.857 | 1.658 | 1.624 | 1.286 | 1.064 | 0.629 | 0.616 | 0.610 |
+| RW | 2.182 | 2.182 | 1.337 | 1.337 | 1.337 | 1.337 | 1.337 | 1.337 | 1.337 |
+| M-AR | 1.698 | 1.698 | 1.462 | 1.462 | 1.129 | 0.955 | 0.593 | 0.593 | 0.593 |
+| Bridge (INEI flash, sectoral) | 1.567 | 1.441 | 1.334 | 1.188 | 0.904 | 0.820 | 0.497 | 0.407 | 0.407 |
+| Adaptive-IC | 1.736 | 1.753 | 1.248 | 1.251 | 0.979 | 0.934 | 0.750 | 0.750 | 0.750 |
+
+W2 = last 10y ex-COVID (31 quarters)
+
+| model | -120 | -105 | -90 | -75 | -60 | -45 | -30 | -15 | -1 |
+|-|-|-|-|-|-|-|-|-|-|
+| **DFM-MM (b) primary** | 1.057 (.52) | 1.079 (.54) | 0.850 (.68) | 0.788 (.63) | 0.592 (.47) | 0.484 (.39) | 0.405 (.32) | 0.367 (.29) | 0.385 (.31) |
+| DFM-MM (b), real-time SA, post hoc | 1.160 (.58) | 1.160 (.58) | 1.135 (.91) | 1.103 (.88) | 0.869 (.69) | 0.677 (.54) | 0.436 (.35) | 0.412 (.33) | 0.413 (.33) |
+| DFM-MM (a) | 1.442 | 1.500 | 1.329 | 0.960 | 0.928 | 0.619 | 0.531 | 0.343 | 0.358 |
+| Level carry, post hoc | 1.087 | 1.087 | 1.037 | 1.037 | 0.727 | 0.625 | 0.454 | 0.454 | 0.454 |
+| Level carry, real-time SA, post hoc | 1.291 | 1.291 | 1.391 | 1.391 | 1.047 | 0.712 | 0.497 | 0.497 | 0.497 |
+| RW | 2.015 | 2.015 | 1.254 | 1.254 | 1.254 | 1.254 | 1.254 | 1.254 | 1.254 |
+| M-AR | 1.889 | 1.889 | 1.557 | 1.557 | 1.208 | 0.963 | 0.585 | 0.585 | 0.585 |
+| Bridge (INEI flash, sectoral) | 1.771 | 1.510 | 1.395 | 1.244 | 0.928 | 0.734 | 0.508 | 0.363 | 0.363 |
+| Adaptive-IC | 1.474 | 1.499 | 1.210 | 1.216 | 0.887 | 0.800 | 0.613 | 0.613 | 0.613 |
+
+Also in `scores_by_lead.csv`: 2010-2019, where (a) = (b) at 0.60 / 0.58 / 0.67 / 0.62 of RW over the first four leads, and 2022-2026, where (b) is 0.34 to 0.74 of RW and (a) is 0.65 / 0.68 / 1.53 / 1.00.
+
+### 14.3 The rule (DFM-MM (b), spec B)
+
+- **R1:** beats RW at all 9 leads in both W1 and W2. TRUE.
+- **R2** (early leads -120..-75 vs Adaptive-IC): TRUE in both windows.
+  - W1: 1.013 vs 1.517, DM p = 0.009.
+  - W2: 0.952 vs 1.357, p = 0.019.
+- **PROVISIONAL pass** (`rule.json`).
+- **Post hoc, real-time SA:**
+  - R1 still holds in both windows (worst case 0.91 of RW, at -90 in W2).
+  - R2 holds in W1 (1.201 vs 1.517, p = 0.080) but **fails in W2** (1.140 vs 1.357, p = 0.185).
+
+### 14.4 What the post hoc checks say (read these before the headline numbers)
+
+1. **Seasonal-factor look-ahead is real and material for an m/m model.** X13 re-run at every origin on the raw levels released by then (the same X13 call, which reproduces `m_sa` exactly on the full sample) raises the RMSE by:
+   - about 0.11 at -120;
+   - about 0.27 to 0.31 at -90 / -75;
+   - about 0.06 to 0.09 at -15 / -1.
+
+   The final-vintage backtest overstates what production would achieve. Production re-runs X13 on every rebuild, so its live values ARE concurrent-SA values. Today's value is unaffected, because at the as-of date final vintage and concurrent coincide. The YoY-based production models carry the same look-ahead in `g_pbim_yoy`, but YoY is far less sensitive to it; I did not measure it there.
+2. **Much of the gain is the level identity (acquired growth), not the factors.**
+   - Under final-vintage SA, a no-model benchmark (unreleased months grow at the median m/m of the last 60 months) is about as good as the DFM at -120, and it beats Adaptive-IC at every lead in both windows.
+   - Under real-time SA, level carry fails R1 at -90 / -75 (1.00 and 1.11 of RW).
+   - The DFM beats carry at every lead except a tie at -120 in W1. In W1 this is 0.88 vs 1.00 at -90, 0.70 vs 0.78 at -60, and 0.34 vs 0.39 at -1.
+
+   So the factors (flash, surveys, imports) add real value on top of the identity. The identity explains why the YoY models, including section 13's F1, leave accuracy on the table early in the cycle.
+3. **Against the sectoral bridge:**
+   - Early (-120 to -75): the DFM is better even with real-time SA, e.g. W2 at -90: 1.135 vs 1.395.
+   - At -60: about a tie (0.869 vs 0.928 in W2; 0.940 vs 0.904 in W1).
+   - Late (-15 / -1): the sectoral bridge is better under real-time SA (0.363 vs 0.412 in W2; 0.407 vs 0.450 in W1). The flash bridge reads the flash directly, while the DFM dilutes it.
+
+### 14.5 Today (2026Q4, origin 2026-12-04, lead -78)
+
+- **DFM-MM (b): 3.186.**
+  - Live path: 3.922 (-120), 4.029 (-106), 3.721 (-99), 3.254 (-92), 3.186 today.
+  - Comparison: Adaptive-IC 2.957, sectoral bridge 3.860, M-AR 3.032.
+- **Sensitivity across 12 choices** (panel full / no trade+fiscal / no extra surveys x spec A/B x variant (a)/(b)): range **2.307 to 3.297, a spread of 0.99pp**, against 2.9pp for F1.
+  - Within the primary variant (b): 2.784 to 3.297 (0.51).
+  - Within the selected spec and panel, the COVID choice alone moves it from 2.663 (a) to 3.186 (b).
+  - This is better than F1 but still sizeable; the COVID treatment is the largest single lever.
+- **News exactness on the live path** (7 weekly origins, EM re-run at each):
+  - In m/m space, the statsmodels news impacts equal the change in the smoothed signal to 6.7e-12.
+  - The YoY mapping is nonlinear, so contributions use the trapezoid gradient; the linearization residual is at most 2.2e-9 pp.
+  - Total change = news + linearization residual + re-estimation, with an identity residual of 0.0 against the 0.01 guard.
+  - Anchoring at the old or new released month gives identical nowcasts (difference 0.0).
+- **News into today** (October flash, 2026-12-02): INEI cement -0.056, INEI electricity -0.012, re-estimation +0.0001.
+- **Cumulative since 2026-10-23** (3.922 to 3.186, change -0.736, parts sum exactly):
+  - d_pbim (September GDP) -0.490 and exp_sec3m -0.302;
+  - US IP +0.054, intermediate imports +0.054, INEI cement +0.045, consumer imports -0.039, exp_eco3m -0.032, public investment -0.030, capital imports -0.019, exp_ven +0.016, others below 0.002;
+  - re-estimation +0.010.
+
+### 14.6 Caveats and runtimes
+
+- **2020 explosions.** In 2020 the model produced unusable nowcasts at 9 origins (2020Q1 to Q3): 6 non-finite, and 3 between -68 and -159 for a -35.5 outcome. These are outside every scored window. Production would need a guard: NaN, plus a warning, beyond a plausibility range.
+- **Small samples.** Windows of 31 and 59 quarters; the DM tests use one loss per quarter.
+- **Data vintages.** The data are final-vintage everywhere (as in the harness); only the seasonal factors were made real time in the check. The INEI flash lag is verified only for 2026. Imports and public investment are nominal.
+- **Selection after failure.** This is the second DFM specification after a failure; the A/B choice used 2010-2016 data that overlaps W1. Hence PROVISIONAL.
+- **Runtimes:**
+  - convergence test: a few seconds;
+  - tuning: 66 s (504 fits);
+  - backtest: 136 s (1206 rows; (b) reuses (a) before 2021-07; about 1.0 s per fit);
+  - real-time SA backtest: 287 s (X13 per origin, cached per series and month; 2.6 s per origin);
+  - level carry: under a minute;
+  - live path + news + 12-choice spread: about 40 s.
+- **Files:** `notebooks/peru/nowcast/eval_dfm_mm.py` (steps convtest, tune, backtest, rtsa, carry, live, score). Outputs are in `notebooks/peru/nowcast/output/dfm_mm_2026-12-04/`:
+  - backtests: `bt_dfm_mm.parquet`, `bt_dfm_mm_tune.parquet`, `bt_dfm_mm_rtsa.parquet`, `bt_carry.parquet`;
+  - live path and scoring: `live_dfm_mm.parquet`, `scores_by_lead.csv`, `rule.json`, `spec.json`, `identity_gap.json`, `today_spread.csv`;
+  - news: `news_checks.csv`, `news_by_series.csv`, `news_cumulative_2026Q4.csv`.
