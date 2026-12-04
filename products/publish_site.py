@@ -1,8 +1,8 @@
 """Twice-monthly publication: production run -> UC gap -> site export -> website commit.
 
-    python -m products.publish_site run --site <hugo repo> --macropy-src <MacroPy/src>
+    python -m products.publish_site run --site <hugo repo>
         [--push] [--skip-pipeline] [--dry-run] [--force]
-    python -m products.publish_site install --site ... --macropy-src ... [--push] [--hour 8]
+    python -m products.publish_site install --site ... [--push] [--hour 8]
     python -m products.publish_site uninstall
 
 Bulletins go out on the 8th and the 22nd (products.site_export.PUBLICATION_DAYS).
@@ -147,9 +147,11 @@ def run(a) -> int:
                 raise Stop(f"official nowcast is dated {row.get('as_of')}, not {today}")
             as_of = row["as_of"]
 
-            # 3. UC output gap (needs MacroPy >= 0.3.3, see products/uc_gap.py)
+            # 3. UC output gap (MacroPy >= 0.3.3, the pinned wheel; --macropy-src
+            #    only to test an unreleased MacroPy checkout)
             uc = REPO / "output" / "uc" / f"{as_of}.json"
-            uc_env = dict(env, PYTHONPATH=str(Path(a.macropy_src).expanduser()))
+            uc_env = (dict(env, PYTHONPATH=str(Path(a.macropy_src).expanduser()))
+                      if a.macropy_src else env)
             sh([a.uc_python, "-m", "products.uc_gap", "--run", run_dir.name, "--out", uc],
                log, cwd=REPO, env=uc_env, step="UC output gap")
 
@@ -198,8 +200,9 @@ def install(a) -> int:
 
     args = [sys.executable, "-m", "products.publish_site", "run",
             "--site", str(Path(a.site).expanduser().resolve()),
-            "--macropy-src", str(Path(a.macropy_src).expanduser().resolve()),
-            "--uc-python", a.uc_python] + (["--push"] if a.push else [])
+            "--uc-python", a.uc_python] + (["--push"] if a.push else []) + \
+        (["--macropy-src", str(Path(a.macropy_src).expanduser().resolve())]
+         if a.macropy_src else [])
     plist = {
         "Label": LABEL,
         "ProgramArguments": args,
@@ -237,9 +240,10 @@ def main(argv=None) -> int:
     for name in ("run", "install"):
         s = sub.add_parser(name)
         s.add_argument("--site", required=True, help="the Hugo website checkout")
-        s.add_argument("--macropy-src", required=True,
-                       help="MacroPy >= 0.3.3 source dir (for the UC gap)")
-        s.add_argument("--uc-python", default=shutil.which("python3.11") or "python3.11")
+        s.add_argument("--macropy-src", default=None,
+                       help="optional: an unreleased MacroPy source dir for the UC gap")
+        s.add_argument("--uc-python", default=sys.executable,
+                       help="interpreter for the UC gap (default: this one)")
         s.add_argument("--push", action="store_true", help=f"push {BRANCH} after committing")
     r = sub.choices["run"]
     r.add_argument("--skip-pipeline", action="store_true",

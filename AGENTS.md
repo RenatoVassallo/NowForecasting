@@ -179,19 +179,19 @@ late: both preflight stops so far (g_invq_m, us_cpi_yoy) were project defects.
 ## Environment
 
 - The published wheels are pinned in `pyproject.toml` (`MIDAS 0.2.3`,
-  `MacroPy 0.1.11`). On a machine with `uv`, `uv sync` builds `.venv/`; to
+  `MacroPy 0.3.3`, GitHub release wheels; 0.3.3 since 2026-12-04, it carries
+  `UCTrendCycle`, `TimeVaryingVAR` and the Waggoner-Zha `conditional_forecast`). On a machine with `uv`, `uv sync` builds `.venv/`; to
   develop against a local MIDAS checkout, uncomment `[tool.uv.sources]`.
 - **The working local environment on the owner's Mac is `.venv-macos/`**
   (homebrew python3.11 with system site-packages enabled, plus the MIDAS 0.2.3 and
-  MacroPy 0.1.11 wheels; MacroPy ships the darwin-arm64 `x13as` binary the
+  MacroPy 0.3.3 wheels; MacroPy ships the darwin-arm64 `x13as` binary the
   spec3 rebuild needs). `uv` is not installed there, and the repo `.venv/`
   holds Linux aarch64 binaries: do NOT use it on the Mac. From the repo root:
   - pipeline: `.venv-macos/bin/python -m pipeline.main` (10-15 min, network)
   - tests: `.venv-macos/bin/python -m pytest tests/ -q` (one INEI test hits
     the network)
   - website: `products/site_export.py` (data, downloads, bulletin) and
-    `products/uc_gap.py` (UC output gap; needs MacroPy >= 0.3.3 via
-    PYTHONPATH to the local checkout). `products/publish_site.py run` chains
+    `products/uc_gap.py` (UC output gap, same environment). `products/publish_site.py run` chains
     pipeline, UC gap, export, Hugo build and a commit of the generated paths on
     the website's `develop` (fail closed, never touches `main`); `install`
     registers a macOS LaunchAgent for the 8th and 22nd. Logs in output/logs/.

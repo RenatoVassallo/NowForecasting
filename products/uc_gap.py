@@ -21,10 +21,10 @@ Pieces (68% bands only):
 YoY -> level: seasonal factors cancel in four-quarter differences, so
 y_SA(Q) = y_SA(Q-4) + 100*log(1 + g/100).
 
-Environment: UCTrendCycle needs MacroPy >= 0.3.3, newer than the pinned wheel
-(0.1.11 in .venv-macos). Until the pin moves, run against the local checkout:
+Environment: UCTrendCycle needs MacroPy >= 0.3.3, the pinned wheel since
+2026-12-04:
 
-    PYTHONPATH=../../MacroPy/src python3.11 -m products.uc_gap
+    .venv-macos/bin/python -m products.uc_gap
 
 Output: output/uc/<as_of>.json (git-ignored), read by products.site_export --uc.
 """
@@ -60,7 +60,7 @@ def load_y(path):
 
 
 def fit(y, draws, seed=1):
-    from MacroPy import UCTrendCycle          # MacroPy >= 0.3.3 (see module docstring)
+    from MacroPy import UCTrendCycle          # MacroPy >= 0.3.3 (the pinned wheel)
     m = UCTrendCycle(y, drift="ar1", covid_t0="2020Q1",
                      post_draws=draws, burnin=0.5, seed=seed)
     m.sample_posterior()
