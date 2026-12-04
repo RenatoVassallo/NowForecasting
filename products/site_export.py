@@ -41,6 +41,7 @@ RUNS = REPO / "output" / "runs"
 GDP_DELAY_DAYS = 51          # registry lag of quarterly GDP (targets/peru_gdp.py)
 LEVEL = 0.68                 # the headline band (readout, bulletin)
 LEVELS = (0.50, 0.68)        # the shades of the path chart and its fan
+GAP_SINCE = "2000Q1"         # first quarter of the output-gap and potential charts
 COMBO = "Adaptive-IC"
 MODEL_INFO = {
     "Adaptive-IC": ("Ensemble", "Combines the models with weights learned from their "
@@ -65,7 +66,30 @@ MODEL_INFO = {
 DISPLAY = {"Adaptive-IC": "Adaptive ensemble", "Bridge(leaders)": "Bridge (leaders)",
            "P-MIDAS(leaders)": "P-MIDAS (leaders)", "Q-AR": "AR(1), quarterly",
            "RW": "Random walk", "M-AR": "AR, monthly GDP"}
-# order of the models table: headline, its members, challengers, references
+# model families: how a model reads the economy (the table is grouped by family;
+# role, below, says what the model does on this page)
+FAMILIES = [
+    {"id": "blend", "name": "Blend", "tagline": "Combinations of the models below, weighted "
+     "by how each has done at this point of past quarters."},
+    {"id": "signals", "name": "Signals", "tagline": "Regressions on a few named indicators: "
+     "every move traces back to a specific release."},
+    {"id": "systems", "name": "Systems", "tagline": "Joint models of many series at once "
+     "(factor models, Bayesian VARs), read through the news each release brings.",
+     "pending": "In evaluation, not yet on the scoreboard: a dynamic factor model (failed its "
+     "pre-registered entry test in December 2026; a re-specification is being tested) and "
+     "a monthly Bayesian VAR."},
+    {"id": "learners", "name": "Learners", "tagline": "Machine learning: flexible, "
+     "regularised fits, explained feature by feature.",
+     "pending": "Planned: penalised regressions and gradient boosting, with Shapley "
+     "attributions of each move."},
+    {"id": "memory", "name": "Memory", "tagline": "GDP's own past and nothing else: the "
+     "bars every indicator has to clear."},
+]
+FAMILY = {"Adaptive-IC": "blend", "Bridge(leaders)": "signals", "P-MIDAS(leaders)": "signals",
+          "Bridge (INEI flash, sectoral)": "signals", "Bridge (INEI flash)": "signals",
+          "RW": "memory", "Q-AR": "memory", "M-AR": "memory"}
+FAMILY_ORDER = {f["id"]: k for k, f in enumerate(FAMILIES)}
+# within a family: headline, its members, challengers, references
 ROLE_ORDER = {"headline": 0, "member": 1, "challenger": 2, "reference": 3}
 REFERENCE = {"Q-AR", "M-AR"}      # benchmarks: scored, never candidates for the headline
 SHORT = {"g_pbim_yoy": "Monthly GDP", "exp_sec3m": "Sector outlook (3m)",
@@ -481,10 +505,10 @@ def charts(data: dict) -> dict:
                               "text": f"nowcast {n['value']:.2f}"}],
                   "unit": "%", "aria": f"Real GDP growth, last {len(hist)} quarters, and the "
                   f"{n['quarter']} nowcast with its 68% band."}
-    # 3-4. output gap and potential growth (UC), from 2016 to the nowcast quarter
+    # 3-4. output gap and potential growth (UC), from 2000 to the nowcast quarter
     if "gap" in data:
         g = data["gap"]
-        hist = [h for h in g["history"] if h["quarter"] >= "2016Q1"]
+        hist = [h for h in g["history"] if h["quarter"] >= GAP_SINCE]
         xs = [h["quarter"] for h in hist] + [g["nowcast"]["quarter"]]
         for key, field, now_field in (("gap", "gap", "gap"), ("potential", "potential_yoy",
                                                               "potential_yoy")):
@@ -497,7 +521,8 @@ def charts(data: dict) -> dict:
                        and (i % len(xs)) not in covid] + [nb["lo68"], nb["hi68"]]
             y0, y1 = yrange(visible, pad=0.05, step=1.0 if key == "potential" else 2.0)
             off = [i for i in covid if med[i] is not None and not (y0 <= med[i] <= y1)]
-            out[key] = {"x": xs, "xticks": [i for i, q in enumerate(xs) if q.endswith("Q1")],
+            out[key] = {"x": xs, "xticks": [i for i, q in enumerate(xs)
+                                            if q.endswith("Q1") and int(q[:4]) % 4 == 0],
                         "y": [y0, y1], "clip": True,
                         "bands": [{"cls": "ch-band--inner", "segments": band_segments(lo, hi)}],
                         "lines": [{"cls": "ch-line--accent",
@@ -509,7 +534,7 @@ def charts(data: dict) -> dict:
                         "offscale": [{"quarter": xs[i], "value": round(med[i], 1)} for i in off],
                         "unit": "%", "zero": key == "gap",
                         "aria": ("Output gap" if key == "gap" else "Potential growth")
-                        + " with a 68% credible band, 2016 to the nowcast quarter."}
+                        + f" with a 68% credible band, {hist[0]['quarter'][:4]} to the nowcast quarter."}
     # 5. accuracy through the quarter
     acc = data["accuracy"]
     xs = [f"{a['days_to_publication']}" for a in acc]
@@ -578,12 +603,18 @@ def build(run: Path, uc_path: Path | None, window_days: int) -> dict:
         return "reference" if m in REFERENCE else "challenger"
 
     models = []
-    for m in sorted(ids, key=lambda m: (ROLE_ORDER[role(m)], ids.index(m))):
+    def family(m):
+        if m not in FAMILY:
+            raise SystemExit(f"model {m!r} has no family in products/site_export.py:FAMILY")
+        return FAMILY[m]
+
+    for m in sorted(ids, key=lambda m: (FAMILY_ORDER[family(m)], ROLE_ORDER[role(m)],
+                                        ids.index(m))):
         s = summ.loc[m] if m in summ.index else None
         kind, desc = MODEL_INFO.get(m, ("Model", ""))
         models.append({
             "id": m, "name": DISPLAY.get(m, m), "type": kind, "description": desc,
-            "role": role(m),
+            "role": role(m), "family": family(m),
             "nowcast": _r(off["value"] if m == COMBO else last.get(m)),
             "weight": _r(weights_now.get(m, 0.0)) if role(m) == "member" else None,
             "in_ensemble": role(m) in ("headline", "member"),
@@ -611,6 +642,7 @@ def build(run: Path, uc_path: Path | None, window_days: int) -> dict:
         "fan": fan,
         "clock": information_clock(quarter, as_of, delays),
         "models": models,
+        "families": [dict(f, n=sum(m["family"] == f["id"] for m in models)) for f in FAMILIES],
         "accuracy": accuracy_by_day(nc, as_of, [m["id"] for m in models]),
         "record": live_record(gdp),
         "history": [{"quarter": q_label(ix), "gdp_yoy": _r(v, 2)} for ix, v in hist.items()],

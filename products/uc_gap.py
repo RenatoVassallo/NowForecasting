@@ -78,7 +78,7 @@ def _b(x):
     return {k: float(v) for k, v in bands(x).items()}
 
 
-def estimate(y, row, draws=10000, nowcast_draws=40, hist=64, realtime=16, rt_draws=4000):
+def estimate(y, row, draws=10000, nowcast_draws=40, since="2000Q1", realtime=16, rt_draws=4000):
     per = y.index.to_period("Q")
     last = per[-1]
     mode, sl, sr = float(row["value"]), float(row["sigma_left"]), float(row["sigma_right"])
@@ -106,7 +106,7 @@ def estimate(y, row, draws=10000, nowcast_draws=40, hist=64, realtime=16, rt_dra
     gap_q, pot_q, gap_anch = map(np.concatenate, (gap_q, pot_q, gap_anch))
 
     # history
-    n_h = min(hist, len(y))
+    n_h = int((per >= pd.Period(since, freq="Q")).sum())
     hb_gap, hb_pot = bands(cycle[:, -n_h:]), bands(pot_yoy[:, -n_h:])
     pos = {ix: k for k, ix in enumerate(y.index)}
     hist_rows = []
@@ -159,7 +159,7 @@ def main(argv=None):
     p.add_argument("--sa", default=str(SA), help="quarterly SA parquet (column pbiq)")
     p.add_argument("--draws", type=int, default=10000)
     p.add_argument("--nowcast-draws", type=int, default=40)
-    p.add_argument("--hist", type=int, default=64, help="quarters of history to export")
+    p.add_argument("--since", default="2000Q1", help="first quarter of the exported history")
     p.add_argument("--realtime", type=int, default=16, help="real-time end points")
     p.add_argument("--rt-draws", type=int, default=4000)
     p.add_argument("--out", default=None, help="default: output/uc/<as_of>.json")
@@ -168,7 +168,7 @@ def main(argv=None):
     run = (RUNS / a.run).resolve()
     row = pd.read_csv(run / "peru_nowcast_official.csv").iloc[0]
     y = load_y(a.sa)
-    out = estimate(y, row, a.draws, a.nowcast_draws, a.hist, a.realtime, a.rt_draws)
+    out = estimate(y, row, a.draws, a.nowcast_draws, a.since, a.realtime, a.rt_draws)
     out["run_id"] = run.name
 
     path = Path(a.out) if a.out else OUT / f"{out['nowcast']['as_of'] or run.name}.json"
