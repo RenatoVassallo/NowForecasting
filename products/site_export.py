@@ -62,10 +62,23 @@ MODEL_INFO = {
                                       "dynamics; recombined with sector shares. In 2026 the "
                                       "flash has run ahead of GDP: it over-predicted all three "
                                       "quarters, by 0.6 to 0.8 pp just before publication."),
+    "DFM (m/m)": ("Dynamic factor model", "Three factors (global, hard data, surveys) behind "
+                  "monthly GDP, the INEI flash, imports, public investment, US industry and "
+                  "five business surveys, in month-on-month terms; monthly levels are averaged "
+                  "to the quarter. Seasonal factors re-estimated with each release. Strongest "
+                  "early in the quarter."),
+    "BVAR (monthly)": ("Bayesian VAR", "Nine monthly series in levels with a Minnesota prior "
+                       "and COVID volatility scaling; the missing months are forecast "
+                       "conditional on everything already released. Reads the INEI flash "
+                       "strongly. Seasonal factors re-estimated with each release."),
+    "Level carry": ("Trend carry", "Monthly GDP's missing months grow at their median pace of "
+                    "the last five years; the levels are averaged to the quarter. No model and "
+                    "no indicators: the early-quarter bar."),
 }
 DISPLAY = {"Adaptive-IC": "Adaptive ensemble", "Bridge(leaders)": "Bridge (leaders)",
            "P-MIDAS(leaders)": "P-MIDAS (leaders)", "Q-AR": "AR(1), quarterly",
            "RW": "Random walk", "M-AR": "AR, monthly GDP"}
+# the families' "pending" text shows only while a family has no model on the scoreboard
 # model families: how a model reads the economy (the table is grouped by family;
 # role, below, says what the model does on this page)
 FAMILIES = [
@@ -87,11 +100,12 @@ FAMILIES = [
 ]
 FAMILY = {"Adaptive-IC": "blend", "Bridge(leaders)": "signals", "P-MIDAS(leaders)": "signals",
           "Bridge (INEI flash, sectoral)": "signals", "Bridge (INEI flash)": "signals",
-          "RW": "memory", "Q-AR": "memory", "M-AR": "memory"}
+          "RW": "memory", "Q-AR": "memory", "M-AR": "memory", "Level carry": "memory",
+          "DFM (m/m)": "systems", "BVAR (monthly)": "systems"}
 FAMILY_ORDER = {f["id"]: k for k, f in enumerate(FAMILIES)}
 # within a family: headline, its members, challengers, references
 ROLE_ORDER = {"headline": 0, "member": 1, "challenger": 2, "reference": 3}
-REFERENCE = {"Q-AR", "M-AR"}      # benchmarks: scored, never candidates for the headline
+REFERENCE = {"Q-AR", "M-AR", "Level carry"}      # benchmarks: scored, never candidates for the headline
 SHORT = {"g_pbim_yoy": "Monthly GDP", "exp_sec3m": "Sector outlook (3m)",
          "exp_eco3m": "Economy outlook (3m)", "cem": "Cement"}
 
@@ -124,10 +138,13 @@ def info_bin(info: float, n_bins: int) -> int:
     return int(np.clip(np.digitize([info], np.linspace(0, 1, n_bins + 1)[1:-1]), 0, n_bins - 1)[0])
 
 
-def bin_sigmas(run: Path, off) -> dict:
+def bin_sigmas(run: Path, off):
     """Two-piece-normal scales per information bin, exactly as the official artifact
     fits them (pipeline/lib/nowcast_artifact.py:official_from): the bin's newest
-    real-time residual pool, MLE. Guarded against the published sigmas."""
+    real-time residual pool, MLE. Guarded against the published sigmas.
+
+    Returns ``(now, for_quarter)``: the live quarter's scales by bin, and a function
+    giving the scales a past quarter had in real time (its own pools)."""
     from forecast.fan_mc import fit_tpn_mle
     from nowcast.release_cycle import conditional_bands
 
@@ -138,21 +155,48 @@ def bin_sigmas(run: Path, off) -> dict:
                                  lookback_years=META.BANDS["lookback_years"],
                                  exclude_years=META.BANDS["exclude_years"],
                                  min_quarters=META.BANDS["min_quarters"], collect_pools=True)
-    out = {}
-    for b in range(nb):
-        cands = [(q, v) for (q, bb), v in pools.items() if bb == b]
-        if not cands:
-            continue
-        pool = np.asarray(max(cands, key=lambda t: t[0])[1], float)
-        fit = fit_tpn_mle(float(off["value"]) + pool)
-        out[b] = ((float(fit["sigma_left"]), float(fit["sigma_right"])) if fit is not None
-                  else (float(np.std(pool)),) * 2)
+    def for_quarter(quarter=None) -> dict:
+        out = {}
+        for b in range(nb):
+            cands = [(q, v) for (q, bb), v in pools.items()
+                     if bb == b and (quarter is None or q <= pd.Timestamp(quarter))]
+            if not cands:
+                continue
+            pool = np.asarray(max(cands, key=lambda t: t[0])[1], float)
+            fit = fit_tpn_mle(float(off["value"]) + pool)
+            out[b] = ((float(fit["sigma_left"]), float(fit["sigma_right"])) if fit is not None
+                      else (float(np.std(pool)),) * 2)
+        return out
+
+    out = for_quarter()
     b_now = int(off["information_bin"])
     sl, sr = out[b_now]
     if abs(sl - off["sigma_left"]) > 1e-3 or abs(sr - off["sigma_right"]) > 1e-3:
         raise SystemExit(f"bin {b_now} sigmas ({sl:.4f}, {sr:.4f}) do not reproduce the "
                          f"official ({off['sigma_left']}, {off['sigma_right']})")
-    return out
+    return out, for_quarter
+
+
+def previous_quarter(nc: pd.DataFrame, ref, sig_for, nb: int) -> dict | None:
+    """The last published quarter's whole cycle: the ensemble's real-time readings,
+    their 50/68 bands with the calibration of that time, and the outcome."""
+    q = pd.Timestamp(ref) - pd.DateOffset(months=3)
+    a = nc[(nc.model == COMBO) & (nc.ref_quarter == q)].sort_values("origin_date")
+    if a.empty or a.y_true.isna().all():
+        return None
+    sig = sig_for(q)
+    per = pd.Period(q, freq="Q")
+    pub = per.to_timestamp(how="end").normalize() + pd.Timedelta(days=GDP_DELAY_DAYS)
+    path = []
+    for _, r in a.iterrows():
+        b = info_bin(float(r.info_index), nb)
+        sl, sr = sig.get(b, sig[max(sig)])
+        path.append({"date": str(pd.Timestamp(r.origin_date).date()),
+                     "days_to_publication": int(r.days_to_publication),
+                     "value": _r(r.y_hat), "info_index": _r(r.info_index),
+                     "band": {k: _r(v) for k, v in bands_at(float(r.y_hat), sl, sr).items()}})
+    return {"quarter": str(per), "publication_date": str(pub.date()),
+            "outcome": _r(float(a.y_true.dropna().iloc[0]), 3), "path": path}
 
 
 def lead_profile(nc: pd.DataFrame, as_of) -> tuple[np.ndarray, np.ndarray]:
@@ -181,7 +225,7 @@ def fan_ahead(off, as_of, pub, nc) -> list[dict]:
     leads, rmse = lead_profile(nc, as_of)
     r_now = float(np.interp(off["days_to_publication"], leads, rmse))
     t0 = pd.Timestamp(as_of)
-    dates = list(pd.date_range(t0, pub, freq="7D"))
+    dates = list(pd.date_range(t0, pub, freq="D"))
     if dates[-1] != pub:
         dates.append(pub)
     out = []
@@ -448,51 +492,101 @@ def move_label(move) -> str:
 
 def charts(data: dict) -> dict:
     out = {}
-    # 1. the quarter's path to publication: the ensemble (step) with its real-time
-    #    50/68 bands, members as context, and the fan of where the nowcast can still
-    #    go between today and publication (opens to today's band; see fan_ahead)
-    path, fan = data["path"], data["fan"]
-    days = [p["date"] for p in path] + [f["date"] for f in fan[1:]]
-    xs = [pd.Timestamp(d).strftime("%-d %b") for d in days]
-    nP, now = len(path), len(path) - 1
-    pad = [None] * (len(days) - nP)
-    lines = [{"cls": "ch-line--accent", "label": "Adaptive ensemble", "step": True,
-              "segments": segments([p["value"] for p in path] + pad)}]
+    # 1. the last two cycles in sequence: the last published quarter whole (greys,
+    #    ending at its outcome), then the current one (colour: real-time 50/68 bands
+    #    to today, then the fan of where the nowcast can still go). Each cycle spans
+    #    120 days before its own publication; a short gap separates them, since in
+    #    calendar time they overlap by about four weeks.
+    path, fan, prev = data["path"], data["fan"], data.get("previous")
+    D, GAP = 120, 14
+    pub = pd.Timestamp(data["nowcast"]["publication_date"])
+    off_cur = (D + 1 + GAP) if prev else 0
+    n = off_cur + D + 1
+    day = lambda d: (pd.Timestamp(d) - pub).days          # days to publication, <= 0
+    ix = lambda dtp, off=off_cur: off + D + int(dtp)
+
+    def dense(points, off, until=None):
+        """Step-fill [(dtp, value)] onto the grid from the first point to ``until``."""
+        out = [None] * n
+        pts = sorted((ix(t, off), v) for t, v in points if t >= -D)
+        if not pts:
+            return out
+        end = ix(until, off) if until is not None else pts[-1][0]
+        k = 0
+        for i in range(pts[0][0], end + 1):
+            while k + 1 < len(pts) and pts[k + 1][0] <= i:
+                k += 1
+            out[i] = pts[k][1]
+        return out
+
+    x, tip = [""] * n, [""] * n
+    qcur = data["nowcast"]["quarter"]
+    for t in range(-D, 1):
+        d = pub + pd.Timedelta(days=t)
+        x[ix(t)] = f"{d:%-d %b}"
+        tip[ix(t)] = f"{qcur} · {d:%-d %b %Y} · " + (f"{-t} days before GDP" if t else "GDP out")
+    lines, bands, points, ticks, vlines = [], [], [], [], []
+    if prev:
+        ppub = pd.Timestamp(prev["publication_date"])
+        for t in range(-D, 1):
+            d = ppub + pd.Timedelta(days=t)
+            x[ix(t, 0)] = f"{d:%-d %b}"
+            tip[ix(t, 0)] = f"{prev['quarter']} · {d:%-d %b %Y} · " + \
+                (f"{-t} days before GDP" if t else "GDP out")
+        pp = prev["path"]
+        pv = lambda f: dense([(p["days_to_publication"], f(p)) for p in pp], 0, until=-1)
+        bands += [{"cls": "ch-band--prev68", "label": f"{prev['quarter']}: 68% band",
+                   "step": True, "segments": band_segments(pv(lambda p: p["band"]["lo68"]),
+                                                           pv(lambda p: p["band"]["hi68"]))},
+                  {"cls": "ch-band--prev50", "label": f"{prev['quarter']}: 50% band",
+                   "step": True, "segments": band_segments(pv(lambda p: p["band"]["lo50"]),
+                                                           pv(lambda p: p["band"]["hi50"]))}]
+        lines.append({"cls": "ch-line--prev", "label": f"{prev['quarter']} ensemble",
+                      "segments": segments(pv(lambda p: p["value"]))})
+        last = next(p["value"] for p in reversed(pp) if p["value"] is not None)
+        points.append({"i": ix(0, 0), "y": prev["outcome"], "cls": "series__point--prev",
+                       "lcls": "ch-label--prev",          # label on the side away from the line
+                       "dy": 1.3 if last >= prev["outcome"] else -1.1,
+                       "text": f"{prev['quarter']} out {prev['outcome']:.2f}"})
+        ticks += [ix(-D, 0), ix(-60, 0), ix(0, 0)]
+        vlines.append({"i": ix(0, 0), "text": f"{prev['quarter']} out"})
+    now_dtp = day(path[-1]["date"])
+    cur = lambda f: dense([(day(p["date"]), f(p)) for p in path], off_cur)
+    bands += [{"cls": "ch-band--rt68", "label": "68% band", "segments": band_segments(
+                  cur(lambda p: p["band"]["lo68"]), cur(lambda p: p["band"]["hi68"]))},
+              {"cls": "ch-band--rt50", "label": "50% band", "segments": band_segments(
+                  cur(lambda p: p["band"]["lo50"]), cur(lambda p: p["band"]["hi50"]))}]
+    fz = {ix(f["days_to_publication"]): f for f in fan}
+    fget = lambda k: [fz[i][k] if i in fz else None for i in range(n)]
+    bands += [{"cls": "ch-band--fan68", "label": "68% range of the nowcast",
+               "segments": band_segments(fget("lo68"), fget("hi68"))},
+              {"cls": "ch-band--fan50", "label": "50% range of the nowcast",
+               "segments": band_segments(fget("lo50"), fget("hi50"))}]
     for m, cls in (("P-MIDAS(leaders)", "ch-line--context"), ("Bridge(leaders)", "ch-line--ink"),
                    ("RW", "ch-line--muted")):
-        seg = segments([p["members"].get(m) for p in path] + pad)
+        seg = segments(dense([(day(p["date"]), p["members"].get(m)) for p in path
+                              if p["members"].get(m) is not None], off_cur))
         if seg:                      # a silent model (no value yet) stays out of chart and legend
-            lines.append({"cls": cls, "label": DISPLAY[m], "step": True, "segments": seg})
+            lines.append({"cls": cls, "label": DISPLAY[m], "segments": seg})
+    lines.append({"cls": "ch-line--accent", "label": f"{qcur} ensemble",
+                  "segments": segments(cur(lambda p: p["value"]))})
     lines.append({"cls": "ch-line--proj", "label": "Today's nowcast, carried ahead",
-                  "segments": segments([None] * now + [path[-1]["value"]] * (len(days) - now))})
-    rt = [p["band"] for p in path]
-    fa = [None] * now + fan
-    get = lambda rows, k: [r[k] if r is not None else None for r in rows]
-    bands = [
-        {"cls": "ch-band--rt68", "label": "68% band", "step": True, "segments": band_segments(
-            get(rt, "lo68") + pad, get(rt, "hi68") + pad)},
-        {"cls": "ch-band--rt50", "label": "50% band", "step": True, "segments": band_segments(
-            get(rt, "lo50") + pad, get(rt, "hi50") + pad)},
-        {"cls": "ch-band--fan68", "label": "68% range of the nowcast", "segments": band_segments(
-            get(fa, "lo68"), get(fa, "hi68"))},
-        {"cls": "ch-band--fan50", "label": "50% range of the nowcast", "segments": band_segments(
-            get(fa, "lo50"), get(fa, "hi50"))}]
-    idx = {p["date"]: i for i, p in enumerate(path)}
-    notes = [{"i": idx[m["to"]], "y": m["after"], "n": m["n"], "text": move_label(m)}
-             for m in data["ledger"] if m["to"] in idx]
-    allv = ([p["value"] for p in path] + [v for p in path for v in p["members"].values()
-                                          if v is not None]
-            + get(rt, "lo68") + get(rt, "hi68") + get(fan, "lo68") + get(fan, "hi68"))
-    ticks = sorted(set(list(range(0, len(xs) - 1, max(1, len(xs) // 7))) + [now, len(xs) - 1]))
-    ticks = [t for t in ticks if t in (now, len(xs) - 1) or min(abs(t - now), abs(t - len(xs) + 1)) > 1]
-    out["path"] = {"x": xs, "xticks": ticks, "y": yrange(allv, step=0.5), "lines": lines,
-                   "bands": bands, "notes": notes,
-                   "vlines": [{"i": now, "text": "today"},
-                              {"i": len(xs) - 1, "text": "GDP out"}],
-                   "unit": "%", "aria": "Weekly path of the nowcast of GDP growth "
-                   f"for {data['nowcast']['quarter']} with real-time 50% and 68% bands, "
-                   "member models, and the range the nowcast can still move through "
-                   "until GDP is published."}
+                  "segments": segments([path[-1]["value"] if ix(now_dtp) <= i else None
+                                        for i in range(n)])})
+    notes = [{"i": ix(day(m["to"])), "y": m["after"], "n": m["n"], "text": move_label(m)}
+             for m in data["ledger"] if day(m["to"]) >= -D]
+    ticks += ([] if prev else [ix(-D)]) + [ix(-60), ix(0)]   # the gap is too narrow for two labels
+    vlines += [{"i": ix(now_dtp), "text": "today"}, {"i": ix(0), "text": f"{qcur} out"}]
+    allv = [v for ln in lines for sg in ln["segments"] for _, v in sg] + \
+           [v for bd in bands for sg in bd["segments"] for _, lo_, hi_ in sg for v in (lo_, hi_)] + \
+           [p["y"] for p in points]
+    out["path"] = {"x": x, "xtip": tip, "xticks": ticks, "y": yrange(allv, step=0.5),
+                   "lines": lines, "bands": bands, "notes": notes, "points": points,
+                   "vlines": vlines, "unit": "%",
+                   "aria": (f"The whole {prev['quarter']} nowcast cycle and its outcome, then "
+                            if prev else "") + f"the {qcur} nowcast so far with real-time 50% "
+                   "and 68% bands, member models and the range the nowcast can still move "
+                   "through until GDP is published."}
     # 2. GDP growth: recent quarters and the nowcast with its 68% band
     hist = data["history"][-12:]
     n = data["nowcast"]
@@ -540,7 +634,9 @@ def charts(data: dict) -> dict:
     xs = [f"{a['days_to_publication']}" for a in acc]
     lines = []
     stroke = {"Adaptive-IC": "ch-line--accent", "Bridge(leaders)": "ch-line--ink",
-              "P-MIDAS(leaders)": "ch-line--context", "RW": "ch-line--muted"}
+              "P-MIDAS(leaders)": "ch-line--context", "RW": "ch-line--muted",
+              "DFM (m/m)": "ch-line--alt2", "BVAR (monthly)": "ch-line--alt3",
+              "Level carry": "ch-line--ref2"}
     shown = [m for m in data["models"] if m["id"] != "Q-AR"]          # Q-AR adds clutter, not news
     for m in sorted(shown, key=lambda m: m["id"] == COMBO):            # headline drawn last, on top
         seg = segments([a.get(m["id"]) for a in acc])
@@ -580,7 +676,7 @@ def build(run: Path, uc_path: Path | None, window_days: int) -> dict:
         raise SystemExit(f"weight reconstruction off by {recon_err:.3f}pp: refusing to "
                          "publish a decomposition that does not add up")
     # real-time 50/68 bands along the path: each reading with its own bin's scales
-    sig = bin_sigmas(run, off)
+    sig, sig_for = bin_sigmas(run, off)
     for p in path:
         sl, sr = sig[info_bin(p["info_index"], META.ADAPTIVE["n_bins"])]
         p["band"] = {k: _r(v) for k, v in bands_at(p["value"], sl, sr).items()}
@@ -588,6 +684,7 @@ def build(run: Path, uc_path: Path | None, window_days: int) -> dict:
     if abs(b_now["lo68"] - lo) > 1e-2 or abs(b_now["hi68"] - hi) > 1e-2:
         raise SystemExit("path band at today does not match the official 68% band")
     fan = fan_ahead(off, as_of, pub, nc)
+    prev = previous_quarter(nc, ref, sig_for, META.ADAPTIVE["n_bins"])
 
     weights_now = parse_pairs(off.get("weights_realized"))
     last = path[-1]["members"]
@@ -640,6 +737,7 @@ def build(run: Path, uc_path: Path | None, window_days: int) -> dict:
         "ledger": ledger(path, delays),
         "path": path,
         "fan": fan,
+        "previous": prev,
         "clock": information_clock(quarter, as_of, delays),
         "models": models,
         "families": [dict(f, n=sum(m["family"] == f["id"] for m in models)) for f in FAMILIES],
