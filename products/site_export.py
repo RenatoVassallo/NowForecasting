@@ -257,8 +257,8 @@ MODEL_INFO = {
         "Adaptive-IC": ("Combinación", "Combina los modelos con pesos aprendidos de sus "
                         "errores pasados en el mismo punto del trimestre."),
         "Ensemble": ("Promedio simple", "Media simple del modelo de factores dinámicos, el "
-                     "VAR bayesiano mensual y la ecuación puente sectorial con el flash del INEI."),
-        "Bridge(leaders)": ("Ecuación puente", "PBI sobre el promedio trimestral del PBI "
+                     "VAR bayesiano mensual y la ecuación Bridge sectorial con el flash del INEI."),
+        "Bridge(leaders)": ("Ecuación Bridge", "PBI sobre el promedio trimestral del PBI "
                             "mensual, las expectativas empresariales y el cemento. Opera desde "
                             "que se publica el primer mes del PBI mensual."),
         "P-MIDAS(leaders)": ("Frecuencia mixta (MIDAS)", "Una regresión de muestreo de datos "
@@ -270,7 +270,7 @@ MODEL_INFO = {
         "M-AR": ("Autorregresivo mensual", "Proyecta los meses faltantes del PBI mensual a "
                  "partir de su propio pasado y los promedia al trimestre. Referencia sin "
                  "indicadores."),
-        "Bridge (INEI flash, sectoral)": ("Puente con flash, por sectores", "PBI no primario a "
+        "Bridge (INEI flash, sectoral)": ("Bridge con flash, por sectores", "PBI no primario a "
                                           "partir de las lecturas tempranas de electricidad y "
                                           "cemento del INEI, disponibles unas tres semanas "
                                           "antes del PBI mensual; PBI primario a partir de su "
@@ -303,10 +303,10 @@ DISPLAY = {
            "Bridge (INEI flash)": "Bridge (INEI flash)", "DFM (m/m)": "DFM (m/m)",
            "BVAR (monthly)": "BVAR (monthly)", "Level carry": "Level carry"},
     "es": {"Adaptive-IC": "Combinación adaptativa", "Ensemble": "Combinación",
-           "Bridge(leaders)": "Puente (adelantados)", "P-MIDAS(leaders)": "P-MIDAS (adelantados)",
+           "Bridge(leaders)": "Bridge (adelantados)", "P-MIDAS(leaders)": "P-MIDAS (adelantados)",
            "Q-AR": "AR(1), trimestral", "RW": "Caminata aleatoria", "M-AR": "AR, PBI mensual",
-           "Bridge (INEI flash, sectoral)": "Puente (flash INEI, sectorial)",
-           "Bridge (INEI flash)": "Puente (flash INEI)", "DFM (m/m)": "DFM (m/m)",
+           "Bridge (INEI flash, sectoral)": "Bridge (flash INEI, sectorial)",
+           "Bridge (INEI flash)": "Bridge (flash INEI)", "DFM (m/m)": "DFM (m/m)",
            "BVAR (monthly)": "BVAR (mensual)", "Level carry": "Arrastre de tendencia"},
 }
 # table order: the headline, its members, challengers, references
@@ -1346,9 +1346,10 @@ def build(run: Path, uc_path: Path | None, window_days: int,
     gap = json.loads(Path(uc_path).read_text()) if uc_path is not None else None
     annual = annual_growth(gdp, quarter, float(off["value"]), vfan)
     annual_next = annual_growth(gdp, quarter, float(off["value"]), vfan, year=quarter.year + 1)
-    # a year that needs the forecast is the model's projection: it carries the fan's band
+    # both years carry the band of the fan's draws summed into the year: the target
+    # year's from the nowcast (and any forecast quarter), the next year's from the forecast
     for an in (annual, annual_next):
-        if an is not None and an["forecast"] and SCENARIO is not None:
+        if an is not None and SCENARIO is not None:
             band = annual_band(SCENARIO, an["year"])
             if band is not None:
                 an["band"] = band
@@ -1635,7 +1636,7 @@ def write_bulletin(data: dict, site: Path, lang: str = "en") -> Path:
                   pot2=m1(g.get("potential_2y", g["potential_yoy"])["median"]))]
         sections.append({"id": "gap", "h": tx(lang, "b_gap_h"), "items": gap})
     nxt = [tx(lang, "b_next_item", label=r["label"], period=r["period"],
-              date=fdate(r["date"], lang, "day_long")) for r in data["clock"]["upcoming"][:3]]
+              date="~" + fdate(r["date"], lang, "day_long")) for r in data["clock"]["upcoming"][:3]]
     # no date for the next bulletin: the site promises a rhythm, not a day (owner, 2026-12-05)
     if nxt:
         sections.append({"id": "next", "h": tx(lang, "b_next_h"), "items": nxt})
@@ -1712,7 +1713,7 @@ def social_post(data: dict, lang: str = "en") -> str:
     an = card_annual(data)
     url = f"{SITE_URL}/{'es/' if es else ''}nowcast/bulletins/{data['as_of']}/"
     low = lambda t: t[0].lower() + t[1:] if es and len(t) > 1 and t[1].islower() else t   # noqa: E731  ("PBI", "EE.UU." stay)
-    nxt = ", ".join(f"{low(r['label'])} ({fdate(r['date'], lang, 'day')})"
+    nxt = ", ".join(f"{low(r['label'])} (~{fdate(r['date'], lang, 'day')})"
                     for r in data["clock"]["upcoming"][:3])
     if es:
         lines = [f"Nowcast del PBI de Perú para {n['quarter']}: {num(n['value'], lang)}% interanual "

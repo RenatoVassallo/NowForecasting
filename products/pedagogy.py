@@ -28,9 +28,9 @@ from products.brand import FC, INK, NOW, RULE, SERIF, _serif, _wrap, explainer, 
 
 GREY = "#8C8C8C"
 MEMBERS = [("Ensemble", {"es": "Combinación", "en": "Combination"}),
-           ("DFM (m/m)", {"es": "Factores dinámicos", "en": "Dynamic factors"}),
+           ("DFM (m/m)", {"es": "DFM (factores dinámicos)", "en": "DFM (dynamic factors)"}),
            ("BVAR (monthly)", {"es": "BVAR mensual", "en": "Monthly BVAR"}),
-           ("Bridge (INEI flash, sectoral)", {"es": "Puente (avance INEI)", "en": "Bridge (INEI flash)"}),
+           ("Bridge (INEI flash, sectoral)", {"es": "Bridge (avance INEI)", "en": "Bridge (INEI flash)"}),
            ("M-AR", {"es": "AR mensual", "en": "Monthly AR"}),
            ("RW", {"es": "Caminata aleatoria", "en": "Random walk"})]
 SERIES = "Método"
@@ -136,10 +136,10 @@ COMBINATION = [  # methodology note, Section "Evaluation", Combination (RMSE ove
     ("cls", 0.833, {"es": "Mínimos cuadrados restringidos", "en": "Constrained least squares"}),
     ("imse", 0.847, {"es": "Inverso del ECM", "en": "Inverse MSE"}),
     ("ew5", 0.849, {"es": "Promedio simple, 5 modelos", "en": "Equal weights, 5 models"}),
-    ("dfm", 0.88, {"es": "Solo factores dinámicos", "en": "Dynamic factors alone"}),
+    ("dfm", 0.88, {"es": "Solo DFM", "en": "DFM alone"}),
     ("best", 0.942, {"es": "El mejor del pasado", "en": "Past best"}),
     ("bvar", 0.95, {"es": "Solo BVAR mensual", "en": "Monthly BVAR alone"}),
-    ("bridge", 1.11, {"es": "Solo puente", "en": "Bridge alone"}),
+    ("bridge", 1.11, {"es": "Solo Bridge", "en": "Bridge alone"}),
 ]
 
 
@@ -241,14 +241,14 @@ def p_bridge(out, data, lang):
     b = {r["days_to_publication"]: r["Bridge (INEI flash, sectoral)"] for r in acc}
     f = _dec(lang)
     T = {"es": dict(
-        title="La ecuación puente: el modelo más simple del ensamble",
+        title="El modelo Bridge: el más simple del ensamble",
         chart="Error del nowcast por días para la publicación (back-test, RMSE)",
         points=["Una regresión que traduce dos indicadores tempranos del INEI, electricidad y cemento, "
                 "al crecimiento del PBI no primario.",
                 f"Lejos de la publicación, sin avance disponible, es el peor miembro ({f(b[120])} p.p.).",
                 f"Cuando llega el avance del INEI, alcanza a los demás ({f(b[15])} p.p. a 15 días) y su "
                 "lectura es directa: si fue la electricidad o el cemento."],
-        note="Notas: pseudo tiempo real, últimos diez años sin 2020 y 2021. En rojo, el puente; en azul, la combinación."),
+        note="Notas: pseudo tiempo real, últimos diez años sin 2020 y 2021. En rojo, el Bridge; en azul, la combinación."),
         "en": dict(
         title="The bridge equation: the simplest model in the ensemble",
         chart="Nowcast error by days to the GDP release (back-test, RMSE)",
@@ -258,7 +258,7 @@ def p_bridge(out, data, lang):
                 f"Once the INEI flash arrives it catches up ({f(b[15])} pp 15 days out) and reads directly: "
                 "electricity or cement."],
         note="Notes: pseudo real time, last ten years without 2020 and 2021. Red: the bridge; blue: the combination.")}[lang]
-    return piece(out, 2, "puente", T["title"], T["chart"],
+    return piece(out, 2, "bridge", T["title"], T["chart"],
                  lambda ax: draw_rmse(ax, data, lang, "Bridge (INEI flash, sectoral)"), T["points"], T["note"], lang)
 
 
@@ -267,12 +267,12 @@ def p_dfm(out, data, lang):
     d = {r["days_to_publication"]: r["DFM (m/m)"] for r in acc}
     f = _dec(lang)
     T = {"es": dict(
-        title="El modelo de factores dinámicos: muchas series, pocas fuerzas comunes",
+        title="El DFM: muchas series, pocas fuerzas comunes",
         chart="Error del nowcast por días para la publicación (back-test, RMSE)",
         points=["Resume trece indicadores mensuales en un factor global y uno por bloque (datos duros, encuestas).",
                 "El filtro de Kalman maneja el borde irregular: cada serie entra cuando llega.",
                 f"Es el mejor miembro lejos de la publicación ({f(d[120])} p.p. a 120 días)."],
-        note="Notas: pseudo tiempo real, últimos diez años sin 2020 y 2021. En rojo, el modelo de factores; en azul, la combinación."),
+        note="Notas: pseudo tiempo real, últimos diez años sin 2020 y 2021. En rojo, el DFM; en azul, la combinación."),
         "en": dict(
         title="The dynamic factor model: many series, few common forces",
         chart="Nowcast error by days to the GDP release (back-test, RMSE)",
@@ -280,7 +280,7 @@ def p_dfm(out, data, lang):
                 "The Kalman filter handles the jagged edge: each series enters when it arrives.",
                 f"It is the best member far from the release ({f(d[120])} pp 120 days out)."],
         note="Notes: pseudo real time, last ten years without 2020 and 2021. Red: the factor model; blue: the combination.")}[lang]
-    return piece(out, 3, "factores", T["title"], T["chart"], lambda ax: draw_rmse(ax, data, lang, "DFM (m/m)"),
+    return piece(out, 3, "dfm", T["title"], T["chart"], lambda ax: draw_rmse(ax, data, lang, "DFM (m/m)"),
                  T["points"], T["note"], lang)
 
 
@@ -313,7 +313,7 @@ def p_combination(out, data, lang):
         title="¿Por qué promediar tres modelos en lugar de elegir el mejor?",
         chart="Error del nowcast según la regla de combinación (back-test, RMSE)",
         points=["Ningún modelo es el mejor en todo el trimestre: el líder cambia según la información disponible.",
-                "El promedio simple de los tres tiene menor error que cada uno, aunque frente al de factores la "
+                "El promedio simple de los tres tiene menor error que cada uno, aunque frente al DFM la "
                 "diferencia no es estadísticamente significativa.",
                 "Los pesos estimados con errores pasados no mejoran al promedio simple: el «enigma de la "
                 "combinación de pronósticos»."],
@@ -332,9 +332,9 @@ def p_combination(out, data, lang):
 
 def p_fan(out, data, lang):
     T = {"es": dict(
-        title="Un abanico honesto: ¿se cumplen las bandas que publicamos?",
+        title="Un fan chart honesto: ¿se cumplen las bandas que publicamos?",
         chart="Cobertura de las bandas del nowcast: prometida y observada",
-        points=["El Banco de Inglaterra publicó su primer abanico, de inflación, en febrero de 1996; el del PBI llegó en 1997.",
+        points=["El Banco de Inglaterra publicó su primer fan chart, de inflación, en febrero de 1996; el del PBI llegó en 1997.",
                 "Nuestras bandas salen de los errores pasados del propio nowcast, con la misma información disponible.",
                 "En el back-test, las bandas al 30, 60 y 90% contuvieron el dato en el 33, 64 y 91% de los casos."],
         note="Notas: 225 fechas de corte en 25 trimestres, 2018 a 2026 sin 2020 y 2021. Fuente: nota metodológica."),
@@ -345,7 +345,7 @@ def p_fan(out, data, lang):
                 "Our bands come from the nowcast's own past errors at the same information state.",
                 "In the back-test the 30, 60 and 90% bands held the outcome in 33, 64 and 91% of cases."],
         note="Notes: 225 origins in 25 quarters, 2018 to 2026 without 2020 and 2021. Source: methodology note.")}[lang]
-    return piece(out, 4, "abanico", T["title"], T["chart"], lambda ax: draw_coverage(ax, data, lang),
+    return piece(out, 4, "fanchart", T["title"], T["chart"], lambda ax: draw_coverage(ax, data, lang),
                  T["points"], T["note"], lang)
 
 
@@ -487,7 +487,7 @@ def d_bridge(out, data, lang="es"):
     f = _dec("es")
     B = "Bridge (INEI flash, sectoral)"
     pages = [
-        dict(cover=("La ecuación puente",
+        dict(cover=("El modelo Bridge",
                     "El modelo más simple del ensamble, y por qué sigue en él")),
         dict(heading="El problema: el PBI llega tarde",
              blocks=[("text", [
@@ -496,16 +496,16 @@ def d_bridge(out, data, lang="es"):
                  "El INEI publica la producción de electricidad y el consumo de cemento de cada mes "
                  "unas dos semanas antes que el PBI mensual de ese mes.",
                  "La pregunta es cómo traducir esos dos indicadores en una estimación del PBI. La "
-                 "respuesta más directa es una regresión: un «puente» entre el indicador temprano y "
-                 "la variable que llega tarde."])]),
+                 "respuesta más directa es una regresión que tiende un puente (de ahí «bridge») "
+                 "entre el indicador temprano y la variable que llega tarde."])]),
         dict(heading="De dónde viene",
              blocks=[("text", [
                  "Klein y Sojo (1989) ya combinaban datos mensuales y trimestrales en modelos "
                  "macroeconométricos.",
                  "El Tesoro de EE.UU. seguía el PBI en tiempo real con un sistema de muchas "
-                 "ecuaciones puente (Kitchen y Monaco, 2003). En la zona euro, Baffigi, Golinelli y "
+                 "ecuaciones bridge (Kitchen y Monaco, 2003). En la zona euro, Baffigi, Golinelli y "
                  "Parigi (2004) mostraron que superaban a los modelos de referencia.",
-                 "El GDPNow de la Fed de Atlanta, público desde 2014, combina ecuaciones puente con "
+                 "El GDPNow de la Fed de Atlanta, público desde 2014, combina ecuaciones bridge con "
                  "un modelo de factores.",
                  "En el BCRP, Winkelried (2012) estudió cómo predecir agregados trimestrales con "
                  "indicadores mensuales."])],
@@ -538,17 +538,17 @@ def d_bridge(out, data, lang="es"):
                  "Cuando la estimación cambia, se sabe qué indicador la movió.",
                  "Solo no es el mejor, pero el promedio de los tres modelos tiene menor error que "
                  "cualquiera de ellos por separado.",
-                 "Próximo: el modelo de factores dinámicos."])],
+                 "Próximo: el DFM, el modelo de factores dinámicos."])],
              note="Fuentes: BCRP, INEI; nota metodológica de NowForecasting."),
     ]
-    return carousel(out, 2, "puente", pages, "es")
+    return carousel(out, 2, "bridge", pages, "es")
 
 
-DOCS = {"puente": d_bridge}
+DOCS = {"bridge": d_bridge}
 
 
-PIECES = {"nowcasting": p_nowcasting, "puente": p_bridge, "factores": p_dfm, "bvar": p_bvar,
-          "combinacion": p_combination, "abanico": p_fan, "brecha": p_gap}
+PIECES = {"nowcasting": p_nowcasting, "bridge": p_bridge, "dfm": p_dfm, "bvar": p_bvar,
+          "combinacion": p_combination, "fanchart": p_fan, "brecha": p_gap}
 
 
 def main(argv=None):

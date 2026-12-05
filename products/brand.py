@@ -333,7 +333,7 @@ def write_card(out: Path, data: dict, lang: str = "en", name: str | None = None)
     if an:
         rows.append((T["gdp"].format(y=an["year"]), f(an["value"])))
     rows.append((T["info"], f"{round(100 * n['information_index'])}%"))
-    rows.append((T["pub"], _date(n["publication_date"], lang, short=True)))
+    rows.append((T["pub"], "~" + _date(n["publication_date"], lang, short=True)))
     tx0, tx1, ty = X(812), X(W - 56), 470
     step = 38
     fig.add_artist(plt.Line2D([tx0, tx1], [Y(ty + 26), Y(ty + 26)], color=RULE, lw=1.1))
