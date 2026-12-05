@@ -203,3 +203,20 @@ console.log(JSON.stringify({{mu: Array.from(r.mu), sd: Array.from(r.sd), d2: Arr
     assert np.abs(np.asarray(out["mu"]).reshape(mu.shape) - mu).max() < 1e-9
     assert np.abs(np.asarray(out["sd"]).reshape(sd.shape) - sd).max() < 1e-9
     assert np.abs(np.asarray(out["d2"]) - d2).max() < 1e-9 and out["q"] == 1
+
+
+def test_combination_sd_matches_cell_sd_and_simulation():
+    p = _payload(D=30)
+    eng = sb.Engine(p)
+    mu, sd, _ = eng.moments()
+    a = np.zeros((eng.D, eng.H * eng.n))
+    a[:, eng.cell(2, "y")] = 1.0
+    assert np.allclose(eng.combination_sd(a), sd[:, eng.cell(2, "y")])
+    # a sum across horizons: its sd carries the covariance the cells' sds ignore
+    a[:, eng.cell(3, "y")] = 1.0
+    a[:, eng.cell(4, "a")] = 0.5
+    rng = np.random.default_rng(3)
+    sims = np.stack([eng.solve(z=rng.standard_normal((eng.D, eng.H * eng.n)))[0].reshape(eng.D, -1)
+                     for _ in range(4000)])                          # (R, D, H*n)
+    emp = np.einsum("rdi,di->rd", sims, a).std(axis=0)
+    assert np.abs(emp / eng.combination_sd(a) - 1).max() < 0.08

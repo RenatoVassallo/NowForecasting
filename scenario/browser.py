@@ -220,6 +220,19 @@ class Engine:
         d2 = np.einsum("dq,dq->d", y0[:, k0:, 0], y0[:, k0:, 0])
         return mu, sd, d2
 
+    def combination_sd(self, a: np.ndarray, user: dict | None = None) -> np.ndarray:
+        """Per-draw conditional sd of the linear combination ``a . y`` of the cells,
+        ``a`` (D, H*n) (its weights may differ by draw): sqrt(a'Sa - b'K^-1 b), with
+        K the conditioned cells' covariance and b = S[C, :] a. The conditional mean
+        is ``(a * mu).sum(1)`` with ``mu`` from :meth:`moments`."""
+        cells, _, _ = self._conditions(user)
+        C = np.asarray(cells)
+        Sa = np.einsum("dij,dj->di", self.S, a)
+        L = np.linalg.cholesky(self.S[:, C][:, :, C])
+        y = np.linalg.solve(L, Sa[:, C][..., None])[..., 0]
+        var = np.einsum("di,di->d", a, Sa) - np.einsum("dq,dq->d", y, y)
+        return np.sqrt(np.clip(var, 0.0, None))
+
     def quantiles(self, mu: np.ndarray, sd: np.ndarray, v: str, qs: dict) -> dict:
         """Mixture quantiles of variable ``v`` at h = 0..H-1: {key: (H,) array}."""
         j = self.ix[v]

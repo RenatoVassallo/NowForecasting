@@ -130,6 +130,8 @@ TEXT = {
         "b_outlook_h": "Outlook",
         "b_annual": "GDP growth: {a}% in {y} and {b}% in {y2} (published quarters, nowcast "
                     "and forecast).",
+        "b_annual_band": "GDP growth: {a}% in {y} (published quarters and nowcast) and {b}% in "
+                         "{y2}, the model's projection (60% band: {lo} to {hi}).",
         "b_fc_item": "{which}, {q}: {v}% (60% band: {lo} to {hi}).",
         "b_fc_next": "Next quarter", "b_fc_four": "Four quarters ahead",
         "b_gap_h": "Output gap",
@@ -201,6 +203,8 @@ TEXT = {
         "b_outlook_h": "Perspectivas",
         "b_annual": "Crecimiento del PBI: {a}% en {y} y {b}% en {y2} (trimestres publicados, "
                     "nowcast y pronóstico).",
+        "b_annual_band": "Crecimiento del PBI: {a}% en {y} (trimestres publicados y nowcast) y "
+                         "{b}% en {y2}, proyección del modelo (banda al 60%: {lo} a {hi}).",
         "b_fc_item": "{which}, {q}: {v}% (banda al 60%: {lo} a {hi}).",
         "b_fc_next": "Próximo trimestre", "b_fc_four": "A cuatro trimestres",
         "b_gap_h": "Brecha del producto",
@@ -787,6 +791,54 @@ def annual_growth(gdp: pd.Series, quarter: pd.Period, value: float,
             "forecast": sum(q > quarter for q in cur)}
 
 
+ANNUAL_Q = {"lo90": 0.05, "lo60": 0.20, "lo30": 0.35, "median": 0.50,
+            "hi30": 0.65, "hi60": 0.80, "hi90": 0.95}     # central, as the forecast fan
+
+
+def annual_band(payload: dict, year: int, raw: Path = RAW_Q) -> dict | None:
+    """Central 30/60/90% bands of the year's GDP growth (as :func:`annual_growth`
+    measures it) from the scenario payload: the same thinned BVAR draws, h0 anchors
+    and observed cells as the published fan, so the bands are that fan's, summed
+    into the calendar year with the correlation across quarters.
+
+    Per draw, the year's growth is linearised in the free quarterly cells around
+    their conditional means: Gaussian with mean A(mu) and sd sqrt(a'Sa - b'K^-1 b)
+    (:meth:`scenario.browser.Engine.combination_sd`); the bands are quantiles of the
+    mixture over draws, as the fan's. The h0 quarter enters at each draw's anchor.
+    None if the year needs a quarter beyond the payload's horizon or a level before
+    the published data."""
+    from scenario import browser
+    if not raw.exists():
+        return None
+    lv = pd.read_parquet(raw)["pbiq"].dropna().astype(float)
+    lv.index = pd.PeriodIndex(pd.to_datetime(lv.index), freq="Q")
+    eng = browser.Engine(payload)
+    mu, _, _ = eng.moments()
+    qs = [pd.Period(q, freq="Q") for q in payload["quarters"]]
+    h0, tgt, D = qs[0], payload["target"], eng.D
+    yr = [pd.Period(f"{year}Q{i}", freq="Q") for i in range(1, 5)]
+    if yr[-1] > qs[-1] or h0 - 1 != lv.index.max():
+        return None
+    lvl = {q: np.full(D, v) for q, v in lv.items()}
+    lvl[h0] = lvl[h0 - 4] * np.exp(eng.anchor / 100.0)
+    free = {}                                       # quarter -> flat cell of the target
+    for h, q in enumerate(qs[1:], 1):
+        free[q] = eng.cell(h, tgt)
+        lvl[q] = lvl[q - 4] * np.exp(mu[:, free[q]] / 100.0)
+    s1 = sum(lvl[q] for q in yr)
+    s0 = sum(lvl[q - 4] for q in yr)
+    m = 100.0 * (s1 / s0 - 1.0)
+    # d level_q / d g_r = level_q / 100 when r is q or an earlier free quarter of the
+    # same chain (q - 4, q - 8, ...): the derivative of the ratio in pp per pp
+    a = np.zeros((D, eng.H * eng.n))
+    for r, c in free.items():
+        d1 = sum(lvl[q] for q in yr if q >= r and (q - r).n % 4 == 0) / 100.0
+        d0 = sum(lvl[q - 4] for q in yr if q - 4 >= r and (q - 4 - r).n % 4 == 0) / 100.0
+        a[:, c] = 100.0 * (d1 / s0 - s1 * d0 / s0 ** 2)
+    sd = eng.combination_sd(a)
+    return {k: _r(browser.mix_quantile(m, sd, q), 2) for k, q in ANNUAL_Q.items()}
+
+
 SCENARIO = None                                  # set by build(): the scenario payload
 SCENARIO_ENGINE = Path(__file__).resolve().parent / "web" / "scenario_engine.js"
 
@@ -1294,6 +1346,12 @@ def build(run: Path, uc_path: Path | None, window_days: int,
     gap = json.loads(Path(uc_path).read_text()) if uc_path is not None else None
     annual = annual_growth(gdp, quarter, float(off["value"]), vfan)
     annual_next = annual_growth(gdp, quarter, float(off["value"]), vfan, year=quarter.year + 1)
+    # a year that needs the forecast is the model's projection: it carries the fan's band
+    for an in (annual, annual_next):
+        if an is not None and an["forecast"] and SCENARIO is not None:
+            band = annual_band(SCENARIO, an["year"])
+            if band is not None:
+                an["band"] = band
 
     def localized(lang: str) -> dict:
         """The page data in one language: same numbers, the language's strings."""
@@ -1552,7 +1610,11 @@ def write_bulletin(data: dict, site: Path, lang: str = "en") -> Path:
     fc_rows = (data.get("forecast") or {}).get("rows", [])
     fwd = [r for r in fc_rows if r["h"] >= 1]
     outlook = []
-    if an and an2:
+    if an and an2 and an2.get("band") and not an.get("forecast"):
+        outlook.append(tx(lang, "b_annual_band", a=m1(an["value"]), y=an["year"],
+                          b=m1(an2["value"]), y2=an2["year"],
+                          lo=m1(an2["band"][f"lo{HEAD}"]), hi=m1(an2["band"][f"hi{HEAD}"])))
+    elif an and an2:
         outlook.append(tx(lang, "b_annual", a=m1(an["value"]), y=an["year"],
                           b=m1(an2["value"]), y2=an2["year"]))
     for which, r in (("b_fc_next", fwd[0] if fwd else None),
