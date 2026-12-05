@@ -121,25 +121,29 @@ TEXT = {
         # bulletin
         "b_title": "Peru GDP nowcast, {date}",
         "b_unchanged": "unchanged", "b_up": "up {x} pp", "b_down": "down {x} pp",
-        "b_lead": "**NowForecasting estimates Peru's real GDP growth in {q} at {v}% year on "
-                  "year** ({p}% band: {lo} to {hi}), {verb} since {date}.",
+        "b_lead": "**Peru's GDP would grow {v}% year on year in {q}**, according to the "
+                  "NowForecasting nowcast ({p}% band: {lo} to {hi}). {move}",
+        "b_move_up": "That is {x} pp more than on {date}.",
+        "b_move_down": "That is {x} pp less than on {date}.",
+        "b_move_same": "Unchanged since {date}.",
         "b_moved_h": "What moved it",
-        "b_release": "{label}, {period} (released {date}).",
-        "b_change": "Change in the nowcast: {x} pp; the table splits it by model.",
-        "b_norelease": "No new release reached the models; the change comes from re-estimation.",
+        "b_release": "{label} for {period}, released {date}.",
+        "b_change": "In all, the nowcast moved {x} pp. The table shows how much each model added.",
+        "b_norelease": "No new data arrived; the change comes from re-estimating the models.",
         "b_outlook_h": "Outlook",
-        "b_annual": "GDP growth: {a}% in {y} and {b}% in {y2} (published quarters, nowcast "
-                    "and forecast).",
-        "b_annual_band": "GDP growth: {a}% in {y} (published quarters and nowcast) and {b}% in "
-                         "{y2}, the model's projection (60% band: {lo} to {hi}).",
-        "b_fc_item": "{which}, {q}: {v}% (60% band: {lo} to {hi}).",
+        "b_annual": "GDP would grow {a}% in {y} and {b}% in {y2} (model projection).",
+        "b_annual_band": "GDP would grow {a}% in {y} and {b}% in {y2}. The {y2} figure is a model "
+                         "projection, with a 60% band of {lo} to {hi}.",
+        "b_fc_item": "{which} ({q}): {v}%, with a 60% band of {lo} to {hi}.",
         "b_fc_next": "Next quarter", "b_fc_four": "Four quarters ahead",
         "b_gap_h": "Output gap",
-        "b_gap": "Output gap in {q}: {gap}% of potential ({band}UC-SV model).",
-        "b_gap_band": "68% band: {lo} to {hi}; ",
-        "b_pot": "Potential growth in {q}: {pot}% year on year ({pot2}% on average over two years).",
-        "b_next_h": "Next",
-        "b_next_item": "{label}, {period}: {date}.",
+        "b_gap": "The economy would be {gap}% {pos} its potential in {q}{band}.",
+        "b_gap_band": " ({lvl}% band: {lo} to {hi})",
+        "b_gap_above": "above", "b_gap_below": "below",
+        "b_gap_zero": " The band includes zero: the economy cannot be told apart from one at its potential.",
+        "b_pot": "Its potential growth is estimated at {pot}% ({pot2}% on average over the last two years).",
+        "b_next_h": "Next data",
+        "b_next_item": "{label} for {period}: {date}.",
         "b_description": "{q} nowcast {v}%, {verb}.",
     },
     "es": {
@@ -193,26 +197,30 @@ TEXT = {
         "b_title": "Nowcast del PBI de Perú, {date}",
         "b_unchanged": "sin cambios", "b_up": "con un alza de {x} p.p.",
         "b_down": "con una baja de {x} p.p.",
-        "b_lead": "**NowForecasting estima el crecimiento del PBI real de Perú en {q} en {v}% "
-                  "interanual** (banda al {p}%: {lo} a {hi}), {verb} respecto al {date}.",
+        "b_lead": "**El PBI de Perú crecería {v}% interanual en {q}**, según el nowcast de "
+                  "NowForecasting (banda al {p}%: {lo} a {hi}). {move}",
+        "b_move_up": "Son {x} p.p. más que el {date}.",
+        "b_move_down": "Son {x} p.p. menos que el {date}.",
+        "b_move_same": "Sin cambios desde el {date}.",
         "b_moved_h": "Qué lo movió",
-        "b_release": "{label}, {period} (publicado el {date}).",
-        "b_change": "Cambio del nowcast: {x} p.p.; el cuadro lo reparte por modelo.",
-        "b_norelease": "Ninguna publicación nueva llegó a los modelos; el cambio viene de la "
-                       "re-estimación.",
+        "b_release": "{label} de {period}, publicado el {date}.",
+        "b_change": "En total, el nowcast cambió {x} p.p. El cuadro muestra cuánto aportó cada modelo.",
+        "b_norelease": "No llegó ningún dato nuevo; el cambio se debe a que los modelos se volvieron "
+                       "a estimar.",
         "b_outlook_h": "Perspectivas",
-        "b_annual": "Crecimiento del PBI: {a}% en {y} y {b}% en {y2} (trimestres publicados, "
-                    "nowcast y pronóstico).",
-        "b_annual_band": "Crecimiento del PBI: {a}% en {y} (trimestres publicados y nowcast) y "
-                         "{b}% en {y2}, proyección del modelo (banda al 60%: {lo} a {hi}).",
-        "b_fc_item": "{which}, {q}: {v}% (banda al 60%: {lo} a {hi}).",
-        "b_fc_next": "Próximo trimestre", "b_fc_four": "A cuatro trimestres",
+        "b_annual": "El PBI crecería {a}% en {y} y {b}% en {y2} (proyección del modelo).",
+        "b_annual_band": "El PBI crecería {a}% en {y} y {b}% en {y2}. La cifra de {y2} es una "
+                         "proyección del modelo, con banda al 60% de {lo} a {hi}.",
+        "b_fc_item": "{which} ({q}): {v}%, con banda al 60% de {lo} a {hi}.",
+        "b_fc_next": "Próximo trimestre", "b_fc_four": "Dentro de cuatro trimestres",
         "b_gap_h": "Brecha del producto",
-        "b_gap": "Brecha del producto en {q}: {gap}% del potencial ({band}modelo UC-SV).",
-        "b_gap_band": "banda al 68%: {lo} a {hi}; ",
-        "b_pot": "Crecimiento potencial en {q}: {pot}% interanual ({pot2}% en promedio en dos años).",
-        "b_next_h": "Próximo",
-        "b_next_item": "{label}, {period}: {date}.",
+        "b_gap": "La economía estaría {gap}% {pos} de su potencial en {q}{band}.",
+        "b_gap_band": " (banda al {lvl}%: {lo} a {hi})",
+        "b_gap_above": "por encima", "b_gap_below": "por debajo",
+        "b_gap_zero": " La banda incluye el cero: no se distingue de una economía en su potencial.",
+        "b_pot": "Su crecimiento potencial se estima en {pot}% ({pot2}% en promedio en los últimos dos años).",
+        "b_next_h": "Próximos datos",
+        "b_next_item": "{label} de {period}: {date}.",
         "b_description": "Nowcast de {q}: {v}%, {verb}.",
     },
 }
@@ -1615,9 +1623,12 @@ def write_bulletin(data: dict, site: Path, lang: str = "en") -> Path:
         verb = tx(lang, "b_up" if c["delta"] > 0 else "b_down", x=num(abs(c["delta"]), lang))
     title = tx(lang, "b_title", date=fdate(data["as_of"], lang, "long"))
     m1 = lambda x: num(x, lang, nd=1, minus=True)                   # noqa: E731
+    since = fdate(c["from"], lang, "day_long")
+    d = c["delta"] or 0.0
+    move = (tx(lang, "b_move_same", date=since) if abs(d) < 0.005 else
+            tx(lang, "b_move_up" if d > 0 else "b_move_down", x=num(abs(d), lang), date=since))
     lead = tx(lang, "b_lead", q=n["quarter"], v=num(n["value"], lang),
-              p=n["level"], lo=m1(n[f"lo{n['level']}"]), hi=m1(n[f"hi{n['level']}"]),
-              verb=verb, date=fdate(c["from"], lang, "day_long"))
+              p=n["level"], lo=m1(n[f"lo{n['level']}"]), hi=m1(n[f"hi{n['level']}"]), move=move)
     an, an2 = data.get("annual"), data.get("annual_next")
     # sections in reading order; the template puts the parts table after "moved", the
     # frozen chart and forecast table after "outlook" (layouts/nowcast/single.html)
@@ -1647,9 +1658,11 @@ def write_bulletin(data: dict, site: Path, lang: str = "en") -> Path:
     if g:
         sg = lambda x: num(x, lang, nd=1, sign=True, minus=True)      # noqa: E731
         gb = g["gap"]
-        band = (tx(lang, "b_gap_band", lo=sg(gb["lo68"]), hi=sg(gb["hi68"]))
-                if gb.get("lo68") is not None and gb.get("hi68") is not None else "")
-        gap = [tx(lang, "b_gap", q=n["quarter"], gap=sg(gb["median"]), band=band),
+        banded = gb.get("lo68") is not None and gb.get("hi68") is not None
+        band = tx(lang, "b_gap_band", lvl=68, lo=sg(gb["lo68"]), hi=sg(gb["hi68"])) if banded else ""
+        gap = [tx(lang, "b_gap", q=n["quarter"], gap=m1(abs(gb["median"])),
+                  pos=tx(lang, "b_gap_above" if gb["median"] >= 0 else "b_gap_below"), band=band)
+               + (tx(lang, "b_gap_zero") if banded and gb["lo68"] <= 0 <= gb["hi68"] else ""),
                tx(lang, "b_pot", q=n["quarter"], pot=m1(g["potential_yoy"]["median"]),
                   pot2=m1(g.get("potential_2y", g["potential_yoy"])["median"]))]
         sections.append({"id": "gap", "h": tx(lang, "b_gap_h"), "items": gap})
