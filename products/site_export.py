@@ -50,7 +50,14 @@ LEVEL = 0.60                 # the headline band (readout, bulletin, GDP-chart w
 PCT = [int(round(100 * x)) for x in LEVELS]           # 30, 60, 90: band keys lo30/hi30/...
 HEAD = int(round(100 * LEVEL))                         # 60
 assert HEAD in PCT, "the headline band must be one of the chart's bands"
-# (the output-gap and potential charts keep the UC model's own 68% credible band)
+
+
+def gap_level(uc: dict) -> int:
+    """The UC payload's band level, % (products/uc_gap.GAP_LEVEL; 68 in payloads
+    written before 2026-12-05, which carry lo68/hi68)."""
+    return int((uc.get("bands") or [68])[0])
+
+
 GAP_SINCE = "1995Q1"         # first quarter of the output-gap and potential charts
 GAP_PRESETS = [20, 10]       # their window buttons, in years (besides "All")
 COMBO = "Adaptive-IC"        # reset per run from the official artifact (adaptive_name)
@@ -106,7 +113,7 @@ TEXT = {
         "nowcast_point": "nowcast {v}",
         "aria_gdp": "Real GDP growth, last {n} quarters, and the {q} nowcast with its {p}% band.",
         "output_gap": "Output gap", "potential_growth": "Potential growth",
-        "aria_gap": "{name} with a 68% credible band, {y0} to the nowcast quarter.",
+        "aria_gap": "{name} with a {p}% credible band, {y0} to the nowcast quarter.",
         "aria_accuracy": "Back-test RMSE by days before publication, per model.",
         "fc_median": "Forecast median",
         "fc_end_median": "Median", "fc_hist": "History", "fc_fore": "Forecast",
@@ -181,7 +188,7 @@ TEXT = {
         "aria_gdp": "Crecimiento del PBI real, últimos {n} trimestres, y el nowcast de {q} "
                     "con su banda al {p}%.",
         "output_gap": "Brecha del producto", "potential_growth": "Crecimiento potencial",
-        "aria_gap": "{name} con banda de credibilidad al 68%, de {y0} al trimestre del nowcast.",
+        "aria_gap": "{name} con banda de credibilidad al {p}%, de {y0} al trimestre del nowcast.",
         "aria_accuracy": "RMSE de la evaluación retrospectiva según días antes de la "
                          "publicación, por modelo.",
         "fc_median": "Mediana del pronóstico",
@@ -1224,14 +1231,16 @@ def charts(data: dict, lang: str = "en") -> dict:
     # 3-4. output gap and potential growth (UC), from 1995 to the nowcast quarter
     if "gap" in data:
         g = data["gap"]
+        gl = gap_level(g)
+        L, U = f"lo{gl}", f"hi{gl}"
         hist = [h for h in g["history"] if h["quarter"] >= GAP_SINCE]
         xs = [h["quarter"] for h in hist] + [g["nowcast"]["quarter"]]
         for key, field, now_field in (("gap", "gap", "gap"), ("potential", "potential_yoy",
                                                               "potential_yoy")):
             name = tx(lang, "output_gap" if key == "gap" else "potential_growth")
             med = [h[field]["median"] for h in hist] + [None]
-            lo = [h[field]["lo68"] for h in hist] + [None]
-            hi = [h[field]["hi68"] for h in hist] + [None]
+            lo = [h[field][L] for h in hist] + [None]
+            hi = [h[field][U] for h in hist] + [None]
             nb = g["nowcast"][now_field]
             # benchmark: HP (lambda 1600) on the same extended sample, through the
             # nowcast quarter (products/uc_gap.py); absent in older UC payloads
@@ -1239,14 +1248,14 @@ def charts(data: dict, lang: str = "en") -> dict:
                   if "benchmark" in g else [None] * len(xs))
             covid = [i for i, q in enumerate(xs) if q[:4] in ("2020", "2021")]
             visible = [v for i, v in enumerate(lo + hi + med) if v is not None
-                       and (i % len(xs)) not in covid] + [nb["lo68"], nb["hi68"]] + \
+                       and (i % len(xs)) not in covid] + [nb[L], nb[U]] + \
                       [v for i, v in enumerate(hp) if v is not None and i not in covid]
             y0, y1 = yrange(visible, pad=0.05, step=1.0 if key == "potential" else 2.0)
             # COVID quarters flagged off scale against the range of the shortest
             # preset window without them, so zoomed windows are not flattened by 2020
             k0 = max(0, len(xs) - 4 * min(GAP_PRESETS) - 1)
             near = [v for i in range(k0, len(xs)) if i not in covid
-                    for v in (lo[i], hi[i], med[i], hp[i]) if v is not None] + [nb["lo68"], nb["hi68"]]
+                    for v in (lo[i], hi[i], med[i], hp[i]) if v is not None] + [nb[L], nb[U]]
             n0, n1 = yrange(near, pad=0.05, step=1.0 if key == "potential" else 2.0)
             off = [i for i in covid if med[i] is not None and not (n0 <= med[i] <= n1)]
             out[key] = {"x": xs, "xticks": [i for i, q in enumerate(xs)
@@ -1254,6 +1263,7 @@ def charts(data: dict, lang: str = "en") -> dict:
                         "presets": GAP_PRESETS,
                         "y": [y0, y1], "clip": True,
                         "bands": [{"cls": "ch-band--inner", "edge": "solid",
+                                   "label": tx(lang, "band", p=gl),
                                    "segments": band_segments(lo, hi)}],
                         "region": {"i": len(xs) - 2},     # the nowcast quarter, unpublished
                         "lines": ([{"cls": "ch-line--context", "label": tx(lang, "hp_bench"),
@@ -1262,13 +1272,13 @@ def charts(data: dict, lang: str = "en") -> dict:
                                  [{"cls": "ch-line--accent",
                                    "label": name,
                                    "segments": segments(med)}],
-                        "points": [{"i": len(xs) - 1, "y": nb["median"], "lo": nb["lo68"],
-                                    "hi": nb["hi68"], "band": tx(lang, "band", p=68),
+                        "points": [{"i": len(xs) - 1, "y": nb["median"], "lo": nb[L],
+                                    "hi": nb[U], "band": tx(lang, "band", p=gl),
                                     "text": num(nb["median"], lang,
                                                                   sign=key == "gap", minus=True)}],
                         "offscale": [{"quarter": xs[i], "value": round(med[i], 1)} for i in off],
                         "unit": "%", "zero": key == "gap",
-                        "aria": tx(lang, "aria_gap", name=name, y0=hist[0]["quarter"][:4])}
+                        "aria": tx(lang, "aria_gap", name=name, p=gl, y0=hist[0]["quarter"][:4])}
     # 5. accuracy through the quarter
     acc = data["accuracy"]
     xs = [f"{a['days_to_publication']}" for a in acc]
@@ -1658,11 +1668,13 @@ def write_bulletin(data: dict, site: Path, lang: str = "en") -> Path:
     if g:
         sg = lambda x: num(x, lang, nd=1, sign=True, minus=True)      # noqa: E731
         gb = g["gap"]
-        banded = gb.get("lo68") is not None and gb.get("hi68") is not None
-        band = tx(lang, "b_gap_band", lvl=68, lo=sg(gb["lo68"]), hi=sg(gb["hi68"])) if banded else ""
+        gl = gap_level(data["gap"])
+        L, U = f"lo{gl}", f"hi{gl}"
+        banded = gb.get(L) is not None and gb.get(U) is not None
+        band = tx(lang, "b_gap_band", lvl=gl, lo=sg(gb[L]), hi=sg(gb[U])) if banded else ""
         gap = [tx(lang, "b_gap", q=n["quarter"], gap=m1(abs(gb["median"])),
                   pos=tx(lang, "b_gap_above" if gb["median"] >= 0 else "b_gap_below"), band=band)
-               + (tx(lang, "b_gap_zero") if banded and gb["lo68"] <= 0 <= gb["hi68"] else ""),
+               + (tx(lang, "b_gap_zero") if banded and gb[L] <= 0 <= gb[U] else ""),
                tx(lang, "b_pot", q=n["quarter"], pot=m1(g["potential_yoy"]["median"]),
                   pot2=m1(g.get("potential_2y", g["potential_yoy"])["median"]))]
         sections.append({"id": "gap", "h": tx(lang, "b_gap_h"), "items": gap})
@@ -1688,7 +1700,8 @@ def write_bulletin(data: dict, site: Path, lang: str = "en") -> Path:
                       "lo60": r["lo60"], "hi60": r["hi60"], "lo90": r["lo90"], "hi90": r["hi90"]}
                      for r in fc_rows[:5]],
         "chart": data.get("charts", {}).get("forecast"),
-        "gap": ({"quarter": n["quarter"], **{k: g["gap"].get(k) for k in ("median", "lo68", "hi68")},
+        "gap": ({"quarter": n["quarter"], "level": gl,
+                 **{k: g["gap"].get(k) for k in ("median", L, U)},
                  "potential_yoy": g["potential_yoy"]["median"],
                  "potential_2y": g.get("potential_2y", {}).get("median")} if g else None),
         "sections": sections,

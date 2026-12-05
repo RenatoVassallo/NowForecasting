@@ -24,7 +24,7 @@ device (on the earlier homoskedastic UC, notebooks/peru/uc_augment/REPORT.md): i
 lowers the RMSE of end-point revisions by 9% (pooled, p = 0.02) and of potential
 growth by 17%, but leaves the end-point bias unchanged.
 
-Pieces (68% bands): history and the nowcast quarter (gap; potential growth, the
+Pieces (60% bands, as the nowcast's headline band; owner, 2026-12-05): history and the nowcast quarter (gap; potential growth, the
 YoY change of the trend; potential growth averaged over the two years to the
 nowcast quarter); "given state", the nowcast's spread around the median trend
 level of its quarter; the forecast quarters T+2..T+8 (exported, not published).
@@ -57,7 +57,9 @@ OUT = REPO / "output" / "uc"
 SAMPLE_START = "1994Q1"            # the paper's headline sample start
 COVID_T0 = "2020Q1"                # first pandemic quarter
 CHAIN = {"nloop": 50000, "burnin": 10000, "thin": 10, "seed": 12345}   # the paper's
-LV = {"lo68": .16, "median": .5, "hi68": .84}
+GAP_LEVEL = 60                     # central credible band, % (the site's headline level)
+LV = {f"lo{GAP_LEVEL}": (1 - GAP_LEVEL / 100) / 2, "median": .5,
+      f"hi{GAP_LEVEL}": (1 + GAP_LEVEL / 100) / 2}
 
 
 HP_LAMBDA = 1600.0                 # the quarterly convention (Hodrick and Prescott, 1997)
@@ -185,7 +187,7 @@ def estimate(y, row, payload, since="1995Q1", chain=CHAIN, seed=7):
                                    "variance paths continued, states redrawn exactly"},
         "data": "100*log real GDP, BCRP PN02538AQ (S/ 2007), seasonally adjusted (X13)",
         "sample": [str(per[0]), str(last)],
-        "draws": n, "bands": [68],
+        "draws": n, "bands": [GAP_LEVEL],
         "last_published": str(last),
         "nowcast": {"quarter": str(Q), "mode": mode, "sigma_left": sl, "sigma_right": sr,
                     "as_of": str(row.get("as_of", "")),
@@ -206,7 +208,8 @@ def estimate(y, row, payload, since="1995Q1", chain=CHAIN, seed=7):
 
 
 def _fmt(b):
-    return f"{b['median']:+.2f}  [68% {b['lo68']:+.2f},{b['hi68']:+.2f}]"
+    lo, hi = (b[f"{s}{GAP_LEVEL}"] for s in ("lo", "hi"))
+    return f"{b['median']:+.2f}  [{GAP_LEVEL}% {lo:+.2f},{hi:+.2f}]"
 
 
 def main(argv=None):

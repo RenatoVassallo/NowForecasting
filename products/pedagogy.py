@@ -25,6 +25,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
 
 from products.brand import FC, INK, NOW, RULE, SERIF, _serif, _wrap, explainer, symbol, wordmark  # noqa: E402
+from products.site_export import gap_level  # noqa: E402
 
 GREY = "#8C8C8C"
 MEMBERS = [("Ensemble", {"es": "Combinación", "en": "Combination"}),
@@ -179,15 +180,16 @@ def draw_coverage(ax, data: dict, lang: str):
 
 
 def draw_gap(ax, data: dict, lang: str, start: str = "2010Q1"):
-    """Output gap: the UC model with its 68% band against the HP filter."""
+    """Output gap: the UC model with its credible band against the HP filter."""
+    gl = gap_level(data["gap"])
     h = [r for r in data["gap"]["history"] if r["quarter"] >= start]
     nc = data["gap"]["nowcast"]
     pts = h + [{"quarter": nc["quarter"], "gap": nc["gap"], "hp_gap": nc["hp_gap"]}]
     xs = list(range(len(pts)))
-    ax.fill_between(xs, [r["gap"]["lo68"] for r in pts], [r["gap"]["hi68"] for r in pts], color=NOW["light"],
+    ax.fill_between(xs, [r["gap"][f"lo{gl}"] for r in pts], [r["gap"][f"hi{gl}"] for r in pts], color=NOW["light"],
                     alpha=0.22, lw=0)
     ax.plot(xs, [r["gap"]["median"] for r in pts], color=NOW["light"], lw=2.0,
-            label={"es": "Componentes no observados (banda al 68%)", "en": "Unobserved components (68% band)"}[lang])
+            label={"es": f"Componentes no observados (banda al {gl}%)", "en": f"Unobserved components ({gl}% band)"}[lang])
     hx = [i for i, r in enumerate(pts) if r.get("hp_gap") is not None]
     ax.plot(hx, [pts[i]["hp_gap"] for i in hx], color=INK, lw=1.2, ls=(0, (3, 2)),
             label={"es": "Filtro HP", "en": "HP filter"}[lang])
@@ -351,6 +353,8 @@ def p_fan(out, data, lang):
 
 def p_gap(out, data, lang):
     g = data["gap"]["nowcast"]["gap"]
+    gl = gap_level(data["gap"])
+    lo, hi = g[f"lo{gl}"], g[f"hi{gl}"]
     f = _dec(lang)
     q = data["nowcast"]["quarter"]
     T = {"es": dict(
@@ -358,16 +362,16 @@ def p_gap(out, data, lang):
         chart="Brecha del producto del Perú, % del PBI potencial",
         points=["La brecha no se observa: se estima, y la estimación del último dato es la más frágil.",
                 "El filtro HP es simple pero arrastra el problema del final de la muestra.",
-                f"Nuestro modelo la ubica en {f(g['median'], 1)}% en {q}, con una banda al 68% de "
-                f"{f(g['lo68'], 1)} a {f(g['hi68'], 1)}: en la práctica, cerrada."],
+                f"Nuestro modelo la ubica en {f(g['median'], 1)}% en {q}, con una banda al {gl}% de "
+                f"{f(lo, 1)} a {f(hi, 1)}: en la práctica, cerrada."],
         note="Notas: modelo de componentes no observados con volatilidad estocástica (UC-SV); HP con lambda 1600. 2020 sale de la escala."),
         "en": dict(
         title="Is the economy above or below its potential?",
         chart="Peru's output gap, % of potential GDP",
         points=["The gap is not observed but estimated, and the latest estimate is the most fragile.",
                 "The HP filter is simple but carries the end-of-sample problem.",
-                f"Our model puts it at {f(g['median'], 1)}% in {q}, with a 68% band of "
-                f"{f(g['lo68'], 1)} to {f(g['hi68'], 1)}: in practice, closed."],
+                f"Our model puts it at {f(g['median'], 1)}% in {q}, with a {gl}% band of "
+                f"{f(lo, 1)} to {f(hi, 1)}: in practice, closed."],
         note="Notes: unobserved-components model with stochastic volatility (UC-SV); HP with lambda 1600. 2020 is off the scale.")}[lang]
     return piece(out, 10, "brecha", T["title"], T["chart"], lambda ax: draw_gap(ax, data, lang),
                  T["points"], T["note"], lang)
