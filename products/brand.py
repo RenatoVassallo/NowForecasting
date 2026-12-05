@@ -14,7 +14,9 @@ the SVGs need no font):
 * ``nowforecasting_symbol_{light,dark}.svg`` and ``nowforecasting_avatar_{light,dark}.png``
   (400 x 400, LinkedIn page logo / profile);
 * ``nowforecasting_logo_light.svg`` / ``_dark.svg``: symbol + wordmark, horizontal;
-* ``nowforecasting_linkedin_banner.png`` (1584 x 396) and ``nowforecasting_og.png``
+* ``nowforecasting_linkedin_page_cover.es.png`` / ``.png`` (4200 x 700, the cover of a
+  LinkedIn Page; made with ``--cover``), ``nowforecasting_linkedin_banner.png`` (1584 x 396, the cover of a
+  personal profile) and ``nowforecasting_og.png``
   / ``.es.png`` (1200 x 627, the default share image; the mark sits in the central
   square that WhatsApp crops to);
 * ``nowforecasting_card_<as_of>.png`` (1200 x 627): the bulletin's share card, drawn
@@ -126,6 +128,32 @@ def write_banner(out: Path):
             "renatovassallo.github.io/nowcast", color="#333333", va="baseline", **_serif(17))
     fig.savefig(out / "nowforecasting_linkedin_banner.png", dpi=100, facecolor="#FFFFFF")
     plt.close(fig)
+
+
+COVER_WORDS = {"en": ("Nowcast", "Forecast", "Scenarios"),
+               "es": ("Nowcast", "Pron\u00f3stico", "Escenarios")}
+
+
+def write_page_cover(out: Path, lang: str = "es") -> Path:
+    """LinkedIn PAGE cover, 4200 x 700 (the 6:1 frame LinkedIn asks for; the older
+    1128 x 191 has the same shape), on the site's black band. The Page logo is the
+    symbol, so the cover does not repeat it: the wordmark, one hairline across the whole
+    cover (blue up to now, red after, a dot where they meet) and the three products
+    under it. A Page lays its logo over the lower left and phones trim the sides, so
+    the text keeps to the middle; the hairline runs behind the logo."""
+    W, H = 2100, 350                                           # drawn at half size, saved at 200 dpi
+    fig, ax = _canvas(W, H, INK)
+    ax.text(W / 2, 226, "nowforecasting", color=PAPER, fontproperties=_font("Medium"), fontsize=40,
+            va="center", ha="center")
+    ax.plot([0, W / 2], [158, 158], color=NOW["dark"], lw=1.6, solid_capstyle="butt", zorder=2)
+    ax.plot([W / 2, W], [158, 158], color=FC["dark"], lw=1.6, solid_capstyle="butt", zorder=2)
+    ax.plot(W / 2, 158, "o", ms=8, color=NOW["dark"], mec=INK, mew=1.6, zorder=5)
+    ax.text(W / 2, 96, "   \u00b7   ".join(w.upper() for w in COVER_WORDS[lang]), color="#B9B9B9",
+            fontproperties=_font("Regular"), fontsize=19, va="center", ha="center")
+    path = out / ("nowforecasting_linkedin_page_cover" + ("" if lang == "en" else "." + lang) + ".png")
+    fig.savefig(path, dpi=200, facecolor=INK)
+    plt.close(fig)
+    return path
 
 
 OG_TEXT = {"en": ("Peru\u2019s GDP, nowcast in real time", "and forecast with uncertainty",
@@ -295,10 +323,178 @@ def _paper_fan(ax, fc: dict):
     ax.set_facecolor("white")
 
 
+# --------------------------------------------------------------- "Cómo leerlo"
+EXPL_SERIES = {"en": "How to read it", "es": "C\u00f3mo leerlo"}
+EXPL_SRC = {"en": "Sources: BCRP, INEI; NowForecasting estimates.",
+            "es": "Fuentes: BCRP, INEI; estimaciones de NowForecasting."}
+
+
+def _wrap(text: str, width: int) -> list[str]:
+    import textwrap
+    return textwrap.wrap(text, width=width, break_long_words=False)
+
+
+def explainer(out: Path, name: str, n: int, title: str, chart_title: str, draw, points: list[str],
+              note: str, lang: str = "es") -> Path:
+    """One "How to read it" piece, 1080 x 1350 (4:5, the tall feed image), in the same
+    working-paper style as the bulletin card: series and number, the question as a
+    title, ONE chart drawn by ``draw(ax)``, up to three numbered readings, a note, the
+    sources and the mark. One idea per piece."""
+    W, H = 1080, 1350
+    M = 64
+    fig = plt.figure(figsize=(W / 100, H / 100), dpi=100)
+    fig.patch.set_facecolor("white")
+    X = lambda px: px / W                                                   # noqa: E731
+    Y = lambda px: px / H                                                   # noqa: E731
+    rule = lambda y, lw: fig.add_artist(plt.Line2D([X(M), X(W - M)], [Y(y), Y(y)], color=RULE, lw=lw))  # noqa: E731
+    fig.text(X(M), Y(1268), f"{EXPL_SERIES[lang]}  \u00b7  {n}", ha="left", va="baseline",
+             color="#444444", **_serif(23, style="italic"))
+    lines = _wrap(title, 34)
+    y = 1198
+    for ln in lines:
+        fig.text(X(M), Y(y), ln, ha="left", va="baseline", color=INK, **_serif(40, "bold"))
+        y -= 56
+    y += 56 - 34
+    rule(y, 1.1)
+    fig.text(X(M), Y(y - 44), chart_title, ha="left", va="baseline", color="#444444",
+             **_serif(21, style="italic"))
+    top = y - 70
+    wrap = 62
+    text_h = sum(len(_wrap(t, wrap)) * 37 for t in points) + 22 * (len(points) - 1)
+    text_top = 92 + 44 + text_h                                # first baseline sits 37 below this
+    bottom = text_top + 96                                     # room for the x label
+    ax = fig.add_axes([X(118), Y(bottom), X(W - 118 - M), Y(top - bottom)])
+    draw(ax)
+    for k in ("top", "right"):
+        ax.spines[k].set_visible(False)
+    for k in ("left", "bottom"):
+        ax.spines[k].set_linewidth(0.8)
+        ax.spines[k].set_color(INK)
+    ax.tick_params(direction="in", length=4, width=0.8, colors=INK, labelsize=17)
+    for lab in ax.get_xticklabels() + ax.get_yticklabels():
+        lab.set_family(SERIF)
+    ax.set_facecolor("white")
+    # the readings
+    y = text_top - 37
+    for i, t in enumerate(points, 1):
+        fig.text(X(M), Y(y), f"{i}.", ha="left", va="baseline", color=NOW["light"], **_serif(25, "bold"))
+        for ln in _wrap(t, wrap):
+            fig.text(X(M + 40), Y(y), ln, ha="left", va="baseline", color=INK, **_serif(25))
+            y -= 37
+        y -= 22
+    # note, sources and the mark
+    rule(92, 0.5)
+    fig.text(X(M), Y(64), note, ha="left", va="baseline", color="#333333", **_serif(15))
+    fig.text(X(M), Y(38), EXPL_SRC[lang], ha="left", va="baseline", color="#333333", **_serif(15))
+    over = fig.add_axes([0, 0, 1, 1], facecolor="none")
+    over.set_xlim(0, W)
+    over.set_ylim(0, H)
+    over.axis("off")
+    symbol(over, W - M - 206, 33, 22, "light")
+    wordmark(over, W - M - 178, 38, 15, "light")
+    path = out / f"{name}{'' if lang == 'en' else '.' + lang}.png"
+    fig.savefig(path, dpi=100, facecolor="white")
+    plt.close(fig)
+    return path
+
+
+def explainer_band(out: Path, data: dict, lang: str = "es") -> Path:
+    """No. 1: what a 60% band means, shown on the last finished cycle (``previous``):
+    the nowcast and its bands reading by reading, and the official figure they were
+    aiming at. ``previous.path`` is RECONSTRUCTED, not the figures published on each
+    date (those are in ``record``), and the piece says so."""
+    p = data["previous"]
+    q, o = p["quarter"], p["outcome"]
+    path = p["path"]
+    dec = "," if lang == "es" else "."
+    f = lambda v, k=2: f"{v:.{k}f}".replace(".", dec)                       # noqa: E731
+    xs = [r["days_to_publication"] for r in path]
+    inside = sum(r["band"]["lo60"] <= o <= r["band"]["hi60"] for r in path)
+    inside90 = sum(r["band"]["lo90"] <= o <= r["band"]["hi90"] for r in path)
+    last = path[-1]["band"]
+
+    def draw(ax):
+        for k, a in (("90", 0.12), ("60", 0.24), ("30", 0.40)):
+            ax.fill_between(xs, [r["band"]["lo" + k] for r in path], [r["band"]["hi" + k] for r in path],
+                            color=NOW["light"], alpha=a, lw=0, zorder=2)
+        ax.plot(xs, [r["value"] for r in path], color=NOW["light"], lw=2.0, marker="o", ms=5,
+                mec="white", mew=0.8, zorder=4)
+        ax.plot([xs[0], 0], [o, o], color=INK, lw=0.9, ls=(0, (2, 3)), zorder=3)
+        ax.plot(0, o, "o", ms=9, color=INK, mec="white", mew=1.2, zorder=6, clip_on=False)
+        from matplotlib.lines import Line2D
+        from matplotlib.patches import Patch
+        word = {"es": "Banda al {k}%", "en": "{k}% band"}[lang]
+        keys = [Line2D([], [], color=NOW["light"], lw=2.0, marker="o", ms=5, mec="white", mew=0.8,
+                       label="Nowcast")]
+        keys += [Patch(facecolor=NOW["light"], alpha=a, lw=0, label=word.format(k=k))
+                 for k, a in (("30", 0.76), ("60", 0.36), ("90", 0.12))]
+        ax.legend(handles=keys, loc="upper right", frameon=False, borderaxespad=0.2,
+                  handlelength=1.6, labelspacing=0.35, prop={"family": SERIF, "size": 16})
+        lab = {"es": f"Dato oficial: {f(o)}", "en": f"Official figure: {f(o)}"}[lang]
+        ax.text(-3, o - 0.16, lab, ha="right", va="top", color=INK, **_serif(17, "bold"))
+        ax.set_xlim(xs[0] - 2, 4)
+        ticks = [t for t in (-120, -90, -60, -30, 0) if t >= xs[0]]
+        ax.set_xticks(ticks, [str(-t) for t in ticks])
+        ax.set_xlabel({"es": "D\u00edas para la publicaci\u00f3n del PBI", "en": "Days to the GDP release"}[lang],
+                      family=SERIF, size=17, labelpad=8)
+        lo = min(r["band"]["lo90"] for r in path)
+        hi = max(r["band"]["hi90"] for r in path)
+        ax.set_ylim(int(lo) if lo > 0 else int(lo) - 1, int(hi) + 1)
+
+    T = {"es": dict(
+            title="\u00bfQu\u00e9 significa una banda al 60%?",
+            chart=f"Nowcast del PBI de {q}, lecturas reconstruidas; variaci\u00f3n % interanual",
+            points=[
+                "Es el rango donde esperamos el dato oficial unas 6 de cada 10 veces. "
+                "Las otras 4, el dato cae fuera: la banda no es una garant\u00eda.",
+                "Se estrecha a medida que llegan los datos del trimestre.",
+                f"En {q} el dato oficial fue {f(o)}%. Qued\u00f3 dentro de la banda al 60% en "
+                f"{inside} de {len(path)} lecturas reconstruidas y dentro de la del 90% en {inside90} de {len(path)}. "
+                f"En la \u00faltima qued\u00f3 apenas fuera ({f(last['lo60'])} a {f(last['hi60'])}).",
+            ],
+            note="Notas: lecturas reconstruidas, no las publicadas en su fecha. Bandas al 30, 60 y 90%; punto: dato publicado."),
+         "en": dict(
+            title="What does a 60% band mean?",
+            chart=f"Nowcast of {q} GDP, reconstructed readings; year-on-year % change",
+            points=[
+                "It is the range where we expect the official figure about 6 times in 10. "
+                "The other 4, the figure falls outside: the band is not a guarantee.",
+                "It narrows as the quarter's data arrive.",
+                f"In {q} the official figure was {f(o)}%. It fell inside the 60% band in "
+                f"{inside} of {len(path)} reconstructed readings and inside the 90% band in {inside90} of {len(path)}. "
+                f"In the last one it fell just outside ({f(last['lo60'])} to {f(last['hi60'])}).",
+            ],
+            note="Notes: reconstructed readings, not those published at the time. 30, 60 and 90% bands; dot: published figure.")}[lang]
+    return explainer(out, "nowforecasting_leer_01_banda", 1, T["title"], T["chart"], draw,
+                     T["points"], T["note"], lang)
+
+
+EXPLAINERS = {"band": explainer_band}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--site", required=True, type=Path)
+    ap.add_argument("--explainer", choices=sorted(EXPLAINERS),
+                    help='write one "How to read it" piece (both languages) and stop; a piece is '
+                         "dated by the data it shows, so it is made once, on request")
+    ap.add_argument("--cover", action="store_true",
+                    help="write the LinkedIn Page cover (both languages) and stop")
+    ap.add_argument("--social", type=Path, default=Path("output/social"),
+                    help="where the explainers go (default: output/social)")
     a = ap.parse_args(argv)
+    if a.explainer or a.cover:
+        data = {lang: json.loads((a.site / "data" / "nowcast" / name).read_text())
+                for lang, name in (("en", "peru.json"), ("es", "peru.es.json"))}
+        if a.explainer:
+            a.social.mkdir(parents=True, exist_ok=True)
+            for lang in ("es", "en"):
+                print("  explainer", EXPLAINERS[a.explainer](a.social, data[lang], lang))
+        if a.cover:
+            brand = a.site / "static" / "images" / "brand"
+            for lang in ("es", "en"):
+                print("  cover", write_page_cover(brand, lang))
+        return
     out = a.site / "static" / "images" / "brand"
     out.mkdir(parents=True, exist_ok=True)
     write_symbol(out)

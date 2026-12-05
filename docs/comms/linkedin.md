@@ -1,12 +1,20 @@
 # NowForecasting on LinkedIn: launch and routine
 
+Strategy, calendar and Page texts (in Spanish): `plan_difusion.md`, kept local and out of the repository.
+
 Drafts only: nothing here is posted automatically. Images live in the website repo,
 `static/images/brand/` (regenerate with `python -m products.brand --site <site>`).
 
 ## Assets
 
 * Page logo or avatar: `nowforecasting_avatar_light.png` (or `_dark`), 400 x 400.
-* Cover, personal profile or page: `nowforecasting_linkedin_banner.png`, 1584 x 396.
+* Cover of a LinkedIn Page: `nowforecasting_linkedin_page_cover.es.png` (`.png` in English), 4200 x 700:
+  dark, with the wordmark, one hairline across the cover (blue up to now, red after) and the three
+  products under it (`python -m products.brand --site <site> --cover`). The Page logo is the symbol.
+* "Cómo leerlo" pieces, 1080 x 1350: `python -m products.brand --site <site> --explainer band` writes
+  `output/social/nowforecasting_leer_01_banda.es.png` (and the English one). A piece is dated by the
+  data it shows, so it is made once, on request, and never by the routine run.
+* Cover of a personal profile: `nowforecasting_linkedin_banner.png`, 1584 x 396.
 * Default link preview: `nowforecasting_og.png`, 1200 x 627.
 * Each bulletin: `nowforecasting_card_<date>.png` (`.es.png` in Spanish), 1200 x 627.
 * Horizontal logo: `nowforecasting_logo_light.svg` / `_dark.svg`, vector.
