@@ -15,7 +15,8 @@ the SVGs need no font):
   (400 x 400, LinkedIn page logo / profile);
 * ``nowforecasting_logo_light.svg`` / ``_dark.svg``: symbol + wordmark, horizontal;
 * ``nowforecasting_linkedin_banner.png`` (1584 x 396) and ``nowforecasting_og.png``
-  (1200 x 627, the default share image);
+  / ``.es.png`` (1200 x 627, the default share image; the mark sits in the central
+  square that WhatsApp crops to);
 * ``nowforecasting_card_<as_of>.png`` (1200 x 627): the bulletin's share card, drawn
   as a working-paper figure (serif, two-spine chart, booktabs table of the site's four
   headline numbers, notes and sources) from ``data/nowcast/peru.json``.
@@ -42,6 +43,7 @@ NOW = {"light": "#1F5FA8", "dark": "#6EA8E8"}
 FC = {"light": "#C8102E", "dark": "#FF4D5E"}
 GREY = "#8A8A8A"
 plt.rcParams["svg.fonttype"] = "path"          # outlined text: no font needed downstream
+plt.rcParams["svg.hashsalt"] = "nowforecasting"  # stable ids: regenerated SVGs diff only on change
 
 
 def _font(weight="Bold") -> fm.FontProperties:
@@ -89,7 +91,7 @@ def write_symbol(out: Path):
     for th, bg in (("light", "#FFFFFF"), ("dark", INK)):
         fig, ax = _canvas(512, 512, None)
         symbol(ax, 0, 0, 512, th)
-        fig.savefig(out / f"nowforecasting_symbol_{th}.svg", transparent=True)
+        fig.savefig(out / f"nowforecasting_symbol_{th}.svg", transparent=True, metadata={"Date": None})
         plt.close(fig)
         fig, ax = _canvas(400, 400, bg)                       # square avatar, safe margin
         symbol(ax, 70, 70, 260, th)
@@ -102,7 +104,7 @@ def write_logo(out: Path, theme: str):
     symbol(ax, 8, 8, 240, theme)
     wordmark(ax, 262, 122, 96, theme)
     kw = dict(transparent=True, bbox_inches="tight", pad_inches=0.08)
-    fig.savefig(out / f"nowforecasting_logo_{theme}.svg", **kw)
+    fig.savefig(out / f"nowforecasting_logo_{theme}.svg", metadata={"Date": None}, **kw)
     fig.savefig(out / f"nowforecasting_logo_{theme}.png", dpi=100, **kw)
     plt.close(fig)
 
@@ -126,26 +128,31 @@ def write_banner(out: Path):
     plt.close(fig)
 
 
-def write_og(out: Path):
-    """The default share image, paper style like the bulletin cards."""
-    fig, ax = _canvas(1200, 627, "#FFFFFF")
-    symbol(ax, 52, 500, 70, "light")
-    wordmark(ax, 132, 536, 32, "light")
-    ax.plot([56, 1144], [470, 470], color=RULE, lw=1.1)
-    ax.text(56, 384, "Peru\u2019s GDP, nowcast in real time", color=INK, va="baseline",
-            **_serif(52, "bold"))
-    ax.text(56, 312, "and forecast with uncertainty", color=INK, va="baseline",
-            **_serif(52, "bold"))
-    ax.text(56, 240, "Dynamic factor model, Bayesian VARs and a sectoral bridge;",
-            color="#444444", va="baseline", **_serif(28, style="italic"))
-    ax.text(56, 198, "bands calibrated on real-time errors.", color="#444444",
-            va="baseline", **_serif(28, style="italic"))
-    ax.plot([56, 1144], [120, 120], color=RULE, lw=0.5)
-    ax.text(56, 76, "Updated twice a month  \u00b7  open data",
-            color="#333333", va="baseline", **_serif(22))
-    ax.text(1144, 76, "renatovassallo.github.io/nowcast", color="#333333", ha="right",
-            va="baseline", **_serif(22))
-    fig.savefig(out / "nowforecasting_og.png", dpi=100, facecolor="#FFFFFF")
+OG_TEXT = {"en": ("Peru\u2019s GDP, nowcast in real time", "and forecast with uncertainty",
+                   "Updated twice a month  \u00b7  open data"),
+           "es": ("El PBI del Per\u00fa en tiempo real", "y su pron\u00f3stico con incertidumbre",
+                  "Dos veces al mes  \u00b7  datos abiertos")}
+
+
+def write_og(out: Path, lang: str = "en"):
+    """The default share image (1200 x 627), paper style. Everything that matters sits
+    in the CENTRAL SQUARE (x 286 to 913): WhatsApp and other messengers crop the
+    preview to that square, so they show the mark; LinkedIn shows the whole card."""
+    W, H = 1200, 627
+    fig, ax = _canvas(W, H, "#FFFFFF")
+    s = 250
+    symbol(ax, (W - s) / 2, 300, s, "light")
+    font = _font("Medium")
+    ax.text(W / 2, 270, "nowforecasting", color=INK, fontproperties=font, fontsize=44,
+            va="center", ha="center")
+    l1, l2, foot = OG_TEXT[lang]
+    ax.plot([330, 870], [222, 222], color=RULE, lw=0.8)
+    ax.text(W / 2, 176, l1, color=INK, ha="center", va="baseline", **_serif(28, "bold"))
+    ax.text(W / 2, 138, l2, color="#444444", ha="center", va="baseline",
+            **_serif(25, style="italic"))
+    ax.text(W / 2, 80, foot, color="#333333", ha="center", va="baseline", **_serif(19))
+    name = "nowforecasting_og" + ("" if lang == "en" else "." + lang) + ".png"
+    fig.savefig(out / name, dpi=100, facecolor="#FFFFFF")
     plt.close(fig)
 
 
@@ -298,7 +305,8 @@ def main(argv=None):
     for th in ("light", "dark"):
         write_logo(out, th)
     write_banner(out)
-    write_og(out)
+    for lang in ("en", "es"):
+        write_og(out, lang)
     for lang, name in (("en", "peru.json"), ("es", "peru.es.json")):
         f = a.site / "data" / "nowcast" / name
         if f.exists():
