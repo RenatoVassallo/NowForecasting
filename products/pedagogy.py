@@ -70,6 +70,7 @@ def draw_calendar(ax, data: dict, lang: str):
             ax.plot(x, yy, "o", ms=11, color=NOW["light"], alpha=(0.45, 0.7, 1.0)[k], mec="white",
                     mew=1.0, zorder=3)
             ax.text(x, yy + 0.32, c["month"][:1].upper(), ha="center", va="bottom", color="#555555",
+                    zorder=4, bbox=dict(boxstyle="square,pad=0.15", fc="white", ec="none"),
                     **_serif(11))
         ax.text(qs - 50, yy, f"{r['label']} ({r['delay_days']} d)", ha="left", va="center", color=INK,
                 **_serif(15))
@@ -77,8 +78,8 @@ def draw_calendar(ax, data: dict, lang: str):
     ax.axvline(pub, color=FC["light"], lw=1.4, zorder=1)
     T = {"es": (f"Fin de {q}", f"PBI de {q}"), "en": (f"End of {q}", f"{q} GDP")}[lang]
     top = len(rows) + 1.05
-    ax.text(qe, top, T[0], ha="center", va="bottom", color=INK, **_serif(14, style="italic"))
-    ax.text(pub + 1, top, T[1], ha="right", va="bottom", color=FC["light"], **_serif(14, "bold"))
+    ax.text(qe - 3, top, T[0], ha="right", va="bottom", color=INK, **_serif(14, style="italic"))
+    ax.text(pub - 3, top, T[1], ha="right", va="bottom", color=FC["light"], **_serif(14, "bold"))
     ax.set_ylim(0.4, len(rows) + 1.6)
     ax.set_xlim(qs - 52, max(pub, first) + 8)
     ax.set_yticks([])
@@ -203,14 +204,18 @@ def draw_gap(ax, data: dict, lang: str, start: str = "2010Q1"):
 
 
 # ------------------------------------------------------------------ pieces
-def piece(out: Path, nn: int, name: str, title: str, chart: str, draw, points, note, lang) -> Path:
+def piece(out: Path, nn: int, name: str, title: str, chart: str, draw, points, note, lang,
+          src: dict | None = None) -> Path:
+    """src: the sources line, when the chart draws on more than BCRP and INEI."""
     from products import brand
-    old = brand.EXPL_SERIES[lang]
+    old, old_src = brand.EXPL_SERIES[lang], brand.EXPL_SRC[lang]
     brand.EXPL_SERIES[lang] = SERIES if lang == "es" else "Method"
+    if src:
+        brand.EXPL_SRC[lang] = src[lang]
     try:
         return explainer(out, f"{nn:02d}_{name}", nn, title, chart, draw, points, note, lang)
     finally:
-        brand.EXPL_SERIES[lang] = old
+        brand.EXPL_SERIES[lang], brand.EXPL_SRC[lang] = old, old_src
 
 
 def p_nowcasting(out, data, lang):
@@ -234,8 +239,11 @@ def p_nowcasting(out, data, lang):
                 f"In our back-test the error falls from {f(e[120])} pp 120 days before the release to "
                 f"{f(e[1])} pp the day before."],
         note="Notes: the grey span is the quarter; each dot is the day a month (O, N, D) arrives at its usual lag.")}[lang]
+    # US industrial production comes from the Federal Reserve, via FRED
+    src = {"es": "Fuentes: BCRP, INEI, Reserva Federal (FRED); estimaciones de NowForecasting.",
+           "en": "Sources: BCRP, INEI, Federal Reserve (FRED); NowForecasting estimates."}
     return piece(out, 1, "nowcasting", T["title"], T["chart"], lambda ax: draw_calendar(ax, data, lang),
-                 T["points"], T["note"], lang)
+                 T["points"], T["note"], lang, src)
 
 
 def p_bridge(out, data, lang):
