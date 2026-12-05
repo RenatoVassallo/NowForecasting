@@ -304,7 +304,7 @@ def p_bvar(out, data, lang):
                 "The prior's tightness is chosen by the data, maximising the marginal likelihood.",
                 f"Missing months are its conditional expectation: {f(v[60])} pp 60 days before the release."],
         note="Notes: pseudo real time, last ten years without 2020 and 2021. Red: the BVAR; blue: the combination.")}[lang]
-    return piece(out, 5, "bvar", T["title"], T["chart"], lambda ax: draw_rmse(ax, data, lang, "BVAR (monthly)"),
+    return piece(out, 6, "bvar", T["title"], T["chart"], lambda ax: draw_rmse(ax, data, lang, "BVAR (monthly)"),
                  T["points"], T["note"], lang)
 
 
@@ -326,7 +326,7 @@ def p_combination(out, data, lang):
                 "the factor model.",
                 "Weights estimated from past errors do not beat the simple average: the forecast combination puzzle."],
         note="Notes: pseudo real time, 2017 to 2026 without 2020 and 2021, all origins. Source: methodology note.")}[lang]
-    return piece(out, 6, "combinacion", T["title"], T["chart"], lambda ax: draw_combination(ax, data, lang),
+    return piece(out, 7, "combinacion", T["title"], T["chart"], lambda ax: draw_combination(ax, data, lang),
                  T["points"], T["note"], lang)
 
 
@@ -369,7 +369,7 @@ def p_gap(out, data, lang):
                 f"Our model puts it at {f(g['median'], 1)}% in {q}, with a 68% band of "
                 f"{f(g['lo68'], 1)} to {f(g['hi68'], 1)}: in practice, closed."],
         note="Notes: unobserved-components model with stochastic volatility (UC-SV); HP with lambda 1600. 2020 is off the scale.")}[lang]
-    return piece(out, 9, "brecha", T["title"], T["chart"], lambda ax: draw_gap(ax, data, lang),
+    return piece(out, 10, "brecha", T["title"], T["chart"], lambda ax: draw_gap(ax, data, lang),
                  T["points"], T["note"], lang)
 
 
