@@ -54,3 +54,15 @@ def test_annual_band_refuses_a_year_beyond_the_horizon(tmp_path):
     p, raw, _ = _setup(tmp_path, H=6)                # 2026Q4 .. 2028Q1
     assert se.annual_band(p, 2028, raw=raw) is None
     assert se.annual_band(p, 2027, raw=raw) is not None
+
+
+def test_next_quarter_only_between_quarter_end_and_release():
+    rows = [{"h": 0, "quarter": "2026Q4", "median": 3.19, "lo60": 2.3, "hi60": 3.9},
+            {"h": 1, "quarter": "2027Q1", "median": 2.79, "lo60": 1.6, "hi60": 3.9}]
+    q = pd.Period("2026Q4", freq="Q")
+    assert se.next_quarter(rows, q, "2026-12-04", "2027-02-20") is None
+    assert se.next_quarter(rows, q, "2026-12-31", "2027-02-20") is None
+    nq = se.next_quarter(rows, q, "2027-01-08", "2027-02-20")
+    assert nq["quarter"] == "2027Q1" and nq["after"] == "2026Q4" and nq["after_date"] == "2027-02-20"
+    assert nq[f"lo{se.HEAD}"] == 1.6
+    assert se.next_quarter(rows[:1], q, "2027-01-08", "2027-02-20") is None

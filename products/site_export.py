@@ -1410,6 +1410,9 @@ def build(run: Path, uc_path: Path | None, window_days: int,
                       **{k: _r(getattr(r, k), 2) for p in PCT for k in (f"lo{p}", f"hi{p}")}}
                      for r in vfan.itertuples() if r.h >= 1]
             out["forecast"] = {"model": "BVAR", "origin": as_of, "rows": rows}
+            nq = next_quarter(rows, quarter, as_of, pub)
+            if nq is not None:
+                out["next_quarter"] = nq
             if SCENARIO is not None:
                 # the page's scenario tool: payload URL, engine version, observed cells
                 out["forecast"]["scenario"] = {
@@ -1426,6 +1429,21 @@ def build(run: Path, uc_path: Path | None, window_days: int,
 # and the day after monthly GDP and cement (~21st), the two monthly information events
 # that move the leading indicators (owner decision, 2026-12-04).
 PUBLICATION_DAYS = (8, 22)
+
+
+def next_quarter(rows: list[dict], quarter: pd.Period, as_of, publication) -> dict | None:
+    """The quarter after the target, shown as a FORECAST while the target is over but
+    not yet published (between its end and the GDP release): the h = 1 row of the
+    BVAR fan with its headline band, and when it becomes the nowcast. None before the
+    target quarter ends (the next quarter has not started) or without a fan."""
+    if pd.Timestamp(as_of).normalize() <= quarter.end_time.normalize():
+        return None
+    r = next((r for r in rows if r["h"] == 1), None)
+    if r is None:
+        return None
+    return {"quarter": r["quarter"], "median": r["median"], "level": HEAD,
+            f"lo{HEAD}": r[f"lo{HEAD}"], f"hi{HEAD}": r[f"hi{HEAD}"],
+            "after": str(quarter), "after_date": str(pd.Timestamp(publication).date())}
 
 
 def next_update(as_of) -> str:
