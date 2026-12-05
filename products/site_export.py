@@ -1428,7 +1428,7 @@ def build(run: Path, uc_path: Path | None, window_days: int,
 # Bulletins go out on the 8th and the 22nd: the day after the business surveys (~7th)
 # and the day after monthly GDP and cement (~21st), the two monthly information events
 # that move the leading indicators (owner decision, 2026-12-04).
-PUBLICATION_DAYS = (8, 22)
+PUBLICATION_DAYS = tuple(META.LIVE["calendar_days"])   # the bulletin days = the path's
 
 
 def next_quarter(rows: list[dict], quarter: pd.Period, as_of, publication) -> dict | None:

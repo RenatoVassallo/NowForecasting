@@ -91,7 +91,11 @@ BANDS = {"levels": (0.50, 0.70, 0.90), "lookback_years": 10,
 BACKTEST = {"days_before": 120, "step_days": 15}
 
 # --- live sweep of the current, unpublished quarter ---------------------------
-LIVE = {"step_days": 7}          # weekly nowcast path up to today
+# The published path of the Peru nowcast reads on the bulletin calendar (the 8th and
+# the 22nd), so its readings are evenly spaced and each matches a publication
+# (owner, 2026-12-05); "step_days" is the weekly grid of sweeps without a calendar
+# (the China satellite).
+LIVE = {"step_days": 7, "calendar_days": (8, 22)}
 
 # --- dynamic evaluation window for the production report ----------------------
 METRICS_LOOKBACK_YEARS = 10      # adds a rolling "last 10y ex-COVID" scoreboard

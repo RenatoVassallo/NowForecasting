@@ -77,7 +77,8 @@ def run(target, models: dict, *, panel=None, n_jobs: int = 8,
     else:
         bt = backtest
     live = rcyc.live_path(mpanel, target, models, step_days=metadata.LIVE["step_days"],
-                          days_before=metadata.BACKTEST["days_before"], today=as_of)
+                          days_before=metadata.BACKTEST["days_before"], today=as_of,
+                          calendar_days=metadata.LIVE["calendar_days"])
     full = (pd.concat([f.astype({"y_std": "float64"}, errors="ignore")
                    for f in (bt, live) if len(f)], ignore_index=True)
             if len(live) else bt)

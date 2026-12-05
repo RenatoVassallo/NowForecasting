@@ -54,7 +54,8 @@ def _write_news(store, result, panel, as_of) -> str:
             mpanel, result.target, result.models, members, tgt.NEWS_UNITS,
             specs={m: metadata.MODELS["peru_gdp"][m][1] for m in members},
             step_days=metadata.LIVE["step_days"], days_before=metadata.BACKTEST["days_before"],
-            today=as_of, live=live, headline=metadata.combo("peru_gdp")["name"])
+            today=as_of, live=live, headline=metadata.combo("peru_gdp")["name"],
+            calendar_days=metadata.LIVE["calendar_days"])
     except Exception as exc:                               # explanatory layer: never blocks
         return f"- news decomposition FAILED ({type(exc).__name__}: {exc}); not written"
     recon = float(C["recon_error"].abs().max()) if len(C) else 0.0

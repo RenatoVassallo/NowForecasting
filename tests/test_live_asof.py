@@ -169,3 +169,19 @@ def test_historical_terminal_origin_is_the_exact_as_of():
 def test_no_released_target_fails_clearly():
     with pytest.raises(RuntimeError, match="no released"):
         _sweep("2015-02-01")               # before the first release (2015Q1+52d)
+
+
+def test_calendar_grid_reads_on_the_bulletin_days():
+    # 2026Q2 publishes ~Aug 21: 120 days before is Apr 23, so the calendar grid
+    # starts May 8; the as-of stays the terminal origin, on or off the calendar
+    _, _, pub, _, origins = rc.live_grid(_panel(), _Spec, today=pd.Timestamp("2026-08-08"),
+                                         calendar_days=(8, 22))
+    assert origins == [pd.Timestamp(d) for d in ("2026-05-08", "2026-05-22", "2026-06-08",
+                                                  "2026-06-22", "2026-07-08", "2026-07-22",
+                                                  "2026-08-08")]
+    _, _, _, _, off = rc.live_grid(_panel(), _Spec, today=pd.Timestamp("2026-08-10"),
+                                   calendar_days=(8, 22))
+    assert off[-2:] == [pd.Timestamp("2026-07-22"), pd.Timestamp("2026-08-10")]
+    live = rc.live_path(_panel(), _Spec, dict(MODELS), today=pd.Timestamp("2026-08-08"),
+                        calendar_days=(8, 22))
+    assert sorted(live.origin_date.unique()) == origins

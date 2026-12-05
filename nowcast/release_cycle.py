@@ -137,12 +137,22 @@ def require_exact_origin(origin, as_of, what: str) -> None:
             "(never relabel an old origin)")
 
 
+def calendar_origins(start: pd.Timestamp, today: pd.Timestamp, days) -> list[pd.Timestamp]:
+    """Every date in [start, today] whose day of the month is in ``days``."""
+    rng = pd.date_range(pd.Timestamp(start).normalize(), pd.Timestamp(today).normalize(), freq="D")
+    return [d for d in rng if d.day in set(days)]
+
+
 def live_grid(panel, spec, *, step_days: int = 7, days_before: int = 120,
-              today: pd.Timestamp | None = None):
+              today: pd.Timestamp | None = None, calendar_days=None):
     """(working panel, live quarter Q, publication date, quarter end, origins).
 
     The ONE definition of the live sweep's grid: :func:`live_path` and the news
     decomposition (``nowcast.news``) walk the same origins on the same panel.
+    ``calendar_days`` (e.g. (8, 22)): the origins are those days of each month
+    from ``days_before`` the publication up to today, in place of the weekly
+    grid; today is always the terminal origin either way, and replaces a calendar
+    day less than a week before it (a run that slipped off the calendar).
     """
 
     today = pd.Timestamp.now().normalize() if today is None else pd.Timestamp(today).normalize()
@@ -173,15 +183,22 @@ def live_grid(panel, spec, *, step_days: int = 7, days_before: int = 120,
     # the weekly grid gives the historical sweep; the run's EXACT as-of date
     # is always the terminal origin, so the published nowcast's information
     # set is the run's information set (de-duplicated when today is on-grid)
-    origins = sorted({o for o in make_daily_origin_grid(pub, days_before=days_before,
-                                                        days_after=0, step_days=step_days)
-                      if o <= today} | {today})
+    if calendar_days:
+        grid = calendar_origins(pub - pd.Timedelta(days=days_before), today, calendar_days)
+        # a run that slips off the calendar takes the slot it slipped from: no
+        # reading a day or two before the published one
+        grid = [g for g in grid if not 0 < (today - g).days < 7]
+    else:
+        grid = [o for o in make_daily_origin_grid(pub, days_before=days_before,
+                                                  days_after=0, step_days=step_days)
+                if o <= today]
+    origins = sorted(set(grid) | {today})
     return p2, Q, pub, q_end, origins
 
 
 def live_path(panel, spec, models: dict, *, step_days: int = 7,
               days_before: int = 120, min_train: int = 20,
-              today: pd.Timestamp | None = None) -> pd.DataFrame:
+              today: pd.Timestamp | None = None, calendar_days=None) -> pd.DataFrame:
     """Weekly real-time nowcasts of the next unpublished quarter, up to today.
 
     Mirrors the backtest harness's per-quarter sweep (masked information sets,
@@ -191,7 +208,8 @@ def live_path(panel, spec, models: dict, *, step_days: int = 7,
 
     target = spec.target
     p2, Q, pub, q_end, origins = live_grid(panel, spec, step_days=step_days,
-                                           days_before=days_before, today=today)
+                                           days_before=days_before, today=today,
+                                           calendar_days=calendar_days)
     engine = RealtimeEngine(p2)
     models = {name: copy.deepcopy(m) for name, m in models.items()}
     rows, cached, last_count = [], {}, None

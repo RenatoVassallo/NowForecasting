@@ -124,7 +124,7 @@ def _count(info) -> int:
 def live_news(panel, spec, models: dict, members: list, units: dict, *,
               specs: dict | None = None, step_days: int = 7, days_before: int = 120,
               min_train: int = 20, today=None, live: pd.DataFrame | None = None,
-              headline: str = "Ensemble") -> tuple[pd.DataFrame, pd.DataFrame]:
+              headline: str = "Ensemble", calendar_days=None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """News of every move of the live path, by member and for the headline.
 
     ``units``: column -> (unit, group) (``targets.<t>.NEWS_UNITS``); every input
@@ -139,7 +139,8 @@ def live_news(panel, spec, models: dict, members: list, units: dict, *,
     """
 
     p2, Q, pub, _, origins = rcyc.live_grid(panel, spec, step_days=step_days,
-                                            days_before=days_before, today=today)
+                                            days_before=days_before, today=today,
+                                            calendar_days=calendar_days)
     engine = RealtimeEngine(p2)
     target = spec.target
     infos = {}
