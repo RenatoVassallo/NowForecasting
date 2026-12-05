@@ -222,9 +222,12 @@ late: both preflight stops so far (g_invq_m, us_cpi_yoy) were project defects.
   the forecast path (column `central`: the nowcast's mode at h=0, BVAR medians
   after), the monthly and quarterly panels the models read and their dictionary
   (`products/site_export.py:OPEN`, `open_data`). Licensed series are left out
-  (`OPEN_EXCLUDED`: Cboe VIX, J.P. Morgan EMBIG). Brand assets and the bulletin's
-  share card come from `products/brand.py`; LinkedIn drafts per bulletin go to the
-  git-ignored `output/social/` (`docs/comms/linkedin.md`). Share images are drawn as
+  (`OPEN_EXCLUDED`: Cboe VIX, J.P. Morgan EMBIG). Brand assets (website
+  `static/images/brand/`) and the bulletin's share card (`static/images/nowcast/cards/`,
+  generated and committed by `publish_site.py`) come from `products/brand.py`; each
+  bulletin's LinkedIn folder (post text, card copies, run id) goes to the git-ignored
+  `output/social/<as_of>/` (`docs/comms/linkedin.md`). Card and post carry the nowcast
+  and what moved it, never the forecast. Share images are drawn as
   working-paper figures (Times-like STIX serif, booktabs table), not dashboards.
 - **Site text must not go stale between runs** (pages are static for ~2 weeks): no
   "today"/"hoy"/"in N days"; chart markers carry the as-of date, counts are stated

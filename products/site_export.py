@@ -138,7 +138,6 @@ TEXT = {
         "b_pot": "Potential growth in {q}: {pot}% year on year ({pot2}% on average over two years).",
         "b_next_h": "Next",
         "b_next_item": "{label}, {period}: {date}.",
-        "b_next_bulletin": "Next bulletin: {date}.",
         "b_description": "{q} nowcast {v}%, {verb}.",
     },
     "es": {
@@ -210,7 +209,6 @@ TEXT = {
         "b_pot": "Crecimiento potencial en {q}: {pot}% interanual ({pot2}% en promedio en dos años).",
         "b_next_h": "Próximo",
         "b_next_item": "{label}, {period}: {date}.",
-        "b_next_bulletin": "Próximo boletín: {date}.",
         "b_description": "Nowcast de {q}: {v}%, {verb}.",
     },
 }
@@ -1576,11 +1574,10 @@ def write_bulletin(data: dict, site: Path, lang: str = "en") -> Path:
         sections.append({"id": "gap", "h": tx(lang, "b_gap_h"), "items": gap})
     nxt = [tx(lang, "b_next_item", label=r["label"], period=r["period"],
               date=fdate(r["date"], lang, "day_long")) for r in data["clock"]["upcoming"][:3]]
-    if data.get("next_update"):
-        nxt.append(tx(lang, "b_next_bulletin", date=fdate(data["next_update"], lang, "day_long")))
+    # no date for the next bulletin: the site promises a rhythm, not a day (owner, 2026-12-05)
     if nxt:
         sections.append({"id": "next", "h": tx(lang, "b_next_h"), "items": nxt})
-    card = f"images/brand/nowforecasting_card_{data['as_of']}{'' if lang == LANGS[0] else '.' + lang}.png"
+    card = f"images/nowcast/cards/{data['as_of']}{'' if lang == LANGS[0] else '.' + lang}.png"
     fm = {
         "title": title, "date": data["as_of"], "draft": False,
         "description": tx(lang, "b_description", q=n["quarter"], v=num(n["value"], lang),
@@ -1613,45 +1610,94 @@ def write_bulletin(data: dict, site: Path, lang: str = "en") -> Path:
 
 SITE_URL = "https://renatovassallo.github.io"
 SOCIAL = REPO / "output" / "social"             # git-ignored: drafts to paste, never posted
+COUNT = {"es": ("un trimestre publicado", "dos trimestres publicados", "tres trimestres publicados"),
+         "en": ("one published quarter", "two published quarters", "three published quarters")}
+
+
+def drivers(data: dict, k: int = 3) -> list[tuple[str, float]]:
+    """What moved the nowcast since the last bulletin: the release items of the moves in
+    the change window, summed by label, largest first (re-estimation included)."""
+    c = data["change"]
+    moves = {m["n"] for m in data.get("ledger", []) if c["from"] < m["to"] <= c["to"]}
+    tot: dict[str, float] = {}
+    for b in data.get("charts", {}).get("news", {}).get("bars", {}).get("bars", []):
+        if b["n"] in moves:
+            for it in b["items"]:
+                tot[it["label"]] = tot.get(it["label"], 0.0) + it["v"]
+    out = sorted(((lab, v) for lab, v in tot.items() if abs(v) >= 0.005), key=lambda t: -abs(t[1]))
+    return out[:k]
 
 
 def social_post(data: dict, lang: str = "en") -> str:
-    """The LinkedIn draft of a bulletin, from its numbers (pasted by hand with its card)."""
+    """The LinkedIn draft of a bulletin, from its numbers (pasted by hand with its card).
+    It carries the nowcast and what moved it. The year's growth appears only when it
+    needs no forecast quarter (brand.card_annual); the forecast stays on the site."""
+    from products.brand import card_annual
     n, c = data["nowcast"], data["change"]
     d = c["delta"] or 0.0
     es = lang == "es"
-    verb = (("sin cambios" if es else "unchanged") if abs(d) < 0.005 else
-            (f"{'+' if d > 0 else '−'}{num(abs(d), lang)} {'p.p.' if es else 'pp'}"))
-    an, an2 = data.get("annual"), data.get("annual_next")
-    url = f"{SITE_URL}/{'es/' if es else ''}nowcast/bulletins/{data['as_of']}/"
-    rel = "; ".join(f"{r['label']} ({r['period']})" for r in c["releases"]) or \
-        ("ninguna; re-estimación" if es else "none; re-estimation")
-    nxt = "; ".join(f"{r['label']} ({fdate(r['date'], lang, 'day')})"
-                    for r in data["clock"]["upcoming"][:3])
+    pp = "p.p." if es else "pp"
     lo, hi = num(n[f"lo{n['level']}"], lang, nd=1), num(n[f"hi{n['level']}"], lang, nd=1)
-    if es:
-        lines = [f"Nowcast del PBI de Perú | {fdate(data['as_of'], lang, 'long')}", "",
-                 f"NowForecasting estima el crecimiento del PBI real de Perú en {n['quarter']} en "
-                 f"{num(n['value'], lang)}% interanual (banda al {n['level']}%: {lo} a {hi}); "
-                 f"cambio desde el {fdate(c['from'], lang, 'day')}: {verb}."]
-        if an:
-            lines.append(f"Con el pronóstico: {num(an['value'], lang, nd=1)}% en {an['year']}"
-                         + (f" y {num(an2['value'], lang, nd=1)}% en {an2['year']}." if an2 else "."))
-        lines += [f"Qué lo movió: {rel}.", f"Próximas publicaciones: {nxt}.", "",
-                  f"Boletín, gráficos y datos abiertos: {url}", "",
-                  "#Perú #PBI #Nowcasting #Macroeconomía #Pronósticos"]
+    since = fdate(c["from"], lang, "day_long")
+    if abs(d) < 0.005:
+        move = f"sin cambios desde el {since}" if es else f"unchanged since {since}"
     else:
-        lines = [f"Peru GDP nowcast | {fdate(data['as_of'], lang, 'long')}", "",
-                 f"NowForecasting puts Peru's real GDP growth in {n['quarter']} at "
-                 f"{num(n['value'], lang)}% year on year ({n['level']}% band: {lo} to {hi}); "
-                 f"change since {fdate(c['from'], lang, 'day')}: {verb}."]
+        move = (f"{'+' if d > 0 else '−'}{num(abs(d), lang)} {pp} desde el {since}" if es else
+                f"{'+' if d > 0 else '−'}{num(abs(d), lang)} {pp} since {since}")
+    when = fdate(data["as_of"], lang, "day_long")
+    sg = lambda v: f"{'+' if v > 0 else '−'}{num(abs(v), lang)} {pp}"          # noqa: E731
+    drv = drivers(data)
+    an = card_annual(data)
+    url = f"{SITE_URL}/{'es/' if es else ''}nowcast/bulletins/{data['as_of']}/"
+    low = lambda t: t[0].lower() + t[1:] if es and len(t) > 1 and t[1].islower() else t   # noqa: E731  ("PBI", "EE.UU." stay)
+    nxt = ", ".join(f"{low(r['label'])} ({fdate(r['date'], lang, 'day')})"
+                    for r in data["clock"]["upcoming"][:3])
+    if es:
+        lines = [f"Nowcast del PBI de Perú para {n['quarter']}: {num(n['value'], lang)}% interanual "
+                 f"(banda al {n['level']}%: {lo} a {hi}).",
+                 f"Actualización del {when}: {move}.", ""]
+        if drv:
+            lines += ["Qué lo movió:"] + [f"· {lab}: {sg(v)}" for lab, v in drv] + [""]
+        else:
+            lines += ["Ningún dato nuevo llegó a los modelos; el cambio viene de la reestimación.", ""]
         if an:
-            lines.append(f"Including the forecast: {num(an['value'], lang, nd=1)}% in {an['year']}"
-                         + (f" and {num(an2['value'], lang, nd=1)}% in {an2['year']}." if an2 else "."))
-        lines += [f"What moved it: {rel}.", f"Next releases: {nxt}.", "",
-                  f"Bulletin, charts and open data: {url}", "",
-                  "#Peru #GDP #Nowcasting #Macroeconomics #Forecasting"]
-    return "\n".join(lines).replace("p.p..", "p.p.") + "\n"
+            lines.append(f"Con {COUNT['es'][an['published'] - 1]} y este nowcast, el PBI de "
+                         f"{an['year']} crecería {num(an['value'], lang, nd=1)}%.")
+        lines += [f"Próximos datos: {nxt}.", "", f"Boletín, gráficos y datos: {url}", "",
+                  "#PBI #Perú #Nowcasting"]
+    else:
+        lines = [f"Peru GDP nowcast for {n['quarter']}: {num(n['value'], lang)}% year on year "
+                 f"({n['level']}% band: {lo} to {hi}).",
+                 f"Update of {when}: {move}.", ""]
+        if drv:
+            lines += ["What moved it:"] + [f"· {lab}: {sg(v)}" for lab, v in drv] + [""]
+        else:
+            lines += ["No new data reached the models; the change comes from re-estimation.", ""]
+        if an:
+            lines.append(f"With {COUNT['en'][an['published'] - 1]} and this nowcast, GDP would grow "
+                         f"{num(an['value'], lang, nd=1)}% in {an['year']}.")
+        lines += [f"Next releases: {nxt}.", "", f"Bulletin, charts and data: {url}", "",
+                  "#GDP #Peru #Nowcasting"]
+    return "\n".join(lines) + "\n"
+
+
+def social_bundle(datas: dict, site: Path) -> Path:
+    """Everything needed to post one bulletin, in one dated folder outside the site:
+    output/social/<as_of>/ with post.<lang>.txt, card.<lang>.png (copies of the cards
+    the site serves) and run.txt. Nothing here is posted automatically."""
+    import shutil
+    first = next(iter(datas.values()))
+    out = SOCIAL / first["as_of"]
+    out.mkdir(parents=True, exist_ok=True)
+    for lang, d in datas.items():
+        (out / f"post.{lang}.txt").write_text(social_post(d, lang))
+        src = site / "static" / "images" / "nowcast" / "cards" / \
+            f"{d['as_of']}{'' if lang == LANGS[0] else '.' + lang}.png"
+        if src.exists():
+            shutil.copy2(src, out / f"card.{lang}.png")
+    (out / "run.txt").write_text(f"run {first['run_id']}\nas_of {first['as_of']}\n"
+                                 f"bulletin {SITE_URL}/es/nowcast/bulletins/{first['as_of']}/\n")
+    return out
 
 
 def main(argv=None):
@@ -1668,14 +1714,10 @@ def main(argv=None):
     if not a.no_bulletin:
         files += [write_bulletin(d, a.site, lang) for lang, d in datas.items()]
         from products import brand                      # the bulletin's share card
-        out = a.site / "static" / "images" / "brand"
+        out = a.site / brand.CARDS
         out.mkdir(parents=True, exist_ok=True)
         files += [brand.write_card(out, d, lang) for lang, d in datas.items()]
-        SOCIAL.mkdir(parents=True, exist_ok=True)
-        for lang, d in datas.items():                   # outside the site: drafts only
-            f = SOCIAL / f"linkedin_{d['as_of']}.{lang}.txt"
-            f.write_text(social_post(d, lang))
-            print("    draft", f.relative_to(REPO))
+        print("    social", social_bundle(datas, a.site).relative_to(REPO))   # outside the site
     data = datas[LANGS[0]]
     n = data["nowcast"]
     print(f"[site] {run.name}: {n['quarter']} = {n['value']:.2f}% "

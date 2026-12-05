@@ -39,7 +39,8 @@ RUNS = REPO / "output" / "runs"
 LOGS = REPO / "output" / "logs"
 LABEL = "local.nowforecasting.publish"
 PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
-GENERATED = ("data/nowcast", "static/data/nowcast", "content/nowcast/bulletins")
+GENERATED = ("data/nowcast", "static/data/nowcast", "content/nowcast/bulletins",
+             "static/images/nowcast")          # the bulletin share cards
 BRANCH = "develop"
 PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 

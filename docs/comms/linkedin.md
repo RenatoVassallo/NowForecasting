@@ -12,21 +12,31 @@ Drafts only: nothing here is posted automatically. Images live in the website re
   dark, with the wordmark, one hairline across the cover (blue up to now, red after) and the three
   products under it (`python -m products.brand --site <site> --cover`). The Page logo is the symbol.
 * "Cómo leerlo" pieces, 1080 x 1350: `python -m products.brand --site <site> --explainer band` writes
-  `output/social/nowforecasting_leer_01_banda.es.png` (and the English one). A piece is dated by the
-  data it shows, so it is made once, on request, and never by the routine run.
+  `output/social/leer/01_banda/imagen.es.png` (and `imagen.en.png`); the post text sits beside it as
+  `texto.es.txt`. A piece is dated by the data it shows, so it is made once, on request, and never by
+  the routine run.
 * Cover of a personal profile: `nowforecasting_linkedin_banner.png`, 1584 x 396.
 * Default link preview: `nowforecasting_og.png`, 1200 x 627.
-* Each bulletin: `nowforecasting_card_<date>.png` (`.es.png` in Spanish), 1200 x 627.
+* Each bulletin's card: not under `brand/` but `static/images/nowcast/cards/<date>.png`
+  (`.es.png` in Spanish), 1200 x 627: the nowcast and what moved it, no forecast.
 * Horizontal logo: `nowforecasting_logo_light.svg` / `_dark.svg`, vector.
 
 The cover keeps its content right of x = 480, clear of the profile photo.
 
 ## Routine (twice a month, after each bulletin)
 
-`products/site_export.py` writes a ready draft per language to
-`output/social/linkedin_<date>.<lang>.txt`, built from the bulletin's own numbers.
-Post it with the matching card attached as an image; LinkedIn shows the first two lines
-before "see more", so the headline number is in line three at the latest.
+`products/site_export.py` writes one folder per bulletin, `output/social/<date>/`:
+`post.es.txt` and `post.en.txt` (built from the bulletin's own numbers), `card.es.png` and
+`card.en.png` (copies of the cards the site serves) and `run.txt`. Post the text with the
+card of the same language. The first line is the number and its band, the second the
+change; then what moved it. The year's growth appears only when it needs no forecast
+quarter; the forecast and the output gap stay on the site (owner decision, 2026-12-05).
+
+```
+output/social/
+  2026-12-04/        post.es.txt  post.en.txt  card.es.png  card.en.png  run.txt
+  leer/01_banda/     imagen.es.png  imagen.en.png  texto.es.txt
+```
 
 Suggested rhythm: English and Spanish on alternate bulletins, or Spanish on the
 profile and English in a reply. Post on the bulletin day, mid-morning Lima time.

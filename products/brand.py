@@ -19,9 +19,9 @@ the SVGs need no font):
   personal profile) and ``nowforecasting_og.png``
   / ``.es.png`` (1200 x 627, the default share image; the mark sits in the central
   square that WhatsApp crops to);
-* ``nowforecasting_card_<as_of>.png`` (1200 x 627): the bulletin's share card, drawn
-  as a working-paper figure (serif, two-spine chart, booktabs table of the site's four
-  headline numbers, notes and sources) from ``data/nowcast/peru.json``.
+* the bulletin's share card (1200 x 627), NOT under ``brand/`` but in
+  ``static/images/nowcast/cards/<as_of>.png`` (``.es.png`` in Spanish): a working-paper
+  figure of the nowcast and what moved it (no forecast), from ``data/nowcast/peru.json``.
 
 The share images use a Times-like serif (STIX, bundled with matplotlib) to match the
 methodology note; the wordmark stays in Plex Mono.
@@ -184,6 +184,8 @@ def write_og(out: Path, lang: str = "en"):
     plt.close(fig)
 
 
+CARDS = Path("static/images/nowcast/cards")   # in the Hugo repo: one share card per bulletin,
+                                              # generated (products/publish_site.py commits it)
 SERIF = "STIXGeneral"            # Times-like and bundled with matplotlib: matches the
                                  # methodology note (newtx) on any machine
 RULE = "#222222"
@@ -194,41 +196,61 @@ def _serif(size, weight="normal", style="normal") -> dict:
 
 
 CARD_TEXT = {
-    "en": dict(title="Peru: GDP growth, nowcast and forecast",
+    "en": dict(title="Peru: GDP nowcast for {q}",
                sub="Real GDP, year-on-year % change, seasonally adjusted",
-               col="%", nc="Nowcast {q}", band="{p}% band", to=" to ", gdp="GDP growth {y}",
-               gap="Output gap {q}", pot="Potential growth {q}",
-               note="Notes: shaded areas are the 30, 60 and 90% bands; the dot is the nowcast. "
-                    "Output gap in % of potential (UC-SV model).",
+               nc="Nowcast {q}", band="{p}% band", to=" to ", chg="Change since {d}",
+               gdp="GDP growth {y}", info="Information in hand", pub="Official release",
+               top="Nowcast at each reading", bottom="Weekly change, by release (pp)",
+               note="Notes: top, the nowcast with its 30, 60 and 90% bands; bottom, what moved it each "
+                    "week{yn}.",
+               yn="; {y}: published quarters and the nowcast",
                src="Sources: BCRP, INEI; NowForecasting estimates."),
-    "es": dict(title="Perú: crecimiento del PBI, nowcast y pronóstico",
+    "es": dict(title="Perú: nowcast del PBI de {q}",
                sub="PBI real, variación % interanual, desestacionalizado",
-               col="%", nc="Nowcast {q}", band="Banda al {p}%", to=" a ", gdp="Crecimiento del PBI {y}",
-               gap="Brecha del producto {q}", pot="Crecimiento potencial {q}",
-               note="Notas: las áreas sombreadas son las bandas al 30, 60 y 90%; el punto es el "
-                    "nowcast. Brecha en % del potencial (modelo UC-SV).",
+               nc="Nowcast {q}", band="Banda al {p}%", to=" a ", chg="Cambio desde el {d}",
+               gdp="Crecimiento del PBI {y}", info="Información disponible", pub="Publicación oficial",
+               top="Nowcast en cada lectura", bottom="Cambio semanal, por publicación (p.p.)",
+               note="Notas: arriba, el nowcast con bandas al 30, 60 y 90%; abajo, qué lo movió cada "
+                    "semana{yn}.",
+               yn="; {y}: trimestres publicados y el nowcast",
                src="Fuentes: BCRP, INEI; estimaciones de NowForecasting."),
 }
 MONTHS = {"en": "January February March April May June July August September October "
                 "November December".split(),
           "es": "enero febrero marzo abril mayo junio julio agosto septiembre octubre "
                 "noviembre diciembre".split()}
+# the release groups of the drivers chart, in the site's palette (assets/css/nowcast.css)
+NEWS_STYLE = {"gdp_m": (INK, 1.0), "inei_flash": (NOW["light"], 1.0), "surveys": (NOW["light"], 0.4),
+              "other": ("#8C8C8C", 1.0), "reest": ("#8C8C8C", 0.35)}
 
 
-def _date(iso: str, lang: str, year=True) -> str:
+def _date(iso: str, lang: str, year=True, short=False) -> str:
     y, m, d = (int(v) for v in iso[:10].split("-"))
-    mo = MONTHS[lang][m - 1]
-    if lang == "es":
+    mo = MONTHS[lang][m - 1][:3] if short else MONTHS[lang][m - 1]
+    if lang == "es" and not short:
         return f"{d} de {mo}" + (f" de {y}" if year else "")
     return f"{d} {mo}" + (f" {y}" if year else "")
 
 
-def write_card(out: Path, data: dict, lang: str = "en") -> Path:
-    """The bulletin's share card, drawn as a working-paper figure: title and subtitle,
-    the forecast chart (published GDP, the nowcast, the BVAR fan), a booktabs table of
-    the four headline numbers of the site, and notes and sources underneath."""
+def card_annual(data: dict) -> dict | None:
+    """The year's growth when it rests on published quarters and the nowcast only (no
+    forecast quarter): what the card and the post may quote. A year that needs the
+    forecast is the model's projection and stays on the site, with its band."""
+    a = data.get("annual")
+    return a if a and not a.get("forecast") and a.get("published") else None
+
+
+def write_card(out: Path, data: dict, lang: str = "en", name: str | None = None) -> Path:
+    """The bulletin's share card, drawn as a working-paper figure. It carries the nowcast
+    and what moved it, not the forecast: top, the current quarter's nowcast at each
+    reading with its bands; bottom, each week's change split by release group; right, a
+    booktabs table (nowcast and band, the change, the year's growth when it needs no
+    forecast, the information in hand and the release date)."""
+    from datetime import date
+
+    from matplotlib.patches import Patch
     T = CARD_TEXT[lang]
-    n = data["nowcast"]
+    n, c = data["nowcast"], data["change"]
     lvl = int(n["level"])
     dec = "," if lang == "es" else "."
     f = lambda v, k=1, sg=False: (f"{v:+.{k}f}" if sg else f"{v:.{k}f}").replace(".", dec).replace("-", "\u2212")  # noqa: E731
@@ -237,90 +259,117 @@ def write_card(out: Path, data: dict, lang: str = "en") -> Path:
     fig.patch.set_facecolor("white")
     X = lambda px: px / W                                                   # noqa: E731
     Y = lambda px: px / H                                                   # noqa: E731
-    # title block
-    fig.text(X(56), Y(574), T["title"], ha="left", va="baseline", color=INK, **_serif(29, "bold"))
+    fig.text(X(56), Y(574), T["title"].format(q=n["quarter"]), ha="left", va="baseline", color=INK,
+             **_serif(29, "bold"))
     fig.text(X(56), Y(540), T["sub"], ha="left", va="baseline", color="#444444", **_serif(20, style="italic"))
     fig.text(X(W - 56), Y(540), _date(data["as_of"], lang), ha="right", va="baseline",
              color="#444444", **_serif(20))
     fig.add_artist(plt.Line2D([X(56), X(W - 56)], [Y(520), Y(520)], color=RULE, lw=1.1))
-    # the chart
-    fc = data.get("charts", {}).get("forecast")
-    if fc:
-        _paper_fan(fig.add_axes([X(100), Y(132), X(600), Y(360)]), fc)
-    # the table: the site's four numbers
-    rows = [(T["nc"].format(q=n["quarter"]), f(n["value"], 2))]
-    rows.append(("    " + T["band"].format(p=lvl), f(n[f"lo{lvl}"]) + T["to"] + f(n[f"hi{lvl}"])))
-    for a in (data.get("annual"), data.get("annual_next")):
-        if a:
-            rows.append((T["gdp"].format(y=a["year"]), f(a["value"])))
-    g = (data.get("gap") or {}).get("nowcast")
-    if g:
-        rows.append((T["gap"].format(q=n["quarter"]), f(g["gap"]["median"], sg=True)))
-        rows.append((T["pot"].format(q=n["quarter"]), f(g["potential_yoy"]["median"])))
-    x0, x1, top = X(748), X(W - 56), 470
+    # the two panels share the calendar of the quarter so far
+    day = lambda iso: date.fromisoformat(iso[:10]).toordinal()              # noqa: E731
+    path = data["path"]
+    xs = [day(r["date"]) for r in path]
+    x0, x1 = xs[0] - 2, xs[-1] + 3
+    top = fig.add_axes([X(100), Y(300), X(560), Y(178)])
+    for k, a in (("90", 0.12), ("60", 0.24), ("30", 0.40)):
+        top.fill_between(xs, [r["band"]["lo" + k] for r in path], [r["band"]["hi" + k] for r in path],
+                         color=NOW["light"], alpha=a, lw=0, zorder=2)
+    top.plot(xs, [r["value"] for r in path], color=NOW["light"], lw=1.8, zorder=4)
+    top.plot(xs[:-1], [r["value"] for r in path[:-1]], "o", ms=4.5, color=NOW["light"], mec="white",
+             mew=0.8, zorder=5)
+    top.plot(xs[-1], path[-1]["value"], "o", ms=8, color=NOW["light"], mec="white", mew=1.4, zorder=6)
+    lo = min(r["band"]["lo90"] for r in path)
+    hi = max(r["band"]["hi90"] for r in path)
+    top.set_ylim(int(lo) if lo >= 0 else int(lo) - 1, int(hi) + 1)
+    top.set_xticks([])
+    top.text(0.0, 1.04, T["top"], transform=top.transAxes, ha="left", va="bottom", color="#444444",
+             **_serif(15, style="italic"))
+    bot = fig.add_axes([X(100), Y(138), X(560), Y(122)])
+    nb = data.get("charts", {}).get("news", {}).get("bars", {})
+    keys = {k["key"]: k["label"] for k in nb.get("keys", [])}
+    to = {m["n"]: day(m["to"]) for m in data.get("ledger", [])}
+    seen, lim = [], 0.25
+    for b in nb.get("bars", []):
+        if b["n"] not in to:
+            continue
+        xb, up, dn = to[b["n"]], 0.0, 0.0
+        for p in b["parts"]:
+            col, al = NEWS_STYLE.get(p["key"], ("#8C8C8C", 1.0))
+            v = p["v"]
+            bot.bar(xb, v, bottom=up if v >= 0 else dn, width=3.2, color=col, alpha=al, lw=0, zorder=3)
+            up, dn = (up + v, dn) if v >= 0 else (up, dn + v)
+            if p["key"] not in seen:
+                seen.append(p["key"])
+        lim = max(lim, up, -dn)
+        bot.plot([xb - 2.4, xb + 2.4], [b["total"]] * 2, color=INK, lw=1.4, zorder=4)
+    bot.axhline(0, color=INK, lw=0.5, zorder=1)
+    bot.set_ylim(-lim * 1.15, lim * 1.15)
+    bot.text(0.0, 1.04, T["bottom"], transform=bot.transAxes, ha="left", va="bottom", color="#444444",
+             **_serif(15, style="italic"))
+    from matplotlib.ticker import FuncFormatter
+    bot.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f(v, 1)))
+    first = date.fromordinal(xs[0])
+    ticks = [date(first.year + (first.month + k - 1) // 12, (first.month + k - 1) % 12 + 1, 1).toordinal()
+             for k in range(1, 5)]
+    ticks = [t for t in ticks if x0 <= t <= x1]
+    bot.set_xticks(ticks, [_date(date.fromordinal(t).isoformat(), lang, year=False, short=True) for t in ticks])
+    for ax in (top, bot):
+        ax.set_xlim(x0, x1)
+        for k in ("top", "right"):
+            ax.spines[k].set_visible(False)
+        for k in ("left", "bottom"):
+            ax.spines[k].set_linewidth(0.8)
+            ax.spines[k].set_color(INK)
+        ax.tick_params(direction="in", length=4, width=0.8, colors=INK, labelsize=14)
+        for lab in ax.get_xticklabels() + ax.get_yticklabels():
+            lab.set_family(SERIF)
+        ax.set_facecolor("white")
+    # the table
+    rows = [(T["nc"].format(q=n["quarter"]), f(n["value"], 2)),
+            ("    " + T["band"].format(p=lvl), f(n[f"lo{lvl}"]) + T["to"] + f(n[f"hi{lvl}"])),
+            (T["chg"].format(d=_date(c["from"], lang, year=False, short=True)),
+             f(c["delta"] or 0.0, 2, sg=True))]
+    an = card_annual(data)
+    if an:
+        rows.append((T["gdp"].format(y=an["year"]), f(an["value"])))
+    rows.append((T["info"], f"{round(100 * n['information_index'])}%"))
+    rows.append((T["pub"], _date(n["publication_date"], lang, short=True)))
+    tx0, tx1, ty = X(812), X(W - 56), 470
     step = 38
-    fig.add_artist(plt.Line2D([x0, x1], [Y(top + 26), Y(top + 26)], color=RULE, lw=1.1))
+    fig.add_artist(plt.Line2D([tx0, tx1], [Y(ty + 26), Y(ty + 26)], color=RULE, lw=1.1))
     for i, (lab, val) in enumerate(rows):
-        yy = Y(top - i * step)
-        first = i == 0
-        fig.text(x0, yy, lab, ha="left", va="center", color=INK,
-                 **_serif(19, "bold" if first else "normal"))
-        fig.text(x1, yy, val, ha="right", va="center", color=NOW["light"] if first else INK,
-                 **_serif(21 if first else 19, "bold" if first else "normal"))
-        if i == 1:                                                          # midrule
-            fig.add_artist(plt.Line2D([x0, x1], [yy - Y(step / 2), yy - Y(step / 2)],
+        yy = Y(ty - i * step)
+        head = i == 0
+        fig.text(tx0, yy, lab, ha="left", va="center", color=INK, **_serif(18, "bold" if head else "normal"))
+        fig.text(tx1, yy, val, ha="right", va="center", color=NOW["light"] if head else INK,
+                 **_serif(21 if head else 18, "bold" if head else "normal"))
+        if i == 1:
+            fig.add_artist(plt.Line2D([tx0, tx1], [yy - Y(step / 2), yy - Y(step / 2)],
                                       color=RULE, lw=0.5))
-    yb = Y(top - (len(rows) - 1) * step - 24)
-    fig.add_artist(plt.Line2D([x0, x1], [yb, yb], color=RULE, lw=1.1))
+    yb = Y(ty - (len(rows) - 1) * step - 24)
+    fig.add_artist(plt.Line2D([tx0, tx1], [yb, yb], color=RULE, lw=1.1))
+    order = [k for k in NEWS_STYLE if k in seen]                            # the bars' key, under the table
+    if order:
+        fig.legend(handles=[Patch(facecolor=NEWS_STYLE[k][0], alpha=NEWS_STYLE[k][1], lw=0,
+                                  label=keys.get(k, k)) for k in order],
+                   loc="upper left", bbox_to_anchor=(tx0, Y(246)), frameon=False, handlelength=0.9,
+                   handleheight=0.9, labelspacing=0.3, borderaxespad=0.0, borderpad=0.0,
+                   prop={"family": SERIF, "size": 14})
     # notes, sources and the mark
     fig.add_artist(plt.Line2D([X(56), X(W - 56)], [Y(92), Y(92)], color=RULE, lw=0.5))
-    fig.text(X(56), Y(64), T["note"], ha="left", va="baseline", color="#333333", **_serif(15))
-    fig.text(X(56), Y(38), T["src"], ha="left", va="baseline", color="#333333", **_serif(15))
-    ax = fig.add_axes([0, 0, 1, 1], facecolor="none")
-    ax.set_xlim(0, W)
-    ax.set_ylim(0, H)
-    ax.axis("off")
-    symbol(ax, W - 262, 33, 22, "light")
-    wordmark(ax, W - 234, 38, 15, "light")
-    path = out / f"nowforecasting_card_{data['as_of']}{'' if lang == 'en' else '.' + lang}.png"
-    fig.savefig(path, dpi=100, facecolor="white")
+    fig.text(X(56), Y(64), T["note"].format(yn=T["yn"].format(y=an["year"]) if an else ""),
+             ha="left", va="baseline", color="#333333", **_serif(14))
+    fig.text(X(56), Y(38), T["src"], ha="left", va="baseline", color="#333333", **_serif(14))
+    over = fig.add_axes([0, 0, 1, 1], facecolor="none")
+    over.set_xlim(0, W)
+    over.set_ylim(0, H)
+    over.axis("off")
+    symbol(over, W - 262, 33, 22, "light")
+    wordmark(over, W - 234, 38, 15, "light")
+    path_out = out / (name or f"{data['as_of']}{'' if lang == 'en' else '.' + lang}.png")
+    fig.savefig(path_out, dpi=100, facecolor="white")
     plt.close(fig)
-    return path
-
-
-def _paper_fan(ax, fc: dict):
-    """The site's forecast chart (charts.forecast) as a journal figure: two spines,
-    inward ticks, no grid, the fan in graded red, history in ink, the nowcast in blue."""
-    x = list(range(len(fc["x"])))
-    reg = fc.get("region", {}).get("i")
-    if reg is not None:
-        ax.axvline(reg, color=INK, lw=0.8, ls=(0, (2, 3)), zorder=1)
-    for b in fc["bands"]:
-        for seg in b["segments"]:
-            xs = [p[0] for p in seg]
-            ax.fill_between(xs, [p[1] for p in seg], [p[2] for p in seg], color=FC["light"],
-                            alpha={"30": 0.50, "60": 0.28, "90": 0.13}.get(b["cls"][-2:], 0.2),
-                            lw=0, zorder=2)
-    for ln in fc["lines"]:
-        col = {"ch-line--now": NOW["light"], "ch-line--fc": FC["light"]}.get(ln["cls"], INK)
-        for seg in ln["segments"]:
-            ax.plot([p[0] for p in seg], [p[1] for p in seg], color=col, lw=1.8, zorder=4)
-    for p in fc.get("points", []):
-        ax.plot(p["i"], p["y"], "o", ms=7, color=NOW["light"], mec="white", mew=1.2, zorder=5)
-    ax.axhline(0, color=INK, lw=0.5, zorder=1)
-    ax.set_ylim(*fc["y"])
-    ax.set_xlim(-0.3, x[-1] + 0.3)
-    ticks = [i for i, q in enumerate(fc["x"]) if q.endswith("Q1")]
-    ax.set_xticks(ticks, [fc["x"][i][:4] for i in ticks])
-    for k in ("top", "right"):
-        ax.spines[k].set_visible(False)
-    for k in ("left", "bottom"):
-        ax.spines[k].set_linewidth(0.8)
-        ax.spines[k].set_color(INK)
-    ax.tick_params(direction="in", length=4, width=0.8, colors=INK, labelsize=16)
-    for lab in ax.get_xticklabels() + ax.get_yticklabels():
-        lab.set_family(SERIF)
-    ax.set_facecolor("white")
+    return path_out
 
 
 # --------------------------------------------------------------- "Cómo leerlo"
@@ -392,7 +441,9 @@ def explainer(out: Path, name: str, n: int, title: str, chart_title: str, draw, 
     over.axis("off")
     symbol(over, W - M - 206, 33, 22, "light")
     wordmark(over, W - M - 178, 38, 15, "light")
-    path = out / f"{name}{'' if lang == 'en' else '.' + lang}.png"
+    out = out / name
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / f"imagen.{lang}.png"
     fig.savefig(path, dpi=100, facecolor="white")
     plt.close(fig)
     return path
@@ -465,7 +516,7 @@ def explainer_band(out: Path, data: dict, lang: str = "es") -> Path:
                 f"In the last one it fell just outside ({f(last['lo60'])} to {f(last['hi60'])}).",
             ],
             note="Notes: reconstructed readings, not those published at the time. 30, 60 and 90% bands; dot: published figure.")}[lang]
-    return explainer(out, "nowforecasting_leer_01_banda", 1, T["title"], T["chart"], draw,
+    return explainer(out, "01_banda", 1, T["title"], T["chart"], draw,
                      T["points"], T["note"], lang)
 
 
@@ -480,8 +531,8 @@ def main(argv=None):
                          "dated by the data it shows, so it is made once, on request")
     ap.add_argument("--cover", action="store_true",
                     help="write the LinkedIn Page cover (both languages) and stop")
-    ap.add_argument("--social", type=Path, default=Path("output/social"),
-                    help="where the explainers go (default: output/social)")
+    ap.add_argument("--social", type=Path, default=Path("output/social/leer"),
+                    help="where the explainers go, one folder each (default: output/social/leer)")
     a = ap.parse_args(argv)
     if a.explainer or a.cover:
         data = {lang: json.loads((a.site / "data" / "nowcast" / name).read_text())
@@ -503,10 +554,12 @@ def main(argv=None):
     write_banner(out)
     for lang in ("en", "es"):
         write_og(out, lang)
+    cards = a.site / CARDS
+    cards.mkdir(parents=True, exist_ok=True)
     for lang, name in (("en", "peru.json"), ("es", "peru.es.json")):
         f = a.site / "data" / "nowcast" / name
         if f.exists():
-            print("  card", write_card(out, json.loads(f.read_text()), lang).name)
+            print("  card", write_card(cards, json.loads(f.read_text()), lang).relative_to(a.site))
     print(f"[brand] -> {out}")
 
 
