@@ -107,7 +107,7 @@ TEXT = {
         "band": "{p}% band",
         "carried": "Latest nowcast, carried ahead",
         "aria_path_prev": "The whole {q} nowcast cycle and its outcome, then ",
-        "aria_path": "the {q} nowcast to {date} with real-time 30%, 60% and 90% bands, and "
+        "aria_path": "the {q} nowcast to {date} with pseudo-real-time 30%, 60% and 90% bands, and "
                      "that value carried ahead until GDP is published.",
         "gdp_growth": "GDP growth",
         "nowcast_point": "nowcast {v}",
@@ -181,7 +181,7 @@ TEXT = {
         "band": "Banda al {p}%",
         "carried": "Último nowcast, mantenido hacia adelante",
         "aria_path_prev": "El ciclo completo del nowcast de {q} y su resultado; luego, ",
-        "aria_path": "el nowcast de {q} hasta el {date}, con bandas al 30%, 60% y 90% en tiempo real, "
+        "aria_path": "el nowcast de {q} hasta el {date}, con bandas al 30%, 60% y 90% en pseudo tiempo real, "
                      "y ese valor mantenido hasta la publicación del PBI.",
         "gdp_growth": "Crecimiento del PBI",
         "nowcast_point": "nowcast {v}",

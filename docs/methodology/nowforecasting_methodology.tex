@@ -95,7 +95,7 @@
     flow/.style={-{Stealth[length=5pt,width=4pt]},line width=0.45pt,black!75},
     node distance=0.9cm and 1.15cm]
   \newcommand{\bx}[3]{{\small #1}\\[1pt]{\footnotesize\itshape\color{nfgrey}#2}\\[-1pt]{\scriptsize\color{nfgrey}#3}}
-  \node[box] (data) {\bx{Real-time data}{BCRP, INEI, FRED, NBS;\\publication lags, vintages}{Section~\ref{sec:data}}};
+  \node[box] (data) {\bx{Data flow}{BCRP, INEI, FRED, NBS;\\publication lags, release calendar}{Section~\ref{sec:data}}};
   \node[box,right=of data] (now) {\bx{Nowcasting models}{factor model, monthly BVAR,\\sectoral flash bridge}{Section~\ref{sec:nowcast}}};
   \node[box,right=of now] (comb) {\bx{Forecast combination}{equal weights; two-piece\\normal bands; news}{Section~\ref{sec:nowcast}}};
   \node[box,below=of now] (sat) {\bx{Satellite models}{China's GDP: nowcast\\and forecast distribution}{Appendix~\ref{app:china}}};

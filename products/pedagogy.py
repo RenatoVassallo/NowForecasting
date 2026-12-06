@@ -227,8 +227,8 @@ def p_nowcasting(out, data, lang):
         chart=f"Cuándo llega cada mes de {data['nowcast']['quarter']}, por indicador (rezago en días)",
         points=[f"El PBI trimestral llega entre 51 y 54 días después de cerrar el trimestre; las encuestas, a los 7.",
                 "Cada dato que llega antes permite actualizar la estimación del trimestre en curso.",
-                f"En nuestro back-test, el error cae de {f(e[120])} p.p. a 120 días de la publicación a "
-                f"{f(e[1])} p.p. el día anterior."],
+                f"En la evaluación retrospectiva con cifras revisadas, el RMSE pasa de {f(e[120])} p.p. "
+                f"a 120 días de la publicación a {f(e[1])} p.p. el día anterior."],
         note="Notas: la franja gris es el trimestre; cada punto, el día en que llega un mes (O, N, D) según su "
              "rezago habitual."),
         "en": dict(
@@ -236,8 +236,8 @@ def p_nowcasting(out, data, lang):
         chart=f"When each month of {data['nowcast']['quarter']} arrives, by indicator (lag in days)",
         points=["Quarterly GDP arrives 51 to 54 days after the quarter ends; business surveys after 7.",
                 "Every earlier release lets the estimate of the current quarter be updated.",
-                f"In our back-test the error falls from {f(e[120])} pp 120 days before the release to "
-                f"{f(e[1])} pp the day before."],
+                f"In the back-test on revised data, the RMSE goes from {f(e[120])} pp 120 days before "
+                f"the release to {f(e[1])} pp the day before."],
         note="Notes: the grey span is the quarter; each dot is the day a month (O, N, D) arrives at its usual lag.")}[lang]
     # US industrial production comes from the Federal Reserve, via FRED
     src = {"es": "Fuentes: BCRP, INEI, Reserva Federal (FRED); estimaciones de NowForecasting.",

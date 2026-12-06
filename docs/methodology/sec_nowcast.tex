@@ -74,7 +74,7 @@ set $F$ of members that report at the origin. Equal weights are a choice made
 on evidence: weights estimated from past errors of the three members and the
 two benchmarks \citep[inverse MSE, constrained least squares, shrinkage
 toward equal weights, selection of the past best;][]{bates1969} did not
-improve on them in real time (Section~\ref{sec:eval}), the
+improve on them in pseudo real time (Section~\ref{sec:eval}), the
 forecast-combination puzzle \citep{stock2004,smith2009}.
 
 \paragraph{Calendar year} Growth in the nowcast quarter's year is computed
@@ -101,7 +101,7 @@ point nowcast $\hat y^{E}$ (a normal with the root mean squared error if
 $|\mathcal{E}|<20$). With the mode given, the scales have a closed form: with
 $A$ and $B$ the sums of squared deviations below and above the mode and
 $n=|\mathcal{E}|$, $\sigma_L=A^{1/3}c$ and $\sigma_R=B^{1/3}c$,
-$c=\{(A^{1/3}+B^{1/3})/n\}^{1/2}$. A real-time bias therefore shows as skew,
+$c=\{(A^{1/3}+B^{1/3})/n\}^{1/2}$. A bias in the back-test errors therefore shows as skew,
 not as a shift. The published 30\%, 60\% and 90\% bands are the
 highest-density intervals,
 $[\hat y^{E}-\sigma_L z_\alpha,\ \hat y^{E}+\sigma_R z_\alpha]$ with

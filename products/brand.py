@@ -122,7 +122,7 @@ def write_banner(out: Path):
     ax.text(x0, 198, "Peru\u2019s GDP, nowcast in real time and forecast with uncertainty",
             color=INK, va="baseline", **_serif(25, "bold"))
     ax.text(x0, 156, "Dynamic factor model, Bayesian VARs and a sectoral bridge; bands from "
-            "real-time errors", color="#444444", va="baseline", **_serif(18, style="italic"))
+            "back-test errors", color="#444444", va="baseline", **_serif(18, style="italic"))
     ax.plot([x0, x1], [128, 128], color=RULE, lw=0.5)
     ax.text(x0, 96, "Updated twice a month  \u00b7  open data  \u00b7  "
             "renatovassallo.github.io/nowcast", color="#333333", va="baseline", **_serif(17))

@@ -52,7 +52,8 @@ profile and English in a reply. Post on the bulletin day, mid-morning Lima time.
 >
 > What it does:
 > · Nowcast: an equal-weight ensemble of a dynamic factor model, a monthly Bayesian VAR
->   and a bridge on INEI's sectoral flash, with bands from its own real-time errors.
+>   and a bridge on INEI's sectoral flash, with bands from its own pseudo-real-time
+>   back-test errors.
 > · News: every revision is split exactly into the releases that caused it.
 > · Forecast: a quarterly Bayesian VAR seven quarters ahead, with 30%, 60% and 90% bands,
 >   and a scenario tool for China's growth, the terms of trade and business confidence.
@@ -80,7 +81,7 @@ profile and English in a reply. Post on the bulletin day, mid-morning Lima time.
 > Qué hace:
 > · Nowcast: un ensamble con pesos iguales de un modelo de factores dinámicos, un VAR
 >   bayesiano mensual y una ecuación puente sobre el avance sectorial del INEI, con
->   bandas calibradas en sus propios errores en tiempo real.
+>   bandas calibradas en sus propios errores en pseudo tiempo real.
 > · Noticias: cada revisión se descompone exactamente en las publicaciones que la causaron.
 > · Pronóstico: un VAR bayesiano trimestral a siete trimestres, con bandas al 30%, 60% y
 >   90%, y una herramienta de escenarios para el crecimiento de China, los términos de
