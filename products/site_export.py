@@ -1606,6 +1606,8 @@ def write_site(datas: dict[str, dict], site: Path, run: Path | None = None) -> l
         p = api / PUBLIC_FILE
         frame.to_csv(p, index=False)
         written.append(p)
+    else:       # never leave the last edition's forecast next to this edition's page
+        (api / PUBLIC_FILE).unlink(missing_ok=True)
     if run is not None:
         for key, frame in open_data(run, data["as_of"]).items():
             p = api / OPEN[key]
@@ -1619,6 +1621,8 @@ def write_site(datas: dict[str, dict], site: Path, run: Path | None = None) -> l
         js.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(SCENARIO_ENGINE, js)
         written.append(js)
+    else:       # no stale scenario: the edition check (products/edition.py) then stops
+        (api / "scenario.json").unlink(missing_ok=True)
     return written
 
 

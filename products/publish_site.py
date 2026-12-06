@@ -16,8 +16,14 @@ Fail closed, in this order, with a desktop notification and a log under output/l
   with no change outside the generated paths (the script never commits anything else);
 * the production pipeline must exit 0 and promote a run whose official artifact is
   dated today (a blocking preflight stops here: nothing is published);
-* the UC gap, the export and a full Hugo build must all succeed.
+* the UC gap, the export and a full Hugo build must all succeed;
+* the edition must be complete and coherent (``products.edition.check_local``: same
+  as-of and run id in every file, English and Spanish numbers equal, downloads and
+  bulletins matching the page). A stop after the export restores the generated paths,
+  so the previous edition stays in place with its own date.
 Only then are the generated paths committed on ``develop`` (and pushed with --push).
+After promoting ``develop`` to ``main``, ``python -m products.edition --site <repo>
+--live`` checks the public URLs.
 ``main`` (the live site) is never touched: promotion stays a human decision.
 """
 from __future__ import annotations
@@ -40,7 +46,8 @@ LOGS = REPO / "output" / "logs"
 LABEL = "local.nowforecasting.publish"
 PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
 GENERATED = ("data/nowcast", "static/data/nowcast", "content/nowcast/bulletins",
-             "static/images/nowcast")          # the bulletin share cards
+             "static/images/nowcast",           # the bulletin share cards
+             "assets/js/scenario-engine.js")    # copied from products/web by the export
 BRANCH = "develop"
 PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
@@ -95,6 +102,16 @@ def published_since(site: Path, day: dt.date) -> list[str]:
     return sorted(out)
 
 
+def restore_generated(site: Path, log) -> None:
+    """Put the generated paths back as committed (the previous edition)."""
+    log.write("\nrestoring the generated paths to the last committed edition\n")
+    for path in GENERATED:
+        subprocess.run(["git", "-C", str(site), "checkout", "--", path],
+                       capture_output=True, check=False)
+        subprocess.run(["git", "-C", str(site), "clean", "-fdq", "--", path],
+                       capture_output=True, check=False)
+
+
 def site_guard(site: Path, log, fetch: bool) -> None:
     branch = sh(["git", "-C", site, "rev-parse", "--abbrev-ref", "HEAD"], log).strip()
     if branch != BRANCH:
@@ -120,6 +137,7 @@ def run(a) -> int:
     site = Path(a.site).expanduser().resolve()
     with open(LOGS / f"publish_{stamp}.log", "w") as log:
         log.write(f"publish_site run {stamp} (as of {today})\n")
+        touched = False                     # the export has written into the site
         try:
             if lock.exists() and (dt.datetime.now().timestamp() - lock.stat().st_mtime) < 4 * 3600:
                 raise Stop(f"another publication is running ({lock})")
@@ -157,8 +175,18 @@ def run(a) -> int:
                log, cwd=REPO, env=uc_env, step="UC output gap")
 
             # 4. site export (data, downloads, bulletin)
+            exported_from = dt.datetime.now().timestamp() - 1
+            touched = True
             sh([sys.executable, "-m", "products.site_export", "--site", site,
                 "--run", run_dir.name, "--uc", uc], log, cwd=REPO, env=env, step="site export")
+
+            # 4b. the edition must be complete and coherent before anything is committed
+            from products.edition import check_local
+            problems = check_local(site, as_of, run_dir.name, newer_than=exported_from)
+            if problems:
+                log.write("edition check:\n" + "\n".join(f"  {p}" for p in problems) + "\n")
+                raise Stop(f"edition {as_of} incomplete: {problems[0]}"
+                           + (f" (+{len(problems) - 1} more)" if len(problems) > 1 else ""))
 
             # 5. the whole site must build
             with tempfile.TemporaryDirectory() as tmp:
@@ -184,6 +212,8 @@ def run(a) -> int:
             notify("Nowcast published", msg)
             return 0
         except Stop as exc:
+            if touched:
+                restore_generated(site, log)
             log.write(f"STOP: {exc}\n")
             print(f"STOP: {exc}  (log: {log.name})", file=sys.stderr)
             notify("Nowcast NOT published", str(exc))
