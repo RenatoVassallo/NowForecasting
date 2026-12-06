@@ -21,7 +21,8 @@ Fail closed, in this order, with a desktop notification and a log under output/l
   as-of and run id in every file, English and Spanish numbers equal, downloads and
   bulletins matching the page). A stop after the export restores the generated paths,
   so the previous edition stays in place with its own date.
-Only then are the generated paths committed on ``develop`` (and pushed with --push).
+Only then are the generated paths committed on ``develop`` (and pushed with --push),
+and the edition is archived in ``output/editions/`` (``products.edition.archive``).
 After promoting ``develop`` to ``main``, ``python -m products.edition --site <repo>
 --live`` checks the public URLs.
 ``main`` (the live site) is never touched: promotion stays a human decision.
@@ -205,6 +206,14 @@ def run(a) -> int:
                         f"Nowcast: bulletin {as_of} (run {run_dir.name})"], log, step="git commit")
                 if a.push:
                     sh(["git", "-C", site, "push", "origin", BRANCH], log, step="git push")
+                # 7. keep what was published (output/editions/: files, manifest, ledger)
+                from products.edition import archive
+                try:
+                    kept = archive(site, as_of, run_dir.name)
+                    log.write(f"archived edition in {kept}\n")
+                except Exception as exc:                          # noqa: BLE001
+                    log.write(f"ARCHIVE FAILED: {exc!r}\n")
+                    notify("Nowcast committed, NOT archived", repr(exc)[:160])
                 msg = (f"{row['quarter']} nowcast {float(row['value']):.2f}%, "
                        f"{len(staged)} files {'pushed to' if a.push else 'committed on'} {BRANCH}")
             log.write(msg + "\n")

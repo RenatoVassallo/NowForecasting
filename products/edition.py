@@ -1,6 +1,6 @@
 """Checks that a website edition is complete and coherent, before and after it ships.
 
-    python -m products.edition --site <hugo repo> [--as-of YYYY-MM-DD] [--live]
+    python -m products.edition --site <hugo repo> [--as-of YYYY-MM-DD] [--live] [--archive]
 
 An edition is everything one export writes for one as-of date: the page data per
 language, the public downloads, the scenario payload, the bulletins and their share
@@ -16,13 +16,28 @@ What is checked, and why:
 * the public forecast CSV starts at the page's nowcast, so a download never
   contradicts the page;
 * the bulletin pair and its two share cards exist and quote the same run.
+
+``archive`` keeps what was actually published, for the long-run track record (the
+run itself, with its inputs and code fingerprint, stays in ``output/runs/<id>/``):
+* ``output/editions/<as_of>/``: a copy of the edition's files and a manifest (file
+  hashes, run id and the run manifest's hash, code and website commits, headline);
+* ``output/editions/ledger.csv``: one row per event, ``committed`` (written by
+  ``products.publish_site``) and ``live`` (written by ``--live`` once the public
+  URLs serve the edition);
+* ``output/editions/outcomes.csv``: the FIRST release of each quarter's GDP that
+  appears after the archive starts, kept apart from later revisions (those are
+  recoverable from the archived runs' data snapshots).
 """
 from __future__ import annotations
 
 import argparse
 import csv
+import datetime as dt
+import hashlib
 import json
 import math
+import shutil
+import subprocess
 import sys
 import urllib.request
 from pathlib import Path
@@ -187,11 +202,140 @@ def check_live(as_of: str, run_id: str, base: str = SITE_URL, get=_get) -> list[
     return bad
 
 
+REPO = Path(__file__).resolve().parents[1]
+EDITIONS = REPO / "output" / "editions"            # git-ignored, like the runs
+RUNS = REPO / "output" / "runs"
+LEDGER_COLS = ["as_of", "run_id", "event", "at", "code_sha", "site_sha", "quarter",
+               "nowcast", "lo60", "hi60"]
+
+
+def edition_files(site: Path, as_of: str) -> list[Path]:
+    """The files one edition consists of (those that exist)."""
+    site = Path(site)
+    out = [site / "data" / "nowcast" / data_name(lang) for lang in LANGS]
+    api = site / "static" / "data" / "nowcast"
+    out += [api / name for name in OPEN.values()] + [api / "scenario.json"]
+    for lang in LANGS:
+        b = site / "content" / "nowcast" / "bulletins" / bulletin_name(as_of, lang)
+        out.append(b)
+        if b.exists():
+            img = _front_matter(b).get("image")
+            if img:
+                out.append(site / "static" / img)
+    return [p for p in out if p.exists()]
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def _git_head(repo: Path, ref: str = "HEAD") -> str:
+    p = subprocess.run(["git", "-C", str(repo), "rev-parse", ref], capture_output=True, text=True)
+    if p.returncode != 0:
+        return ""
+    sha = p.stdout.strip()
+    dirty = subprocess.run(["git", "-C", str(repo), "status", "--porcelain"],
+                           capture_output=True, text=True).stdout.strip()
+    return sha + ("+dirty" if dirty and ref == "HEAD" else "")
+
+
+def _ledger(root: Path, row: dict) -> None:
+    f = root / "ledger.csv"
+    new = not f.exists()
+    with open(f, "a", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=LEDGER_COLS)
+        if new:
+            w.writeheader()
+        w.writerow({k: row.get(k, "") for k in LEDGER_COLS})
+
+
+def _first_releases(root: Path, as_of: str, run_id: str, runs: Path) -> list[dict]:
+    """Quarters whose GDP first appears in this edition's run (none on the first)."""
+    import pandas as pd
+
+    f = runs / run_id / "data" / "peru_gdp" / "quarterly.parquet"
+    if not f.exists():
+        return []
+    gdp = pd.read_parquet(f)["g_pbiq"].dropna()
+    last_now = str(gdp.index.max().to_period("Q"))
+    state = root / "last_published_quarter.txt"
+    prev = state.read_text().strip() if state.exists() else None
+    state.write_text(last_now + "\n")
+    if prev is None:                       # the archive starts here: no first release seen
+        return []
+    rows = []
+    for ix, v in gdp.items():
+        q = str(ix.to_period("Q"))
+        if q > prev:
+            rows.append({"quarter": q, "first_release": round(float(v), 4),
+                         "first_seen_as_of": as_of, "run_id": run_id})
+    if rows:
+        out = root / "outcomes.csv"
+        new = not out.exists()
+        with open(out, "a", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(rows[0]))
+            if new:
+                w.writeheader()
+            w.writerows(rows)
+    return rows
+
+
+def archive(site: Path, as_of: str, run_id: str, *, root: Path = EDITIONS,
+            runs: Path = RUNS, event: str = "committed") -> Path:
+    """Copy the published edition, write its manifest and log the event."""
+    site, root = Path(site), Path(root)
+    dest = root / as_of
+    dest.mkdir(parents=True, exist_ok=True)
+    files = {}
+    for p in edition_files(site, as_of):
+        rel = p.relative_to(site)
+        (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(p, dest / rel)
+        files[str(rel)] = _sha256(p)
+    en = json.loads((site / "data" / "nowcast" / data_name(LANGS[0])).read_text())
+    n = en.get("nowcast") or {}
+    run_man = runs / run_id / "manifest.json"
+    manifest = {
+        "as_of": as_of, "run_id": run_id, "event": event,
+        "archived_at": dt.datetime.now().isoformat(timespec="seconds"),
+        "code_sha": _git_head(REPO), "site_sha": _git_head(site),
+        "run_manifest_sha256": _sha256(run_man) if run_man.exists() else None,
+        "run_code_version": (json.loads(run_man.read_text()).get("code_version")
+                             if run_man.exists() else None),
+        "headline": {k: n.get(k) for k in ("quarter", *HEADLINE)},
+        "annual": [en.get("annual"), en.get("annual_next")],
+        "gap": ((en.get("gap") or {}).get("nowcast") or {}).get("gap"),
+        "files": files,
+    }
+    manifest["first_releases"] = _first_releases(root, as_of, run_id, runs)
+    (dest / "manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False))
+    _ledger(root, {"as_of": as_of, "run_id": run_id, "event": event,
+                   "at": manifest["archived_at"], "code_sha": manifest["code_sha"],
+                   "site_sha": manifest["site_sha"], "quarter": n.get("quarter"),
+                   "nowcast": n.get("value"), "lo60": n.get("lo60"), "hi60": n.get("hi60")})
+    return dest
+
+
+def record_live(site: Path, as_of: str, run_id: str, *, root: Path = EDITIONS) -> None:
+    """Log that the public URLs serve this edition."""
+    root = Path(root)
+    root.mkdir(parents=True, exist_ok=True)
+    en = json.loads((Path(site) / "data" / "nowcast" / data_name(LANGS[0])).read_text())
+    n = en.get("nowcast") or {}
+    _ledger(root, {"as_of": as_of, "run_id": run_id, "event": "live",
+                   "at": dt.datetime.now().isoformat(timespec="seconds"),
+                   "code_sha": _git_head(REPO), "site_sha": _git_head(Path(site), "main"),
+                   "quarter": n.get("quarter"), "nowcast": n.get("value"),
+                   "lo60": n.get("lo60"), "hi60": n.get("hi60")})
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--site", required=True, type=Path)
     ap.add_argument("--as-of", default=None)
     ap.add_argument("--live", action="store_true", help="also fetch the public URLs")
+    ap.add_argument("--archive", action="store_true",
+                    help="archive the edition (when publish_site could not)")
     a = ap.parse_args(argv)
     en = json.loads((a.site / "data" / "nowcast" / data_name(LANGS[0])).read_text())
     as_of, run_id = a.as_of or en["as_of"], en["run_id"]
@@ -204,7 +348,15 @@ def main(argv=None) -> int:
         print("live: " + ("ok" if not live else f"{len(live)} problems"))
         for b in live:
             print("   ", b)
+        if not bad and not live:
+            record_live(a.site, as_of, run_id)
+            print(f"recorded as live in {EDITIONS / 'ledger.csv'}")
         bad += live
+    if a.archive:
+        if bad:
+            print("not archived: the edition has problems")
+        else:
+            print(f"archived in {archive(a.site, as_of, run_id)}")
     return 1 if bad else 0
 
 

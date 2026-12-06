@@ -143,3 +143,42 @@ def test_live_check_reads_the_served_edition():
         return code, body
     bad = edition.check_live(AS_OF, RUN, get=stale)
     assert any("404" in b for b in bad) and any("not the" in b for b in bad)
+
+
+def _run(runs, run_id, quarters):
+    import pandas as pd
+
+    d = runs / run_id / "data" / "peru_gdp"
+    d.mkdir(parents=True)
+    ix = pd.PeriodIndex(quarters, freq="Q").asfreq("M", "e").to_timestamp()
+    pd.DataFrame({"g_pbiq": [3.0 + i / 10 for i in range(len(ix))]}, index=ix).to_parquet(
+        d / "quarterly.parquet")
+    (runs / run_id / "manifest.json").write_text(json.dumps({"code_version": "abc"}))
+
+
+def test_archive_keeps_the_published_edition_and_first_releases(tmp_path):
+    site = _edition(tmp_path / "site")
+    root, runs = tmp_path / "editions", tmp_path / "runs"
+    _run(runs, RUN, ["2026Q1", "2026Q2", "2026Q3"])
+    dest = edition.archive(site, AS_OF, RUN, root=root, runs=runs)
+    man = json.loads((dest / "manifest.json").read_text())
+    assert man["run_id"] == RUN and man["headline"]["value"] == 3.19
+    assert man["run_manifest_sha256"] and man["first_releases"] == []      # archive starts here
+    assert set(man["files"]) == {str(p.relative_to(site)) for p in edition.edition_files(site, AS_OF)}
+    for rel, sha in man["files"].items():                                  # an exact copy
+        assert edition._sha256(dest / rel) == sha
+    # next edition: 2026Q4 has been published, it is a first release; 2026Q3 is a revision
+    run2, as2 = "2027-02-22__080000", "2027-02-22"
+    _run(runs, run2, ["2026Q1", "2026Q2", "2026Q3", "2026Q4"])
+    man2 = json.loads((edition.archive(site, as2, run2, root=root, runs=runs)
+                       / "manifest.json").read_text())
+    assert [r["quarter"] for r in man2["first_releases"]] == ["2026Q4"]
+    rows = list(csv_rows(root / "ledger.csv"))
+    assert [r["event"] for r in rows] == ["committed", "committed"] and rows[0]["nowcast"] == "3.19"
+    assert [r["quarter"] for r in csv_rows(root / "outcomes.csv")] == ["2026Q4"]
+
+
+def csv_rows(path):
+    import csv
+    with open(path, newline="") as f:
+        yield from csv.DictReader(f)
