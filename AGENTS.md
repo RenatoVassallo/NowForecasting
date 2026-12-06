@@ -229,6 +229,21 @@ late: both preflight stops so far (g_invq_m, us_cpi_yoy) were project defects.
   `output/social/<as_of>/` (`docs/comms/linkedin.md`). Card and post carry the nowcast
   and what moved it, never the forecast. Share images are drawn as
   working-paper figures (Times-like STIX serif, booktabs table), not dashboards.
+- **Pseudo real time, not real time, for errors, bands and tests.** Back-tests replay
+  data availability on today's REVISED data (no vintages), so their errors, the bands
+  calibrated on them and the combination tests are "pseudo real time" ("evaluación
+  retrospectiva con cifras revisadas"). "Real time" is kept for the product (it
+  updates as data arrive) and for the live track record. The news decomposition is
+  exact: call it the contribution to the nowcast's change, never "estimated".
+- **An edition ships whole or not at all.** `products/edition.py:check_local` runs in
+  `publish_site` after the export (same as-of and run id everywhere, EN = ES numbers,
+  the forecast CSV starting at the page's nowcast, scenario, bulletins, cards); a
+  stop restores the generated paths, so the previous edition stays with its date.
+  The export deletes a download it cannot write rather than leave a stale one. After
+  promotion to `main`: `python -m products.edition --site <repo> --live` (logs the
+  edition as live). Every committed edition is archived in `output/editions/`
+  (copies, manifest with hashes and commits, `ledger.csv`, first GDP releases in
+  `outcomes.csv`): the long-run real-time track record starts there, so never skip it.
 - **Site text must not go stale between runs** (pages are static for ~2 weeks): no
   "today"/"hoy"/"in N days"; chart markers carry the as-of date, counts are stated
   relative to "this update" (enforced in `tests/test_site_i18n.py`). The landing,
