@@ -75,7 +75,17 @@ def test_outcome_order(archive, tmp_path):
         acc.outcome("2027Q2", None, archive, tmp_path)
 
 
-def test_make_writes_image_post_and_source(archive, tmp_path):
+def _fake_explainer(out, name, n, title, chart_title, draw, points, note, lang="es"):
+    d = Path(out) / name
+    d.mkdir(parents=True, exist_ok=True)
+    (d / f"imagen.{lang}.png").write_bytes(b"")
+    return d / f"imagen.{lang}.png"
+
+
+def test_make_writes_image_post_and_source(archive, tmp_path, monkeypatch):
+    """The numbers, the verdict and the post; the drawing is stubbed so this runs
+    on CI, where the brand font is not installed (the render test below)."""
+    monkeypatch.setattr(acc, "explainer", _fake_explainer)
     info = acc.make("2026Q4", 3.05, out=tmp_path / "out", root=archive, runs=tmp_path)
     d = tmp_path / "out" / "2026Q4"
     assert (d / "imagen.es.png").exists() and (d / "texto.es.txt").exists()
@@ -85,6 +95,16 @@ def test_make_writes_image_post_and_source(archive, tmp_path):
     assert post.startswith("Estimamos 3,0% para el PBI de 2026Q4. El dato fue 3,0%.")
     assert "Los 4 puntos del gráfico" in post
     assert json.loads((d / "fuente.json").read_text())["confirmed_live"] is False
+
+
+def test_make_renders_the_image(archive, tmp_path):
+    from matplotlib import font_manager as fm
+
+    if not any("IBMPlexMono-Medium.ttf" in f for f in fm.findSystemFonts()):
+        pytest.skip("IBM Plex Mono (brand wordmark font) is not installed: render not checked")
+    acc.make("2026Q4", 3.05, out=tmp_path / "out", root=archive, runs=tmp_path)
+    img = tmp_path / "out" / "2026Q4" / "imagen.es.png"
+    assert img.stat().st_size > 10_000
 
 
 def test_no_pseudo_real_time_source():
