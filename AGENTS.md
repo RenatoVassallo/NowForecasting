@@ -26,7 +26,7 @@ NowForecasting/
 │                 fan_mc (two-piece normal), tilt (WEO), models, horizon workflow.
 ├── cycle/        4. CYCLE: uc_gap + ucsv (UC-SV trend-cycle: output gap, potential).
 ├── publish/      AFTER THE RUN: the website edition (site_export, edition check /
-│                 archive / backup, publish_site, brand, pedagogy, web/).
+│                 archive / backup, publish_site, brand, pedagogy, accountability, web/).
 ├── core/         the engine all stages use: backtest, preprocess (panel build,
 │                 real-time SA), scoring, evaluation. Imports no stage.
 ├── pipeline/     THE RUN: main.py; stages/ (data, nowcast, forecast, cycle,
