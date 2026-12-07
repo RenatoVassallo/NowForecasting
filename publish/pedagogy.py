@@ -665,8 +665,8 @@ def d_dfm(out, data, lang="es"):
         f"A 120 días de que se publique el PBI, cuando aún no hay datos del trimestre, el modelo de "
         f"factores dinámicos (DFM) se equivoca en {f(acc[120][D])} p.p.: menos que el BVAR "
         f"({f(acc[120][BV])}) y que el Bridge ({f(acc[120][BR])}).",
-        "Es el modelo que sostiene la estimación al comienzo del trimestre, con encuestas, "
-        "importaciones e inversión pública. Al final, cuando llega el avance del INEI, el Bridge lo "
+        "Es el más preciso de los tres en el primer tramo del trimestre, cuando solo hay encuestas "
+        "y algunos datos parciales. Al final, cuando llega el avance del INEI, el Bridge lo "
         f"supera ({f(acc[1][BR])} frente a {f(acc[1][D])} p.p. el día anterior).",
         "Resume trece indicadores mensuales en tres factores comunes y, con el filtro de Kalman, "
         "incorpora cada dato el día en que se publica. Errores en pseudo tiempo real, últimos diez "
