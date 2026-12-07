@@ -185,12 +185,11 @@ def released_last(series_q: pd.Series, delay_days: int, as_of) -> pd.Period:
 
 def _dest(out_dir, fname: str) -> Path:
     """Run-local artifact path. Blocks never write the global surface: pass
-    ``store.dir('blocks')`` in production or an explicit directory ad hoc;
-    publication to products/ happens only after promotion (pipeline.lib.publish)."""
+    ``store.dir('blocks')`` in production or an explicit directory ad hoc."""
     if out_dir is None:
         raise ValueError(
             f"out_dir is required for {fname}: blocks write inside the run "
-            "directory only (see pipeline.lib.publish for the published surface)")
+            "directory only")
     return Path(out_dir) / fname
 
 

@@ -31,30 +31,6 @@ def test_released_last_ignores_future_release():
         released_last(s, 52, "2020-01-01")
 
 
-def test_peru_expectations_path_uses_released_observation_only():
-    from pipeline.blocks.peru import _released_expectations
-
-    idx = pd.date_range("2026-01-01", periods=7, freq="MS")
-    exp = pd.Series([52.0, 53.0, 54.0, 55.0, 56.0, 57.0, 99.0], index=idx)
-    # July (released ~Aug 15 under the 15-day rule) must be invisible Aug 4
-    assert _released_expectations(exp, pd.Timestamp("2026-08-04")) == 57.0
-    assert _released_expectations(exp, pd.Timestamp("2026-08-20")) == 99.0
-
-
-def test_us_spf_selection_respects_the_survey_release_rule():
-    from pipeline.blocks.usa import _released_spf
-
-    spf = pd.DataFrame(
-        {"spf_gdp_h0": [2.0, 2.1], "spf_gdp_h1": [2.2, 2.3]},
-        index=pd.PeriodIndex(["2026Q2", "2026Q3"], freq="Q"))
-    # the Q3 survey (first month July, released ~mid-August under the 45-day
-    # rule) must be invisible on August 4; the Q2 survey is the newest usable
-    assert _released_spf(spf, pd.Timestamp("2026-08-04")).index.max() == \
-        pd.Period("2026Q2", freq="Q")
-    assert _released_spf(spf, pd.Timestamp("2026-09-20")).index.max() == \
-        pd.Period("2026Q3", freq="Q")
-
-
 def test_availability_events_after_as_of_are_invisible():
     from pipeline.lib.data_availability import load_events
 

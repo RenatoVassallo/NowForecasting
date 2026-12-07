@@ -8,11 +8,8 @@ quarter. The canonical rule: publication = NORMALIZED quarter end + delay;
 for Peru 2026Q2 (delay 51) that is 2026-08-20 and the as-of 2026-08-04 sits
 16 days before it, on every surface.
 
-Documented distinctions kept: `fan_calibration.PERU_DELAY = 52` is a
-deliberately BUFFERED knowable-before constant (one day beyond the 51-day
-publication metadata), and `day_in_cycle` measures days since the quarter
-end on the same canonical clock (its previous value undercounted by one day
-through the same flooring).
+`day_in_cycle` measures days since the quarter end on the same canonical
+clock (its previous value undercounted by one day through the same flooring).
 """
 
 from __future__ import annotations
@@ -68,13 +65,3 @@ def test_stale_target_exactly_one_day_after_publication():
     assert live.origin_date.max() == pd.Timestamp("2026-08-21")
     with pytest.raises(RuntimeError, match="expected publication"):
         _sweep("2026-08-22")                          # one day past: stale
-
-
-def test_knowable_buffer_is_distinct_and_documented():
-    from pipeline.lib import fan_calibration as fc
-    from targets.peru_gdp import TARGET_DELAY_DAYS
-
-    assert TARGET_DELAY_DAYS == 51
-    assert fc.PERU_DELAY == 52, (
-        "the knowable-before rule keeps its deliberate one-day buffer over "
-        "the publication metadata; if this changes, recalibrate deliberately")

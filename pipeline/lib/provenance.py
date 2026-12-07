@@ -17,9 +17,6 @@ REPO = Path(__file__).resolve().parents[2]
 _SEED_PROBES = {
     "core.preprocess.SEED": ("core.preprocess", "SEED"),
     "china_bvar.seed": ("pipeline.blocks._china_model", "BVAR_SEED"),
-    "commodities.chains": ("pipeline.blocks.commodities", "CHAINS"),
-    "commodities.draws": ("pipeline.blocks.commodities", "DRAWS"),
-    "peru.fan_mc": ("pipeline.blocks.peru", "FAN_MC"),
 }
 
 
@@ -40,8 +37,8 @@ def _sha(path: Path) -> str:
 def calibration_inputs() -> dict:
     """sha256 of every frozen calibration artifact production can read.
 
-    Production consumes calibration data ONLY through the frozen assets
-    (including the exact-chain errors); nothing under output/ is probed.
+    Production consumes calibration data ONLY through the frozen assets;
+    nothing under output/ is probed.
     """
     try:
         from pipeline.lib.calibration_assets import manifest_hashes

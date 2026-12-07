@@ -3,8 +3,8 @@
 Exercises the production entry point end to end on the run-lifecycle level:
 context creation, staged store, manifest (environment, hashes, seeds,
 calibration inputs, statuses), success marker, atomic promotion, and the
-``latest`` pointer. Stage bodies are disabled, so the smoke run works on a
-public clone without the private data layer; stage logic has its own tests.
+``latest`` pointer. Stage bodies are disabled or faked, so the smoke run works
+on a public clone without the private data layer; stage logic has its own tests.
 """
 
 from __future__ import annotations
@@ -20,8 +20,6 @@ def test_main_lifecycle_smoke(tmp_path, monkeypatch):
     monkeypatch.setattr(params, "RUNS_DIR", tmp_path)
     monkeypatch.setattr(params, "STAGES", {k: False for k in params.STAGES})
     monkeypatch.setattr(params, "UPDATE_LATEST_SYMLINK", True)
-    # lifecycle smoke only: an all-off run has no publishable surface
-    monkeypatch.setattr(params, "PUBLISH_PRODUCTS", False)
 
     from pipeline.main import main
 
@@ -36,126 +34,101 @@ def test_main_lifecycle_smoke(tmp_path, monkeypatch):
     assert man["status"] == "success"
     assert man["as_of"] == "2026-08-04"
     assert set(man["stage_status"]) == {"data", "preflight", "nowcast",
-                                        "forecast", "fanchart", "report"}
+                                        "forecast", "report"}
     assert all(v == "skipped" for v in man["stage_status"].values())
     assert man["environment"]["python"].startswith("3.11")
     assert man["registry_sha"] not in (None, "", "absent")
     assert "seeds" in man and "calibration_inputs" in man
 
 
-def _fake_stage_run(tmp_path, monkeypatch, *, publish=True, break_publish=None):
-    """Drive the REAL main() lifecycle with faked stage bodies producing a
-    minimal but contract-complete artifact surface."""
+def test_full_run_with_faked_stage_bodies(tmp_path, monkeypatch):
+    """The REAL main() lifecycle with faked stage bodies producing the run's
+    contract surface: promoted, linked, and nothing written outside the run."""
     import pipeline.lib.inputs as inputs
     import pipeline.lib.preflight as pf
     import pipeline.stages.chain as s_chain
     import pipeline.stages.domestic as s_dom
-    import pipeline.stages.fanchart as s_fan
     import pipeline.stages.report as s_rep
     import pipeline.stages.satellites as s_sat
     from pipeline.config import params
 
-    products = tmp_path / "products"
     monkeypatch.setattr(params, "RUNS_DIR", tmp_path / "runs")
     monkeypatch.setattr(params, "STAGES",
-                        {"data": False, "nowcast": True, "forecast": True,
-                         "fanchart": True, "report": True})
+                        {"data": False, "nowcast": True, "forecast": True, "report": True})
     monkeypatch.setattr(params, "UPDATE_LATEST_SYMLINK", True)
-    monkeypatch.setattr(params, "PUBLISH_PRODUCTS", publish)
-    monkeypatch.setattr(params, "PUBLISH_DIR", products, raising=False)
-    # belt AND braces: even if main ever ignores PUBLISH_DIR again, the
-    # module default must point at the sandbox, never the real products/
-    import pipeline.lib.publish as _pub
-    monkeypatch.setattr(_pub, "PRODUCTS_DIR", products)
     monkeypatch.setattr(pf, "run_preflight", lambda store, params: None)
     monkeypatch.setattr(inputs, "pin_inputs",
                         lambda root=None: {"fake.parquet": {"sha256": "0" * 64,
                                                             "bytes": 1}})
     monkeypatch.setattr(inputs, "verify_inputs", lambda pins, root=None: None)
 
-    def _w(store, rel, content, kind, require=True):
+    def _w(store, rel, content, kind):
         p = store.root / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(content)
         store._track(p, kind)
-        if require:
-            store.require(rel)
-
-    def sat(store, params_, panels):
-        return ["- satellites ok"]
+        store.require(rel)
 
     def dom(store, params_, panels):
         _w(store, "peru_nowcast_official.csv", "as_of,value\n2026-08-04,2.7\n",
            "official-nowcast")
-        _w(store, "peru_nowcast_sweep.csv", "as_of\n2026-08-04\n",
-           "official-nowcast")
         return ["- domestic ok"]
 
     def chain(store, params_, panels):
-        _w(store, "blocks/us_path_uncertainty.csv", "quarter\n2026Q3\n", "block")
-        _w(store, "blocks/bundle.json", "{\"schema\": 1}", "bundle")
-        store.blocks = {"usa": store.root / "blocks/us_path_uncertainty.csv"}
+        _w(store, "blocks/china_path_uncertainty.csv", "quarter\n2026Q3\n", "block")
+        store.blocks = {"china": store.root / "blocks/china_path_uncertainty.csv"}
         return ["- chain ok"]
 
-    def fan(store, params_):
-        _w(store, "peru_gdp_fan.csv", "quarter,mode\n2026Q2,2.7\n", "fan")
-        _w(store, "peru_gdp_model_paths.csv",
-           "quarter,model,forecast\n2026Q2,S1-chain,2.7\n2026Q2,S2 exp-AR1,2.7\n",
-           "prospective-forecast")
+    def var_fan(store, params_):
+        _w(store, "peru_gdp_var_fan.csv", "h,quarter,median\n0,2026Q3,2.7\n", "var-fan")
         return ["- fan ok"]
 
-    def figs(store, params_, panels):
-        _w(store, "figures/fan_main.pdf", "%PDF fig", "figure", require=False)
-        store.fig_ctx = {}
-        return ["- figures ok"]
-
     def rep(store, params_, whatsnew, lines, timings):
-        _w(store, "report.tex", "\\tex", "report")
+        assert lines == ["- satellites ok", "- domestic ok", "- chain ok", "- fan ok"]
         _w(store, "report.md", "# r", "report")
-        _w(store, "report.pdf", "%PDF report", "report")
 
-    monkeypatch.setattr(s_sat, "run", sat)
+    monkeypatch.setattr(s_sat, "run", lambda store, params_, panels: ["- satellites ok"])
     monkeypatch.setattr(s_dom, "run", dom)
     monkeypatch.setattr(s_chain, "run", chain)
-    monkeypatch.setattr(s_dom, "run_peru_fan", fan)
-    monkeypatch.setattr(s_fan, "run", figs)
+    monkeypatch.setattr(s_dom, "run_var_fan", var_fan)
     monkeypatch.setattr(s_rep, "run", rep)
-    if break_publish is not None:
-        import pipeline.lib.publish as pub
-        monkeypatch.setattr(pub, "publish_run", break_publish)
 
     from pipeline.main import main
 
-    return main(as_of="2026-08-04", run_id="2026-08-04__integration"), products
-
-
-def test_normal_path_with_automatic_publication(tmp_path, monkeypatch):
-    """H2: the DEFAULT production path (PUBLISH_PRODUCTS=True) must complete
-    without raising after a successful publication."""
-    root, products = _fake_stage_run(tmp_path, monkeypatch, publish=True)
+    root = main(as_of="2026-08-04", run_id="2026-08-04__integration")
     assert (root / "_SUCCESS").exists()
     assert (tmp_path / "runs" / "latest").resolve() == root.resolve()
-    pub_dir = products / "published" / "2026-08-04__integration"
-    assert (products / "latest").resolve() == pub_dir.resolve()
-    pman = json.loads((pub_dir / "publication_manifest.json").read_text())
-    assert pman["run_id"] == "2026-08-04__integration"
-    assert "peru_gdp_model_paths.csv" in pman["files"]
-    assert len(pman["files"]) >= 6
+    man = json.loads((root / "manifest.json").read_text())
+    assert set(man["required"]) >= {"peru_nowcast_official.csv", "peru_gdp_var_fan.csv",
+                                    "blocks/china_path_uncertainty.csv", "report.md"}
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["runs"]   # nothing outside
 
 
-def test_publication_failure_after_promotion_preserves_both_pointers(
-        tmp_path, monkeypatch):
-    from pipeline.lib.publish import PublicationError
+def test_report_quotes_the_published_numbers(tmp_path):
+    """report.md's Peru path follows the site's rule: h=0 the official nowcast with
+    its anchored two-piece-normal bands, h>=1 the BVAR fan's quantiles."""
+    import pandas as pd
 
-    def boom(root, products_dir=None):
-        raise PublicationError("synthetic publication failure")
+    from pipeline.stages import report as R
 
-    with pytest.raises(PublicationError, match="synthetic"):
-        _fake_stage_run(tmp_path, monkeypatch, publish=True, break_publish=boom)
-    run = tmp_path / "runs" / "2026-08-04__integration"
-    assert (run / "_SUCCESS").exists(), "the promoted run must be preserved"
-    assert (tmp_path / "runs" / "latest").resolve() == run.resolve()
-    assert not (tmp_path / "products" / "latest").exists()
+    pd.DataFrame([{"quarter": "2026Q4", "as_of": "2026-12-04", "days_to_publication": -78,
+                   "value": 3.1878, "mode": 3.1878, "sigma_left": 1.0957,
+                   "sigma_right": 0.839, "adaptive_name": "Ensemble",
+                   "member_values": "DFM (m/m):3.186|BVAR (monthly):2.517",
+                   "information_index": 0.649}]).to_csv(
+        tmp_path / "peru_nowcast_official.csv", index=False)
+    q = {"lo90": 0.52, "lo60": 1.63, "lo30": 2.26, "median": 2.78, "hi30": 3.31,
+         "hi60": 3.93, "hi90": 5.02}
+    pd.DataFrame([{"origin": "2026-12-04", "h": 0, "quarter": "2026Q4", **q},
+                  {"origin": "2026-12-04", "h": 1, "quarter": "2027Q1", **q}]).to_csv(
+        tmp_path / "peru_gdp_var_fan.csv", index=False)
+    path = R.published_path(tmp_path).round(2)
+    assert list(path["central"]) == [3.19, 2.78]                    # h0 = the nowcast
+    assert (path.loc[0, "lo60"], path.loc[0, "hi60"]) == (2.27, 3.89)
+    assert (path.loc[1, "lo90"], path.loc[1, "hi90"]) == (0.52, 5.02)
+    text = "\n".join(R.peru_section(tmp_path))
+    assert "60% [2.27, 3.89]" in text and "| 2027Q1 | 1 | 2.78 |" in text
+    assert "50%" not in text
 
 
 def test_failed_run_is_quarantined(tmp_path, monkeypatch):

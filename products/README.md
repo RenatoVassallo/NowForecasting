@@ -1,16 +1,21 @@
-# products (scaffold)
+# products: the website edition
 
-The assembly layer between the modelling engine and the eventual website / API.
-Turns backtest and forecast frames into publishable objects.
+Everything here runs AFTER a promoted pipeline run and turns it into the
+published edition. Nothing in `pipeline/` imports this package.
 
 ```
-builders.py     gdp_nowcast · fan_chart · output_gap · scenario  (tidy tables)
-trend_cycle.py  hp_filter · uc_output_gap -> the output-gap product
+publish_site.py  the twice-monthly chain (LaunchAgent on the 8th and 22nd):
+                 pipeline -> UC gap -> site_export -> edition check -> Hugo build
+                 -> commit on the website's develop -> archive -> off-machine copy
+site_export.py   page data (EN/ES), open downloads, bulletins, share cards
+edition.py       check_local / check_live (an edition ships whole or not at
+                 all), archive (output/editions/), backup (NF_BACKUP_DIR)
+uc_gap.py        the UC-SV output gap on the edition's path; ucsv.py is the sampler
+brand.py         logo, social images and share cards (working-paper style)
+pedagogy.py      the method cards of the site
+web/             the browser scenario engine, copied into the site by the export
 ```
 
-**Status:** interface stub (functions raise `NotImplementedError`). Kept
-deliberately thin: plotting stays in `pipeline.plots`; this layer only composes
-the objects a reader consumes, so every app publishes the same shapes. This is
-also where the **cross-app output contract** lands — each app writes its
-standardized nowcast/forecast frames to `output/<app>/` for downstream apps
-(satellites -> domestic) to consume.
+Promotion of the website's `develop` to `main` stays a human decision; after it,
+`python -m products.edition --site <repo> --live` checks the public URLs and
+records the edition as live.

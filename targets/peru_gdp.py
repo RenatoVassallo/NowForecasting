@@ -376,9 +376,9 @@ def refresh(as_of=None, *, pending_upstream: list[str] | None = None) -> list[st
     except Exception as exc:
         msgs.append(f"INEI: update FAILED ({type(exc).__name__}: {exc}); using cached data")
 
-    # BCRP private investment (g_invq): the Peru block conditions on it, and
-    # nothing used to refresh its cache, so it went stale until the
-    # availability preflight blocked the run. Tolerated on failure like INEI
+    # BCRP private investment (g_invq): the retired S1 chain conditioned on it;
+    # it stays refreshed while the registry lists g_invq_m as required (a stale
+    # cache once blocked the run at the availability preflight). Tolerated on failure like INEI
     # above: staleness is enforced by the preflight, not here.
     try:
         from sources.bcrp import refresh_private_investment

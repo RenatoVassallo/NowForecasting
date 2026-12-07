@@ -13,15 +13,12 @@ RUNS_DIR = REPO_ROOT / "output" / "runs"     # one output/ tree; each run = outp
 
 # --- which stages run (in order) ---------------------------------------------
 # The graph is validated up front (pipeline/lib/stagegraph.py): report needs
-# fanchart, fanchart needs forecast+nowcast, forecast needs nowcast. The safe
-# default is the full coherent run; to re-render a report without recomputing,
-# use the EXPLICIT mode: python -m pipeline.main --report-from RUN_ID
+# forecast+nowcast, forecast needs nowcast. The default is the full coherent run.
 STAGES = {
     "data":     True,    # 1. refresh + snapshot every source, report what's new
-    "nowcast":  True,    # 2. current-quarter nowcasts (China satellite, Peru domestic)
-    "forecast": True,    # 3. block chain (usa -> china -> commodities) + Peru BVAR fan
-    "fanchart": True,    # 4. the five published figures
-    "report":   True,    # 5. report.pdf + report.md
+    "nowcast":  True,    # 2. current-quarter nowcasts (China satellite, Peru Ensemble)
+    "forecast": True,    # 3. China block + Peru BVAR fan h=0..7 + scenario payload
+    "report":   True,    # 4. report.md: the run log, quoting the published numbers
 }
 
 # --- which targets run (must exist in targets.REGISTRY) ----------------------
@@ -47,21 +44,15 @@ RUN_BACKTEST = True    # True : re-run the release-cycle backtest over the last
 SAVE_NOWCASTS = True   # all models' release-cycle nowcasts (not just the best)
 SAVE_MODELS   = True   # pickle the configured model ladder
 SAVE_FACTORS  = True   # intermediate factors (DFM) where available
-SAVE_FIGURES  = True   # the report figures
 
 # --- compute ------------------------------------------------------------------
 N_JOBS = 8
 
 # --- housekeeping -------------------------------------------------------------
 UPDATE_LATEST_SYMLINK = True   # output/runs/latest -> newest run
-PUBLISH_PRODUCTS = True        # after promotion ONLY: copy the promoted run's
-                               # product surface to products/ (pipeline.lib.publish)
-REPORT_PDF = True              # report stage MUST produce report.pdf; False is
-                               # the explicit TeX-only artifact contract
-
-# Restrict the chain to a subset while iterating, e.g. ("commodities", "peru").
-# Empty or None runs every block in dependency order.
-CHAIN_BLOCKS = ()
+# The products are the website edition (products/site_export.py, run by
+# products/publish_site.py) and its archive (output/editions/); a run itself is
+# never copied elsewhere.
 
 # --- availability preflight overrides (documented waivers only) --------------
 # {internal_code: {"author": ..., "reason": ...}}; every waiver is recorded as a

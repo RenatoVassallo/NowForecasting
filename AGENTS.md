@@ -31,19 +31,22 @@ NowForecasting/
 ├── forecast/     STAGE h=1..8: run_backtest/combine_by_horizon/live_forecast/fan
 │                 over MIDAS run_horizon_backtest; models.py = project-local
 │                 DirectARXNowcaster (BaseNowcaster contract).              [built]
-├── scenario/     STAGE: conditional forecasts under assumed paths.        [scaffold]
-├── products/     ASSEMBLY: nowcast table, fan chart, output gap, scenario  [scaffold]
-│                 table + the cross-app output contract (output/<app>/...).
+├── scenario/     STAGE: conditional forecasts under user paths (browser.py:
+│                 the site's scenario payload and reference engine).     [built]
+├── products/     THE WEBSITE EDITION from a promoted run: site_export, edition
+│                 (check, archive, backup), publish_site, uc_gap/ucsv, brand,
+│                 pedagogy. Nothing in pipeline/ imports it.              [built]
 ├── targets/      PER-TARGET DATA INTERFACE (the registry): china, peru_gdp,
 │                 usa (EXTERNAL: consensus ingested, never modelled - no
 │                 metadata.MODELS entry, the skip hook bypasses model stages;
 │                 targets.usa.us_block joins the US/SPF columns to any panel),
 │                 copper (forecast-stage only). NO models here.
-├── pipeline/     PRODUCTION RUN: `python -m pipeline.main` -> data snapshot ->
-│                 satellites -> domestic -> report, saving a vintage of every
-│                 artifact under runs/<id>/. config/params.py (switches),
-│                 config/metadata.py (model specs), lib/ (job, reporting,
-│                 store, modelset), stages/, main.py (the entry point).
+├── pipeline/     PRODUCTION RUN: `python -m pipeline.main` -> data -> nowcast
+│                 (China, Peru Ensemble + official artifact + news) -> forecast
+│                 (China block, Peru BVAR fan, scenario) -> report.md, saving a
+│                 vintage under output/runs/<id>/. config/params.py (switches),
+│                 config/metadata.py (model specs), blocks/ (satellite path
+│                 builders, one contract), lib/, stages/, main.py.
 ├── notebooks/    EXPERIMENTATION per country (china/, peru/): 01/02/03 notebooks +
 │                 an editable models.py, importing targets/<c> + the shared packages.
 │                 Cross-cutting research notebooks live at notebooks/ root.
@@ -110,18 +113,13 @@ with -13pp errors (this was the "huge lower band" bug).
 
 ## Conventions (do not break)
 
-- **Fan calibration matches the information state.** Published fan scales come
-  from real-time errors measured at origins that MATCH the publication timing
-  (Peru: day-1 and day-30 origin sets in `02_bt_S1*.parquet`, interpolated by
-  the day the run publishes). The backtest harness's `base_quarter` is the
-  just-ended UNPUBLISHED quarter, so fan node k maps to harness horizon k−1.
-  For conditioned models whose error profile is flat in h with a real
-  short-horizon dip, smooth scales with `fit_tpn_smooth(smoothing="monotone")`,
-  never the power law (it moves width from the short horizons to the middle).
-  The live model must receive every condition its backtest counterpart had:
-  the current-quarter nowcast is served explicitly (`make_fn` in
-  `pipeline/blocks/peru.py`) because the ladder lookup only covers backtested
-  quarters.
+- **One Peru forecast, the published one** (since 2026-12-07). The h>0 path is
+  the BVAR fan (`peru_gdp_var_fan.csv`, h=0 anchored on the official nowcast);
+  the old S1 conditional-BVAR chain, its TPN fan, the US/ToT forecast blocks
+  that fed it, the Beamer report and its figures were retired so a run carries
+  no number the site does not publish. `report.md` quotes the site's rules
+  (`pipeline/stages/report.py`; a test pins it). The China satellite and the WEO
+  tilt stay: the BVAR anchors China's unpublished quarter on that path.
 - **The Peru nowcast density is ANCHORED at the point** (since 2026-12-04):
   `pipeline/lib/nowcast_artifact.py` fits the two-piece normal to
   `value + pool` with `forecast.fan_mc.fit_tpn_anchored` (mode = value, closed-

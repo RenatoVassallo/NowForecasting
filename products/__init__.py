@@ -1,24 +1,8 @@
-"""Products layer: turn model output into publishable objects (STUB).
+"""Products: the website edition built from a promoted run.
 
-The assembly stage between the modelling engine and the eventual website / API.
-``builders`` turns backtest and forecast frames into the headline nowcast table,
-the 8-quarter fan chart and the scenario table; ``trend_cycle`` derives the
-output-gap product. Each builder returns a tidy, publication-ready frame so the
-reporting layer can consume every app's output uniformly.
-
-Kept deliberately thin: plotting stays in :mod:`analysis.plots`; this layer only
-composes the objects a reader consumes.
+``site_export`` writes the edition (page data, open downloads, bulletins, share
+cards); ``edition`` checks it whole, archives it and copies the archive off the
+machine; ``publish_site`` chains pipeline, UC gap, export, check, Hugo build and
+commit; ``uc_gap``/``ucsv`` estimate the UC-SV output gap; ``brand`` and
+``pedagogy`` draw the brand assets and the method cards.
 """
-
-from .builders import fan_chart, gdp_nowcast, output_gap, scenario
-from .trend_cycle import TrendCycle, hp_filter, uc_output_gap
-
-__all__ = [
-    "fan_chart",
-    "gdp_nowcast",
-    "output_gap",
-    "scenario",
-    "TrendCycle",
-    "hp_filter",
-    "uc_output_gap",
-]

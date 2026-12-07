@@ -1,10 +1,9 @@
 """F7: every series production consumes maps to ONE monitored registry entry.
 
 The declared inputs are extracted from the model specifications themselves
-(nowcast ladders, the China production system, the commodity VAR, the Peru S1
-system and its bolted-on columns, and the report-critical US assumptions), so
-a spec change that consumes a new series fails this test until the registry
-declares it. Publication-critical series must be monitored and marked
+(the nowcast ladders, the China production system with its US block, and the
+Peru BVAR fan), so a spec change that consumes a new series fails this test
+until the registry declares it. Publication-critical series must be monitored and marked
 ``required_for_publication``; making one optional to quiet the preflight is
 exactly the failure mode this contract exists to prevent.
 """
@@ -22,10 +21,8 @@ REPO = Path(__file__).resolve().parents[1]
 def consumed_series() -> dict[str, set]:
     """Column names production consumes, by consumer, from the specs."""
     from pipeline.blocks import _china_model as cm
-    from pipeline.blocks import _peru_panel as pp
-    from pipeline.blocks import commodities as cmd
-    from pipeline.blocks import peru as pblock
     from pipeline.config import metadata
+    from targets import peru_gdp
 
     consumed: dict[str, set] = {}
 
@@ -49,14 +46,14 @@ def consumed_series() -> dict[str, set]:
     add("china:us_block", cm.US_COLS)
     add("china:leaders", metadata.CHINA_LEADERS)
     add("china:activity", metadata.CHINA_ACTIVITY)
+    # the WEO judgment the China profile blends in and its steady-state BVAR
+    # anchors on (pipeline/blocks/_china_model.py:WEO_MAP; china.py tilt)
+    add("china:weo", ["weo_china_ngdp_rpch", "weo_usa_ngdp_rpch"])
 
-    add("commodities:var", cmd.VARS)
-
-    add("peru:s1", pblock.SYSTEM)
-    add("peru:panel_extras", ["g_invq_m", "us_gdp_saar_m", "us_fedfunds",
-                              "us_vix"] + [f"spf_gdp_h{i}" for i in range(5)])
+    fan = peru_gdp.VAR_FAN                     # the published h=0..7 path
+    add("peru:var_fan", [col for _src, col in fan["quarterly"].values()])
+    add("peru:var_fan", list(fan["monthly"].values()))
     add("peru:target", ["g_pbiq", "g_pbim"])
-    add("report:consensus", ["us_gdpnow"])
     return consumed
 
 

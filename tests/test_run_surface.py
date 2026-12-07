@@ -2,7 +2,7 @@
 
 Blocks and stages write inside ``store.root`` and consume run-local paths;
 nothing in the current run reads or writes the global ``products/`` surface.
-Publication is one controlled step AFTER promotion (``pipeline/lib/publish.py``),
+The website edition is built from a PROMOTED run by ``products/publish_site.py``,
 so a failed or concurrent run can never partially update published outputs.
 """
 
@@ -17,12 +17,11 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 
-# every module that participates in a production run; publish.py is the ONE
-# sanctioned owner of the products/ surface
+# every module that participates in a production run
 SCANNED = [p for p in [*(REPO / "pipeline" / "blocks").glob("*.py"),
                        *(REPO / "pipeline" / "stages").glob("*.py"),
                        *(REPO / "pipeline" / "lib").glob("*.py")]
-           if p.name != "publish.py" and "__pycache__" not in p.parts]
+           if "__pycache__" not in p.parts]
 
 
 def _non_docstring_strings(tree: ast.AST):
@@ -71,7 +70,7 @@ def test_interleaved_runs_never_share_block_paths(tmp_path, monkeypatch):
     from pipeline.lib.context import RunContext
     from pipeline.lib.store import RunStore
 
-    fakes = {n: (_fake_builder(n), ("peru",)) for n in ("usa", "china", "commodities")}
+    fakes = {n: (_fake_builder(n), ("peru",)) for n in ("china", "other")}
     monkeypatch.setattr(chain, "BLOCKS", fakes)
     monkeypatch.setattr(chain, "ORDER", tuple(fakes))
 
@@ -81,13 +80,11 @@ def test_interleaved_runs_never_share_block_paths(tmp_path, monkeypatch):
                          code_version="t")
         st = RunStore(tmp_path, ctx=ctx, staged=True)
 
-        class P:  # minimal params stub
-            CHAIN_BLOCKS = ()
-        chain.run(st, P)
+        chain.run(st, object())
         stores[rid] = st
 
     for rid, st in stores.items():
-        assert set(st.blocks) == {"usa", "china", "commodities"}
+        assert set(st.blocks) == {"china", "other"}
         for name, path in st.blocks.items():
             path = Path(path)
             assert str(path).startswith(str(st.root)), (
@@ -96,40 +93,3 @@ def test_interleaved_runs_never_share_block_paths(tmp_path, monkeypatch):
     a, b = stores.values()
     assert {str(p) for p in a.blocks.values()}.isdisjoint(
         {str(p) for p in b.blocks.values()})
-
-
-def test_publication_never_writes_the_deprecated_flat_surface(tmp_path):
-    """G4: the authoritative surface is products/published/<run_id> plus the
-    products/latest pointer; the old flat generated paths are deprecated and
-    a publication writes NOTHING at the products root."""
-    import hashlib as _h
-    import json as _j
-
-    from pipeline.lib.publish import publish_run
-
-    run = tmp_path / "2026-08-04__flat"
-    run.mkdir()
-    content = b"fan\n"
-    (run / "peru_gdp_fan.csv").write_bytes(content)
-    (run / "manifest.json").write_text(_j.dumps({
-        "run_id": run.name, "as_of": "2026-08-04", "code_version": "v",
-        "status": "success",
-        "required": [], "files": [{"path": "peru_gdp_fan.csv",
-                                   "sha256": _h.sha256(content).hexdigest(),
-                                   "bytes": len(content)}]}))
-    (run / "_SUCCESS").write_text("t")
-
-    products = tmp_path / "products"
-    products.mkdir()
-    (products / "builders.py").write_text("SOURCE = True\n")   # package code
-    (products / "peru_gdp_fan.csv").write_text("LEGACY FLAT COPY")
-
-    out = publish_run(run, products_dir=products).path
-    root_entries = {p.name for p in products.iterdir()}
-    assert root_entries == {"builders.py", "peru_gdp_fan.csv",
-                            "published", "latest"}
-    assert (products / "peru_gdp_fan.csv").read_text() == "LEGACY FLAT COPY", (
-        "the deprecated flat copy must be left frozen, not rewritten")
-    assert (products / "builders.py").read_text() == "SOURCE = True\n"
-    assert (products / "latest" / "peru_gdp_fan.csv").read_bytes() == content
-    assert out.name == run.name

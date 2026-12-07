@@ -10,8 +10,8 @@ Lifecycle (``staged=True``, the production path)::
 
 A run that fails keeps its staging directory (with a ``_FAILED`` marker) for
 forensics and is invisible to everything that scans ``runs/``: it is never
-promoted, never pointed to by ``latest``, and never eligible as a prior-bundle
-fallback. ``staged=False`` preserves the old direct layout for ad-hoc use.
+promoted, never pointed to by ``latest``, and never read as a previous run.
+``staged=False`` preserves the old direct layout for ad-hoc use.
 
 Layout inside a run::
 
@@ -138,7 +138,7 @@ class RunStore:
         could read must be declared and hashed). The failure path uses
         ``strict=False`` so a broken run can still record what it produced.
         """
-        from pipeline.lib.bundle import registry_sha
+        from pipeline.lib.inputs import registry_sha
         from pipeline.lib.provenance import calibration_inputs, declared_seeds
 
         man = self._manifest

@@ -80,9 +80,8 @@ def var_fan(root, origin=None, china_path=None):
     Reads data/<target>/{quarterly,monthly}.parquet, peru_nowcast_official.csv and
     domestic/peru_gdp/bands.parquet under ``root``; the origin defaults to the
     official artifact's as_of. ``china_path``: the China satellite's path file
-    (default: the run's blocks/china_path_uncertainty.csv; the pipeline passes a
-    validated prior bundle's when this run's China block failed). Seeded by the
-    origin date, so a run reproduces.
+    (default: the run's blocks/china_path_uncertainty.csv). Seeded by the origin
+    date, so a run reproduces.
     Returns the quantile table (h, quarter, lo90 ... hi90) and the browser
     scenario payload (scenario/browser.py).
     """
@@ -169,33 +168,5 @@ def run_var_fan(store, params) -> list[str]:
     if hasattr(store, "_track"):
         store._track(path, "var-fan")
         store._track(spath, "scenario-payload")
-    med = " | ".join(f"{r.quarter}: {r.median:.1f}" for r in t.itertuples())
-    return [f"- BVAR fan h = 0..{len(t) - 1} ({VAR_FAN_FILE}): {med}"]
-
-
-def run_peru_fan(store, params) -> list[str]:
-    """The BoE fan for Peru: the terminal block of the chain.
-
-    Consumes the satellite blocks THIS run published (or one validated prior
-    bundle if a block failed) plus this run's official nowcast artifact, and
-    writes the fan inside the run directory. Publication to products/ happens
-    only after promotion.
-    """
-    from pathlib import Path
-
-    from pipeline.blocks import build_peru
-
-    blocks = getattr(store, "blocks", {}) or {}
-    official = Path(store.root) / "peru_nowcast_official.csv"
-    df, lines, path = build_peru(blocks=blocks, ctx=getattr(store, "ctx", None),
-                                 out_dir=Path(store.root), official_path=official)
-    prospective = Path(store.root) / "peru_gdp_model_paths.csv"
-    if not prospective.exists() or prospective.stat().st_size == 0:
-        raise RuntimeError(
-            "Peru fan did not produce the required prospective S1/S2 archive")
-    if hasattr(store, "_track"):
-        store._track(Path(path), "fan")
-        store._track(prospective, "prospective-forecast")
-    if hasattr(store, "require"):
-        store.require("peru_gdp_fan.csv", "peru_gdp_model_paths.csv")
-    return lines
+    med = " | ".join(f"{r.quarter}: {r.median:.2f}" for r in t.itertuples() if r.h >= 1)
+    return [f"- BVAR fan written ({VAR_FAN_FILE}); medians h >= 1: {med}"]

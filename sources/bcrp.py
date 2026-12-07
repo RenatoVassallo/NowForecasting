@@ -21,9 +21,9 @@ from .base import SourceError, to_wide
 PROVIDER = "bcrp"
 FREQUENCIES = ("M", "Q")
 
-# Private investment: the quarterly BCRP series the Peru block conditions on.
-# ``pipeline/blocks/_peru_panel.py`` reads the cache below as ``g_invq`` (the
-# year-on-year % change) and maps it onto the monthly panel.
+# Private investment: the quarterly BCRP series behind ``g_invq_m``. Its only
+# model consumer was the retired S1 chain; it stays refreshed while the series
+# registry still lists it as required for publication (pending review).
 PRIVATE_INVESTMENT_CODE = "PN02533AQ"
 PRIVATE_INVESTMENT_CACHE = "input/bcrp/private_investment.parquet"
 _MAX_REVISION_PP = 5.0
@@ -186,7 +186,7 @@ def refresh_private_investment(path: str | Path | None = None, *, start: str = "
 
     ``g_invq`` is the year-on-year % change of the private investment LEVEL,
     indexed (as the provider returns it) at the first day of the quarter's last
-    month, which is what ``_peru_panel._q2m`` expects. Nothing else in the
+    month. Nothing else in the
     pipeline wrote this file, so it silently went stale and the availability
     preflight blocked the run once the quarter it lacked came due.
 

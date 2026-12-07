@@ -22,13 +22,9 @@ ROOT = REPO / "calibration"
 
 # logical name -> frozen file (all documented in calibration/MANIFEST.json)
 ASSETS = {
-    "peru_ladder_full": "peru_ladder_full.parquet",
-    "peru_s1_day1": "peru_s1_day1.parquet",
-    "peru_s1_day30": "peru_s1_day30.parquet",
     "china_ladder_full": "china_ladder_full.parquet",
     "china_horizon_2012floor": "china_horizon_2012floor.parquet",
     "china_tilt_weo": "china_tilt_weo.parquet",
-    "exact_chain": "exact_chain.parquet",
 }
 
 

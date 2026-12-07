@@ -1,8 +1,7 @@
 """The BCRP private-investment cache refresher (``g_invq``).
 
-``pipeline/blocks/_peru_panel.py`` conditions the Peru block on this cache but
-nothing used to WRITE it, so it silently went stale until the availability
-preflight blocked a run on ``g_invq_m``. The refresher closes that hole, and
+Nothing used to WRITE this cache, so it silently went stale until the
+availability preflight blocked a run on ``g_invq_m``. The refresher closes that hole, and
 must be fail-closed: a truncated or garbled provider response has to raise
 rather than destroy cached history.
 """
@@ -43,7 +42,7 @@ def test_refresh_writes_yoy_at_the_quarter_end_month(tmp_path, monkeypatch):
 
     frame = pd.read_parquet(target)
     assert list(frame.columns) == ["g_invq"]
-    # index convention _peru_panel._q2m relies on: Q2 -> June 1st
+    # index convention: Q2 -> June 1st
     assert frame.index.max() == pd.Timestamp("2026-06-01")
     # g_invq is the YoY % of the level: four quarters of +5% => 1.05**4 - 1
     assert frame["g_invq"].iloc[-1] == pytest.approx((1.05 ** 4 - 1) * 100, abs=1e-9)

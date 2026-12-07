@@ -20,9 +20,6 @@ Rules, enforced by `pipeline/lib/calibration_assets.py` and
 
 | asset | role |
 | --- | --- |
-| `peru_ladder_full.parquet` | Peru release-cycle nowcast ladder; Adaptive-IC and exact-chain replay |
-| `peru_s1_day1.parquet` | legacy S1 backtest, day-1 information state; fan-calibration prior pool |
-| `peru_s1_day30.parquet` | legacy S1 backtest, day-30 information state; fan-calibration prior pool |
 | `china_ladder_full.parquet` | China nowcast ladder; Adaptive-IC weights |
 | `china_horizon_2012floor.parquet` | China horse race; Combo weights (past bases only) + TPN calibration |
 | `china_tilt_weo.parquet` | WEO-tilted China path backtest; published blend weight ALPHA |

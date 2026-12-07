@@ -20,6 +20,13 @@ import hashlib
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+REGISTRY_PATH = REPO / "pipeline" / "config" / "data_registry.json"
+
+
+def registry_sha(path: Path = REGISTRY_PATH) -> str:
+    """sha256 of the series registry (recorded in every run manifest)."""
+    path = Path(path)
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else "absent"
 
 # every glob production reads at stage time (targets/*.load_panel and the
 # direct parquet reads in the blocks); extend when a loader gains an input

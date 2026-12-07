@@ -3,8 +3,7 @@
 A production run must stage its artifacts in a temporary directory, record
 environment/hashes/seeds/timings in the manifest, write a success marker, and
 only then be promoted (atomically) into ``runs/<run_id>``, with ``latest``
-updated last. A failed run must never appear as a promoted run and must never
-be used as a prior-bundle fallback.
+updated last. A failed run must never appear as a promoted run.
 """
 
 from __future__ import annotations
@@ -100,33 +99,3 @@ def test_latest_updates_only_after_promotion(tmp_path):
     store.promote()
     store.update_latest_symlink()
     assert (tmp_path / "latest").resolve() == (tmp_path / store.run_id).resolve()
-
-
-def test_prior_bundle_fallback_ignores_unpromoted_runs(tmp_path):
-    """A bundle inside a run without _SUCCESS must be invisible to fallback."""
-    from pipeline.lib.bundle import BundleError, load_prior_bundle
-
-    run = tmp_path / "2026-08-01__000000"
-    (run / "blocks").mkdir(parents=True)
-    (run / "blocks" / "bundle.json").write_text(json.dumps({"schema": 1}))
-
-    with pytest.raises(BundleError) as err:
-        load_prior_bundle(tmp_path)
-    assert "2026-08-01__000000" not in str(err.value)   # never even considered
-
-    (run / "_SUCCESS").write_text("t")                  # now promoted: considered
-    with pytest.raises(BundleError) as err:
-        load_prior_bundle(tmp_path)
-    assert "2026-08-01__000000" in str(err.value)
-
-
-def test_staging_directory_is_never_scanned_for_bundles(tmp_path):
-    from pipeline.lib.bundle import BundleError, load_prior_bundle
-
-    ghost = tmp_path / ".staging" / "2026-08-02__000000" / "blocks"
-    ghost.mkdir(parents=True)
-    (ghost / "bundle.json").write_text(json.dumps({"schema": 1}))
-    (ghost.parent / "_SUCCESS").write_text("t")         # even marked: still staged
-    with pytest.raises(BundleError) as err:
-        load_prior_bundle(tmp_path)
-    assert "no prior run has a bundle.json" in str(err.value)

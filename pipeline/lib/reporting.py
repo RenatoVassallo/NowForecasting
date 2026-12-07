@@ -1,69 +1,22 @@
-"""Figures, per-target reports and artifact persistence for a run.
+"""Per-target artifacts and short markdown reports for a run.
 
-Reuses the shared house style (`analysis.plots`) so the production figures look
-exactly like the notebooks'. All markdown is deliberately short and scannable.
+No figures: the published charts are the website's, drawn from the edition's
+data; the diagnostics behind them live in the notebooks.
 """
 
 from __future__ import annotations
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import pandas as pd  # noqa: E402
+import pandas as pd
 
-from analysis import plots  # noqa: E402
-
-from ..config import metadata  # noqa: E402
-from .nowcast_job import Result  # noqa: E402
-
-plots.set_style()
-
-
-# --------------------------------------------------------------------------- #
-# Figures
-# --------------------------------------------------------------------------- #
-def build_figures(result: Result, out_dir) -> dict:
-    """Current nowcast, horse race, weight evolution, GDPNow panels. Returns {name: fig}."""
-
-    figs = {}
-    cmap = plots.model_color_map(list(result.nowcasts["model"].unique()))
-
-    # The headline figure: the live quarter in calendar time + its density.
-    q = result.bands["ref_quarter"].max()
-    bq = result.bands[result.bands["ref_quarter"] == q]
-    if bq["y_hat"].notna().any():
-        last = bq.dropna(subset=["y_hat"]).sort_values("origin_date").iloc[-1]
-        pool = result.pools.get((pd.Timestamp(q), int(last["bin"])))
-        figs["current"] = plots.plot_current_nowcast(
-            bq, result.quarterly[result.target.target], pool=pool,
-            target_label=result.target.label, delay_days=result.target.target_delay_days,
-            levels=metadata.BANDS["levels"])
-
-    figs["horse_race"] = plots.plot_horse_race_subperiods(
-        result.curves, result.summary, highlight=5, colors=cmap,
-        suptitle=f"{result.target.label}: release-cycle horse race")
-
-    fig_w, ax = plt.subplots(figsize=(8.8, 4.6))
-    plots.plot_weight_evolution(result.nowcasts, result.weights, result.members,
-                                colors=cmap, n_bins=metadata.combo(result.target.name)["n_bins"], ax=ax)
-    figs["weights"] = fig_w
-
-    # Last-8 panels: HISTORICAL (realized) quarters only - the live quarter has
-    # its own dedicated figure above.
-    realized = result.bands[result.bands["y_true"].notna()]
-    recent = sorted(pd.to_datetime(realized["ref_quarter"]).dropna().unique())[-8:]
-    if recent:
-        figs["gdpnow"] = plots.plot_nowcast_bands(
-            realized, recent, target_label=result.target.target, ncol=4,
-            suptitle=f"{result.target.label}: {metadata.combo(result.target.name)['name']} nowcast + bands (realized quarters)")
-    return figs
+from ..config import metadata
+from .nowcast_job import Result
 
 
 # --------------------------------------------------------------------------- #
 # Persistence
 # --------------------------------------------------------------------------- #
-def save_result(store, result: Result, params) -> list:
-    """Persist every artifact for one target; returns the saved figure paths."""
+def save_result(store, result: Result, params) -> None:
+    """Persist every artifact for one target."""
 
     role = result.target.role + "s" if result.target.role == "satellite" else result.target.role
     d = store.target_dir(role, result.target.name)
@@ -82,15 +35,7 @@ def save_result(store, result: Result, params) -> list:
         store.save_pickle(store.dir(role, result.target.name, "models") / "ladder.pkl",
                           result.models, kind="models")
 
-    fig_paths = []
-    if params.SAVE_FIGURES:
-        fd = store.dir(role, result.target.name, "figures")
-        for name, fig in build_figures(result, fd).items():
-            fig_paths.append(store.save_fig(fd / f"{name}.png", fig))
-            plt.close(fig)
-
     store.save_text(d / "report.md", target_report(result), kind="report")
-    return fig_paths
 
 
 # --------------------------------------------------------------------------- #
@@ -106,15 +51,13 @@ def target_report(result: Result) -> str:
     ADAPTIVE = metadata.combo(t.name)["name"]
     ad = result.latest[result.latest["model"] == ADAPTIVE]
     if len(ad):
+        # the point only: a target's published density is fitted downstream
+        # (Peru: the anchored two-piece normal of the official artifact; China:
+        # its block's path file), never these research bands
         r = ad.iloc[0]
-        band = ""
-        lv = min(metadata.BANDS["levels"])          # headline = the 50% interval
-        lo, hi = f"lo_{lv:g}", f"hi_{lv:g}"
-        if lo in ad.columns and pd.notna(r.get(lo)):
-            band = f" &middot; {int(lv * 100)}% [{r[lo]:.2f}, {r[hi]:.2f}]"
         live = pd.isna(r.get("y_true"))
         status = f"publishes ~{pub:%b %d, %Y}" if live else "published"
-        lines += [f"**Nowcast for {qp.year}Q{qp.quarter}: {r['y_hat']:.2f}**{band}  ",
+        lines += [f"**Nowcast for {qp.year}Q{qp.quarter}: {r['y_hat']:.2f}**  ",
                   f"_{ADAPTIVE} at origin {pd.Timestamp(r['origin_date']):%b %d} "
                   f"({int(r['days_to_publication'])}d to release; {status})._", ""]
 
@@ -142,14 +85,3 @@ def whatsnew_report(name: str, monthly: pd.DataFrame, quarterly: pd.DataFrame, p
         n_new = int((monthly.dropna(how="all").index > prev_last).sum())
         lines.append(f"- new since last run: **{n_new} month(s)**" if n_new else "- no new months since last run")
     return "\n".join(lines)
-
-
-def final_report(run_id: str, whatsnew: str, target_reports: list[str], timings: dict) -> str:
-    total = sum(timings.values())
-    head = [f"# NowForecasting run {run_id}", "",
-            f"_Total {total:.0f}s &middot; " + " &middot; ".join(f"{k} {v:.0f}s" for k, v in timings.items()) + "_",
-            "", "## 1 &middot; Data", "", whatsnew, ""]
-    body = ["## 2-4 &middot; Nowcasts & forecasts", ""] + target_reports
-    tail = ["", "---", "_Artifacts (vintage data, all-model nowcasts, weights, bands, metrics, "
-            "models, figures) are saved under this run's folder; see `manifest.json`._"]
-    return "\n".join(head + body + tail)

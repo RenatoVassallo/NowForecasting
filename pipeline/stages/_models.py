@@ -15,7 +15,7 @@ from ..config import metadata
 
 
 def _current_registry_sha() -> str:
-    from pipeline.lib.bundle import registry_sha
+    from pipeline.lib.inputs import registry_sha
 
     return registry_sha()
 
