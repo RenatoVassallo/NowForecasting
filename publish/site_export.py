@@ -733,7 +733,7 @@ def decompose(p0: dict, p1: dict, lang: str = "en") -> list[dict]:
 
 
 def load_news(run: Path) -> pd.DataFrame | None:
-    """The run's news decomposition (pipeline/stages/domestic.py), headline rows only."""
+    """The run's news decomposition (pipeline/stages/nowcast.py:_write_news), headline rows only."""
     f = run / "domestic/peru_gdp/news.parquet"
     if not f.exists():
         print(f"  [warn] {f.name} absent in {run.name}: moves split by model only")
@@ -746,7 +746,7 @@ def load_news(run: Path) -> pd.DataFrame | None:
 
 
 def load_var_fan(run: Path, as_of: str, quarter: str, value: float) -> pd.DataFrame | None:
-    """The run's h = 0..7 BVAR fan (pipeline/stages/domestic.py:run_var_fan), or None.
+    """The run's h = 0..7 BVAR fan (pipeline/stages/forecast.py:var_fan), or None.
 
     It must belong to this run's nowcast: same origin, h0 = the nowcast quarter, h0
     median = the median of the published nowcast density (the anchor draws are its
