@@ -575,6 +575,93 @@ def d_bridge(out, data, lang="es"):
     return carousel(out, 2, "bridge", pages, "es")
 
 
+def d_dfm(out, data, lang="es"):
+    """No. 3: the dynamic factor model. Spec: nowcast/state_space.py:DFMmmNowcaster;
+    lags: the site's release clock; combination RMSEs: COMBINATION (methodology note)."""
+    acc = {r["days_to_publication"]: r for r in data["accuracy"]}
+    f = _dec("es")
+    D, BV, BR = "DFM (m/m)", "BVAR (monthly)", "Bridge (INEI flash, sectoral)"
+    comb = {k: v for k, v, _ in COMBINATION}
+    pages = [
+        dict(cover=("El DFM",
+                    "Trece indicadores, tres fuerzas comunes: el modelo de factores dinámicos",
+                    (f"{f(acc[120][D])} p.p.",
+                     "de error a 120 días del PBI, cuando aún no hay datos del trimestre: "
+                     "el mejor de los tres modelos"))),
+        dict(heading="El problema: muchas series, poca historia",
+             blocks=[("text", [
+                 "Hay muchos indicadores mensuales de la economía: encuestas, importaciones, "
+                 "inversión pública, el avance del INEI. Cada uno mide una parte, con ruido.",
+                 "Meterlos todos en una regresión del PBI no funciona: con unos veinte años de "
+                 "datos, el modelo se ajusta al ruido.",
+                 "La idea del DFM: esas series se mueven juntas porque responden a pocas fuerzas "
+                 "comunes. Basta con estimar esas fuerzas."])]),
+        dict(heading="De dónde viene",
+             blocks=[("text", [
+                 "Stock y Watson (2002) mostraron que unos pocos factores extraídos de muchas "
+                 "series predicen mejor que las series por separado.",
+                 "Giannone, Reichlin y Small (2008) lo llevaron al nowcasting del PBI de EE.UU.: "
+                 "el filtro de Kalman incorpora cada dato el día en que se publica.",
+                 "Bańbura y Modugno (2014) resolvieron la estimación con datos faltantes y "
+                 "calendarios distintos por serie.",
+                 "El Staff Nowcast de la Fed de Nueva York, público desde 2016, es un modelo de "
+                 "este tipo (Bok y otros, 2018)."])],
+             note="Referencias completas en el texto de la publicación."),
+        dict(heading="Las trece series",
+             blocks=[("text", ["Ocho datos duros: PBI mensual (51 días), electricidad y cemento del "
+                               "INEI (32), importaciones de bienes de capital, insumos y consumo (40), "
+                               "inversión pública (17) y producción industrial de EE.UU. (15).",
+                               "Cinco encuestas del BCRP a empresas (7 días): expectativas del sector "
+                               "y de la economía a tres meses, situación actual, órdenes de compra y "
+                               "ventas.",
+                               "El Perú tiene PBI mensual, y es una de las trece series. El modelo "
+                               "trabaja en una sola frecuencia: el trimestre sale después, por "
+                               "identidad contable."])],
+             note="Notas: entre paréntesis, días desde el fin del mes hasta la publicación."),
+        dict(heading="La ecuación",
+             blocks=[("eq", r"$x_{it}=\lambda^{g}_{i}\,f^{g}_{t}+\lambda^{b}_{i}\,f^{b}_{t}+e_{it}$"),
+                     ("eq", r"$f_{t}=A_{1}f_{t-1}+A_{2}f_{t-2}+u_{t}$"),
+                     ("defs", [(r"$x_{it}$", "la serie i en el mes t, estandarizada"),
+                               (r"$f^{g}_{t}$", "factor global: lo que mueve a las trece a la vez"),
+                               (r"$f^{b}_{t}$", "factor de bloque: lo común solo a los datos duros, "
+                                                "o solo a las encuestas"),
+                               (r"$\lambda_{i}$", "cargas: cuánto responde cada serie a cada factor"),
+                               (r"$e_{it}$", "lo propio de cada serie, con persistencia AR(1)")])],
+             note="Notas: datos duros en variación mensual desestacionalizada; encuestas en nivel. "
+                  "Los factores siguen un VAR(2)."),
+        dict(heading="Del dato al trimestre",
+             blocks=[("steps", [
+                 "En cada fecha, desestacionaliza las series con X13 usando solo lo publicado "
+                 "hasta ese día.",
+                 "Estima el modelo con el algoritmo EM, que admite datos faltantes.",
+                 "El filtro de Kalman completa cada mes que falta en cada serie, incluido el PBI "
+                 "mensual.",
+                 "Con esas variaciones reconstruye el nivel del PBI de cada mes.",
+                 "El trimestre es el promedio de sus tres meses; la tasa se mide contra el mismo "
+                 "trimestre del año anterior."])],
+             note="Notas: muestra desde 2004. Desde julio de 2021, sin los meses de marzo de 2020 a junio de 2021."),
+        dict(heading="¿Qué tan bien funciona?",
+             blocks=[("chart", lambda ax: draw_rmse(ax, data, "es", D), 540),
+                     ("text", [f"Lejos del dato es el mejor de los tres: {f(acc[120][D])} p.p. a 120 "
+                               f"días, frente a {f(acc[120][BV])} del BVAR y {f(acc[120][BR])} del "
+                               f"Bridge. Al final queda tercero ({f(acc[1][D])} frente a "
+                               f"{f(acc[1][BR])}). Una lectura: el DFM reparte el peso entre trece "
+                               "series; el Bridge se lo da entero al avance del INEI."])],
+             note="Notas: RMSE en pseudo tiempo real, últimos diez años sin 2020 y 2021."),
+        dict(heading="Sus límites, y por qué lo mantenemos",
+             blocks=[("text", [
+                 "Con la pandemia dentro de la muestra, la estimación puede volverse explosiva: "
+                 "en 2020 dio valores absurdos. Un filtro los descarta y, desde diciembre de 2026, "
+                 "un modelo a más de 9 p.p. de los otros dos sale del promedio.",
+                 f"Solo, su error es {f(comb['dfm'])} p.p.; promediado con el BVAR y el Bridge, "
+                 f"{f(comb['ew3'])}. Y es el mejor de los tres cuando aún no hay datos del "
+                 "trimestre.",
+                 "Próximo: el fan chart. ¿Se cumplen nuestras bandas?"])],
+             note="Fuentes: BCRP, INEI, Reserva Federal (FRED); nota metodológica de NowForecasting."),
+    ]
+    return carousel(out, 3, "dfm", pages, "es")
+
+
 # ------------------------------------------------------------- "Laboratorio"
 # A hypothesis put to a pre-registered test, published whether it works or not.
 # Numbers are the closed results in docs/status/<date>_*.md (the lab outputs are
@@ -699,7 +786,7 @@ def d_lab_weo(out, data=None, lang="es"):
 
 LABS = {"weo": d_lab_weo}
 
-DOCS = {"bridge": d_bridge}
+DOCS = {"bridge": d_bridge, "dfm": d_dfm}
 
 
 PIECES = {"nowcasting": p_nowcasting, "bridge": p_bridge, "dfm": p_dfm, "bvar": p_bvar,
