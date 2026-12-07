@@ -75,6 +75,18 @@ VAR_FAN_FILE = "peru_gdp_var_fan.csv"
 
 
 SCENARIO_FILE = "peru_gdp_scenario.json"     # the browser scenario payload
+# The BVAR fan and its scenario payload share ONE seed, derived from the fan
+# origin so a rerun at the same as-of reproduces. Not a constant: the static
+# rule is declared to the manifest (pipeline/lib/run.py:_SEED_PROBES) and the
+# realized value is recorded by run_var_fan from the payload it writes.
+VAR_FAN_SEED_RULE = "fan origin date as the integer YYYYMMDD (var_fan_seed)"
+
+
+def var_fan_seed(origin) -> int:
+    """Seed of the BVAR fan MCMC and of the scenario payload's draws."""
+    import pandas as pd
+
+    return int(pd.Timestamp(origin).strftime("%Y%m%d"))
 
 
 def var_fan(root, origin=None, china_path=None):
@@ -131,7 +143,7 @@ def var_fan(root, origin=None, china_path=None):
         r = sat.loc[q0]
         anchors["china"] = (float(r["mode"]), float(r["sigma_left"]), float(r["sigma_right"]))
         china_h0 = "china_satellite"
-    seed = int(origin.strftime("%Y%m%d"))
+    seed = var_fan_seed(origin)
     table, payload = vf.fan(hist, known, anchors, model, spec, h0, seed)
     table.insert(0, "origin", str(origin.date()))
     table["model"] = "BVAR"
@@ -171,5 +183,7 @@ def bvar_fan(store, params) -> list[str]:
     if hasattr(store, "_track"):
         store._track(path, "var-fan")
         store._track(spath, "scenario-payload")
+    if hasattr(store, "record_seed"):
+        store.record_seed("peru.var_fan.seed", int(payload["seed"]))
     med = " | ".join(f"{r.quarter}: {r.median:.2f}" for r in t.itertuples() if r.h >= 1)
     return [f"- BVAR fan written ({VAR_FAN_FILE}); medians h >= 1: {med}"]

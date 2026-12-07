@@ -361,6 +361,9 @@ def manifest_hashes(root: Path | None = None) -> dict:
 _SEED_PROBES = {
     "core.preprocess.SEED": ("core.preprocess", "SEED"),
     "china_bvar.seed": ("pipeline.blocks._china_model", "BVAR_SEED"),
+    # origin-derived, so the probe declares the RULE; a run that wrote the fan
+    # overwrites this key with the realized seed (RunStore.record_seed)
+    "peru.var_fan.seed": ("pipeline.stages.forecast", "VAR_FAN_SEED_RULE"),
 }
 
 

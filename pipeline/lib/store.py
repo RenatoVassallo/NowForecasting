@@ -38,18 +38,96 @@ from typing import Any
 import pandas as pd
 
 
+# modelling packages whose version must be the one actually IMPORTED:
+# distribution name (lower case) -> top-level import name
+_IMPORTED = {"midas": "MIDAS", "macropy": "MacroPy"}
+
+
+def _imported_package(dist_name: str, module_name: str) -> dict:
+    """Version and origin of the distribution behind the imported module.
+
+    Several dist-infos of one package can be visible at once (the Mac env
+    enables system site-packages, so homebrew's stale MacroPy 0.1.7 sits
+    behind the venv's 0.3.3). The recorded version is the one whose
+    site directory holds the module Python imports (``sys.modules`` when
+    loaded, else the module the import system would resolve). Fallbacks,
+    flagged in ``resolved_by``: the module's ``__version__``, then the first
+    dist-info on ``sys.path``.
+    """
+    import importlib.metadata as md
+    import importlib.util
+    import sys
+
+    mod = sys.modules.get(module_name)
+    origin = getattr(mod, "__file__", None) if mod is not None else None
+    if origin is None:
+        try:
+            spec = importlib.util.find_spec(module_name)
+            origin = spec.origin if spec is not None else None
+        except Exception:
+            origin = None
+    if origin is None:
+        return {"module": module_name, "version": None, "resolved_by": "not importable"}
+    pkg_dir = Path(origin).resolve().parent
+    candidates = [d for d in md.distributions()
+                  if (d.metadata.get("Name") or "").strip().lower() == dist_name]
+    for d in candidates:
+        try:
+            site = Path(str(d.locate_file(""))).resolve()
+        except Exception:
+            continue
+        if pkg_dir.parent == site:
+            return {"module": module_name, "version": d.version, "path": str(pkg_dir),
+                    "resolved_by": "dist-info beside the imported module"}
+    if mod is None:
+        try:
+            mod = importlib.import_module(module_name)
+        except Exception:
+            mod = None
+    ver = getattr(mod, "__version__", None)
+    if ver:
+        return {"module": module_name, "version": str(ver), "path": str(pkg_dir),
+                "resolved_by": "module __version__"}
+    return {"module": module_name,
+            "version": candidates[0].version if candidates else None,
+            "path": str(pkg_dir), "resolved_by": "first dist-info on sys.path (unverified)"}
+
+
 def _environment() -> dict:
-    """Interpreter and installed-package versions, for the manifest."""
+    """Interpreter and installed-package versions, for the manifest.
+
+    ``packages`` keeps the FIRST dist-info per name in ``sys.path`` order,
+    the one import resolution sees; later duplicates go to ``shadowed``.
+    The modelling packages in ``_IMPORTED`` are then pinned to the version
+    of the module actually imported (details under ``imported``).
+    """
     import importlib.metadata as md
 
     pkgs: dict[str, str] = {}
+    shadowed: dict[str, list[str]] = {}
     for dist in md.distributions():
         name = (dist.metadata.get("Name") or "").strip().lower()
-        if name:
+        if not name:
+            continue
+        if name in pkgs:
+            try:
+                where = str(dist.locate_file(""))
+            except Exception:
+                where = "?"
+            shadowed.setdefault(name, []).append(f"{dist.version} @ {where}")
+        else:
             pkgs[name] = dist.version
+    imported = {}
+    for dist_name, module_name in _IMPORTED.items():
+        info = _imported_package(dist_name, module_name)
+        imported[dist_name] = info
+        if info.get("version"):
+            pkgs[dist_name] = info["version"]
     return {"python": platform.python_version(),
             "platform": platform.platform(),
-            "packages": dict(sorted(pkgs.items()))}
+            "packages": dict(sorted(pkgs.items())),
+            "imported": imported,
+            "shadowed": dict(sorted(shadowed.items()))}
 
 
 class RunStore:
@@ -117,6 +195,13 @@ class RunStore:
     def set_meta(self, **kw):
         self._manifest.update(kw)
 
+    def record_seed(self, key: str, value):
+        """Record a seed REALIZED during the run (e.g. derived from the origin).
+
+        Merged over the statically declared seeds when the manifest is written,
+        so the manifest lists every seed with its actual value."""
+        self._manifest.setdefault("run_seeds", {})[str(key)] = value
+
     def require(self, *relpaths: str):
         """Declare artifacts the run MUST produce (checked by strict manifest)."""
         for r in relpaths:
@@ -144,7 +229,10 @@ class RunStore:
         man = self._manifest
         man["environment"] = _environment()
         man["registry_sha"] = registry_sha()
-        man.setdefault("seeds", declared_seeds())
+        seeds = declared_seeds()
+        seeds.update(man.get("seeds") or {})            # explicit set_meta wins
+        seeds.update(man.pop("run_seeds", None) or {})  # realized during the run
+        man["seeds"] = seeds
         man.setdefault("calibration_inputs", calibration_inputs())
         try:
             # per-file inventory behind the +dirty digest: lets two differing
