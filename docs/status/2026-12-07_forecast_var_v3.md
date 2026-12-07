@@ -1,7 +1,7 @@
 # Research: Peru BVAR fan, variant 3 (time-varying steady state from the real-time WEO), 2026-12-07
 
-**Status: PRE-REGISTERED 2026-12-07 10:05 CET. No variant-3 forecast or score
-had been computed when this was written.** Results go in a separate section
+**Status: CLOSED 2026-12-07. Outcome: V3 not adopted (CRPS 0.968 vs 0.969, p 0.74); v1 stays.** Pre-registered 2026-12-07 10:05 CET. No variant-3 forecast or score
+had been computed when this was written. Results go in a separate section
 below; nothing in the pre-registration is changed after seeing them.
 
 Follows `2026-12-04_forecast_var.md` (variants 1 and 2, closed). Since
@@ -151,3 +151,123 @@ at once, which is the problem being fixed, not a fix.
 Origin 2026-12-04, h0 2026Q4, run `2026-12-04__231130` (nowcast 3.1878, its
 31-residual pool, recentred), tau = 3.0 (October 2026 WEO, year 2031). The
 v1 and V3 fans side by side, quantiles 5/20/35/50/65/80/95, h = 0..7.
+
+## Results (computed after the pre-registration above; nothing in it was changed)
+
+Driver `run_backtest_v3.py`, scoring `score_v3.py`, today `today_v3.py`
+(`notebooks/peru/forecast_var/`, outputs in `output/bt_v3/` and `output/v3/`).
+106 origins, 4.2 min wall on 7 workers; about 5.4 s per estimation for each
+model.
+
+### Validation
+
+| check | value | threshold |
+|:-|:-|:-|
+| V3 level draws minus tau(origin) vs gap draws, max abs | 1.8e-15 | 1e-12 |
+| GDP at h0 vs anchor draws (v1 and V3), max abs | 2.2e-13 | 1e-10 |
+| v1 re-run CRPS vs documented | 0.9686 vs 0.969 | none |
+
+The v1 re-run reproduces variant 2's v1 to the third decimal, by horizon as
+well (0.805, 0.782, 0.846, 0.871, 1.048, 1.175, 1.313): the `__231130`
+snapshot carries the same data as `__183126`.
+
+### Scoreboard (602 cells per model, recentred anchor, common random numbers)
+
+| model | CRPS | RMSE of median | log score | cov30 | cov60 | cov90 | width90 |
+|:-|:-|:-|:-|:-|:-|:-|:-|
+| V3 | **0.968** | 1.72 | -1.97 | 0.34 [0.31, 0.37] | 0.67 [0.64, 0.70] | 0.95 [0.94, 0.96] | 6.61 |
+| BVAR v1 | 0.969 | 1.72 | -1.97 | 0.32 [0.29, 0.35] | 0.65 [0.61, 0.68] | 0.96 [0.94, 0.97] | 6.57 |
+| V3-roll | 1.011 | 1.78 | -2.02 | 0.30 [0.27, 0.33] | 0.65 [0.62, 0.68] | 0.95 [0.93, 0.96] | 6.70 |
+| RW | 1.286 | 2.27 | -2.31 | 0.35 | 0.69 | 0.98 | 11.31 |
+| AR | 1.702 | 3.67 | -10.55 | 0.30 | 0.56 | 0.85 | 7.13 |
+
+CRPS by horizon and DM against v1 (per-target losses, NW lag h-1, HLN h):
+
+| h | v1 | V3 | V3/v1 (DM p) | V3-roll | roll/v1 (DM p) |
+|:-|:-|:-|:-|:-|:-|
+| 1 | 0.805 | 0.838 | 1.04 (0.31) | 0.812 | 1.01 (0.88) |
+| 2 | 0.782 | 0.843 | 1.08 (0.34) | 0.883 | 1.13 (0.09) |
+| 3 | 0.846 | 0.892 | 1.05 (0.58) | 1.002 | 1.18 (0.05) |
+| 4 | 0.871 | 0.867 | 1.00 (0.96) | 1.006 | 1.15 (0.11) |
+| 5 | 1.048 | 1.005 | 0.96 (0.74) | 1.096 | 1.05 (0.43) |
+| 6 | 1.175 | 1.121 | 0.95 (0.72) | 1.130 | 0.96 (0.44) |
+| 7 | 1.313 | 1.251 | 0.95 (0.69) | 1.192 | 0.91 (0.17) |
+
+h = 5..7 pooled: V3 1.124 vs v1 1.176 (p 0.64); V3-roll 1.138 (p 0.55).
+
+**Rule outcome.** (a) V3 lower: yes, 0.968 vs 0.969 (0.1%). (b) HLN-DM on
+46 target quarters: statistic 0.34, p = 0.74: **no**. (c) No horizon
+significantly worse: yes. **V3 is not adopted; v1 stays.** V3-roll is worse
+than v1 overall (1.011, p 0.80) and significantly worse at h = 2 and 3.
+
+### Mechanism: the long run moves, the bias changes sign
+
+Implied long-run mean of GDP (posterior-mean coefficients), averaged over the
+origins of each base year:
+
+| base year | tau(origin) | v1 | V3 | V3-roll | mean gap in sample |
+|:-|:-|:-|:-|:-|:-|
+| 2011-2013 | 5.7 to 6.0 | 6.0 to 6.2 | 6.3 to 6.4 | 6.1 to 6.2 | +0.3 to +0.4 |
+| 2015 | 4.63 | 5.49 | 4.48 | 4.97 | -0.07 |
+| 2016-2019 | 3.6 to 3.8 | 4.7 to 5.3 | 3.4 to 3.6 | 3.1 to 4.7 | -0.1 |
+| 2022-2023 | 3.0 | 4.4 to 4.5 | 2.6 to 2.7 | 2.7 to 3.0 | -0.5 |
+| 2024-2026 | 2.5 | 4.2 to 4.3 | 2.1 to 2.4 | 2.6 to 3.3 | -0.5 to -0.6 |
+
+V3's long run follows the anchor, as designed (v1's stays at 4.2 to 5.5
+throughout). Bias of the median (outcome minus median):
+
+| model | bases | h1 | h2 | h3 | h4 | h5 | h6 | h7 |
+|:-|:-|:-|:-|:-|:-|:-|:-|:-|
+| v1 | before 2020 | -0.31 | -0.48 | -0.75 | -1.05 | -1.43 | -1.78 | -2.08 |
+| V3 | before 2020 | +0.02 | +0.14 | +0.02 | -0.20 | -0.59 | -1.01 | -1.40 |
+| v1 | 2022+ | +0.26 | +0.21 | +0.07 | -0.08 | -0.14 | -0.10 | +0.01 |
+| V3 | 2022+ | +0.56 | +0.81 | +0.94 | +0.98 | +1.03 | +1.14 | +1.30 |
+
+The mechanism prediction holds before 2020: the long-horizon over-prediction
+falls by 0.7 to 0.9 pp at every h. After 2022 V3 **under-predicts** by about
+1 pp at h >= 2, because the IMF's own anchor was too pessimistic: 2.3% in the
+2024 rounds and 2.5% in April 2025, against realised growth of about 3 to
+3.5%, and the in-sample mean gap (-0.5) pushes the long run lower still. The
+two errors offset in the pooled CRPS. PIT counts (10 bins, low to high): v1
+64 107 89 71 69 58 54 48 29 13; V3 47 39 57 67 61 75 75 68 77 36. V3 moves
+the mass from the low tail to the high tail.
+
+Exploratory, not pre-registered (descriptive only): CRPS at h = 5..7 by base
+year. V3 is far better for the 2015-2018 bases (0.67 to 0.87 vs 1.12 to 1.32)
+and worse for 2011-2013 and 2023-2025 (for example 2024: 1.09 vs 0.57). V3
+wins when the IMF read the trend change correctly, and loses when it did not.
+With about a dozen base years, the test cannot tell those episodes from
+noise.
+
+### Today (origin 2026-12-04, h0 2026Q4, tau 3.0 from the October 2026 WEO)
+
+Implied long run: v1 4.06, V3 2.75. GDP YoY %, median [90% band]:
+
+| h | quarter | v1 | V3 |
+|:-|:-|:-|:-|
+| 0 | 2026Q4 | 3.19 [1.50, 4.88] | 3.19 [1.50, 4.88] |
+| 1 | 2027Q1 | 2.92 [0.64, 5.24] | 2.83 [0.53, 5.26] |
+| 2 | 2027Q2 | 2.47 [-0.21, 4.95] | 2.38 [-0.51, 5.16] |
+| 3 | 2027Q3 | 2.10 [-0.96, 4.91] | 1.91 [-1.16, 4.95] |
+| 4 | 2027Q4 | 1.95 [-1.24, 5.02] | 1.74 [-1.38, 5.00] |
+| 5 | 2028Q1 | 1.99 [-1.45, 5.17] | 1.71 [-1.68, 5.02] |
+| 6 | 2028Q2 | 2.07 [-1.72, 5.60] | 1.83 [-1.79, 5.10] |
+| 7 | 2028Q3 | 2.27 [-1.68, 6.02] | 2.01 [-1.72, 5.33] |
+
+The two paths differ by at most 0.3 pp within h <= 7, although their long
+runs are 1.3 pp apart. At these horizons the fan is driven by persistence
+from the anchor, not by the steady state.
+
+### Decision
+
+- **Production unchanged: v1 remains the published BVAR fan.** The real-time
+  WEO steady state gives no measurable gain (0.1%, p 0.74). Before 2020 it
+  removes about half of the long-horizon bias; after 2022 it adds about
+  1 pp of bias in the opposite direction. Using it would swap the model's
+  error for the IMF's error.
+- A rolling window does not substitute for the anchor: it is worse at
+  h = 2..4 and only better at h7.
+- Not tested, and each would need its own pre-registration: an equal-weight
+  mixture of v1 and V3 (the biases have opposite signs, so pooling them
+  could hedge); a looser anchor (the Villani prior with tau as a prior mean
+  and a finite standard deviation, so the data can pull away from it).
