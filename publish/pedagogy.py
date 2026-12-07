@@ -510,6 +510,62 @@ def carousel(out: Path, nn: int, name: str, pages: list[dict], lang: str = "es",
     return pdf_path
 
 
+def draw_ensemble_error(ax, data: dict, lang: str = "es"):
+    """The combination's back-test RMSE by days to the release, the random walk behind."""
+    acc = data["accuracy"]
+    xs = [r["days_to_publication"] for r in acc]
+    ax.plot(xs, [r["RW"] for r in acc], color="#B5B5B5", lw=1.4, ls=(0, (3, 2)),
+            label={"es": "Referencia: caminata aleatoria", "en": "Benchmark: random walk"}[lang])
+    ax.plot(xs, [r["Ensemble"] for r in acc], color=NOW["light"], lw=2.8, marker="o", ms=6,
+            label={"es": "NowForecasting (combinación)", "en": "NowForecasting (combination)"}[lang])
+    ax.legend(loc="upper right", frameon=False, prop={"family": SERIF, "size": 16})
+    ax.set_xlim(xs[0] + 3, xs[-1] - 3)
+    ax.set_ylim(0, max(max(r["RW"], r["Ensemble"]) for r in acc) * 1.12)
+    ticks = [120, 90, 60, 30, 1]
+    ax.set_xticks(ticks, [str(t) for t in ticks])
+    f = _dec(lang)
+    ax.yaxis.set_major_locator(matplotlib.ticker.MultipleLocator(0.5))
+    ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f(v, 1)))
+    ax.set_xlabel({"es": "Días para la publicación del PBI", "en": "Days to the GDP release"}[lang],
+                  family=SERIF, size=16, labelpad=8)
+    ax.set_ylabel({"es": "RMSE, p.p.", "en": "RMSE, pp"}[lang], family=SERIF, size=16)
+    _style(ax)
+
+
+def d_nowcasting(out, data, lang="es"):
+    """No. 1 as a document: the launch post (cover, the jagged edge, the error path,
+    what the Page publishes)."""
+    acc = {r["days_to_publication"]: r for r in data["accuracy"]}
+    f = _dec("es")
+    q = data["nowcast"]["quarter"]
+    pages = [
+        dict(cover=("¿Cuánto crece la economía peruana este trimestre?",
+                    "El PBI llega tarde. Mientras tanto, llegan otros datos",
+                    ("51 días", f"o más tarda en publicarse el PBI de un trimestre. NowForecasting lo "
+                                "estima con cada dato que llega antes"))),
+        dict(heading="No solo importa qué se mide, sino cuándo llega",
+             blocks=[("chart", lambda ax: draw_calendar(ax, data, "es"), 600),
+                     ("text", ["Las encuestas a empresas llegan a los 7 días; el PBI mensual, a "
+                               "los 51. Cada dato que llega antes actualiza la estimación."])],
+             note=f"Notas: la franja gris es {q}; cada punto, el día en que llega un mes según su rezago habitual."),
+        dict(heading="Cuánto se gana",
+             blocks=[("chart", lambda ax: draw_ensemble_error(ax, data, "es"), 560),
+                     ("text", [f"En la evaluación retrospectiva con cifras revisadas, el error cae de "
+                               f"{f(acc[120]['Ensemble'])} p.p. a 120 días de la publicación a "
+                               f"{f(acc[1]['Ensemble'])} p.p. el día anterior."])],
+             note="Notas: RMSE en pseudo tiempo real, últimos diez años sin 2020 y 2021."),
+        dict(heading="Qué publicaremos, unas dos veces al mes",
+             blocks=[("steps", [
+                 "El nowcast del trimestre, siempre con su banda de incertidumbre.",
+                 "Qué dato lo movió en cada actualización.",
+                 "El crecimiento del año y del siguiente, y la brecha del producto, con sus bandas.",
+                 "Cuando salga el dato oficial, la comparación con lo estimado, se haya acertado o no."]),
+                     ("text", ["La primera estimación: martes 8 de diciembre."])],
+             note="Proyecto académico independiente: estimaciones estadísticas, no proyecciones oficiales."),
+    ]
+    return carousel(out, 1, "nowcasting", pages, "es")
+
+
 def d_bridge(out, data, lang="es"):
     acc = {r["days_to_publication"]: r for r in data["accuracy"]}
     f = _dec("es")
@@ -802,7 +858,7 @@ def d_lab_weo(out, data=None, lang="es"):
 
 LABS = {"weo": d_lab_weo}
 
-DOCS = {"bridge": d_bridge, "dfm": d_dfm}
+DOCS = {"nowcasting": d_nowcasting, "bridge": d_bridge, "dfm": d_dfm}
 
 
 PIECES = {"nowcasting": p_nowcasting, "bridge": p_bridge, "dfm": p_dfm, "bvar": p_bvar,
