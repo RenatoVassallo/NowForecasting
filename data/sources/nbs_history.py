@@ -1,20 +1,15 @@
-"""Build and refresh the one-off deep-history NBS monthly panel.
+"""Rebuild the deep-history NBS monthly panel from scratch.
 
-The powerful monthly activity indicators for China (industrial production, PMI, retail,
-investment, real estate, electricity, money) are only available with deep history from
-the NBS ``stream/esData`` endpoint. They are registered in ``data_china.py`` under the
-``portal_stream`` backend, so a single pull returns the full history AND the latest
-month; there is no separate short-window update step.
+The monthly activity indicators for China (industrial production, PMI, retail,
+investment, real estate, electricity, money) have deep history only on the NBS
+``stream/esData`` endpoint (``data.sources.nbs``, ``portal_stream`` backend).
 
-This module is the "build once, refresh monthly" tool:
+The routine run does NOT use this module: ``data.targets.china.refresh`` appends
+new and revised months to ``input/china/nbs_monthly_history.csv``. This is the
+one-off builder of that file, for a fresh clone (data are not versioned) or a
+corrupted cache:
 
-- ``build_monthly_history()`` pulls the whole panel and returns a wide DataFrame.
-- Running the module (``python -m utils.nbs_history``) writes it to
-  ``input/nbs_monthly_history.csv``, the committed historical dataset. Re-running it is
-  the monthly refresh: the stream pull always includes the newest print.
-
-If the NBS endpoint is ever unreachable, the committed CSV remains as the historical
-spine, and only the latest month needs to be appended from any working source.
+    python -m data.sources.nbs_history
 """
 
 from __future__ import annotations

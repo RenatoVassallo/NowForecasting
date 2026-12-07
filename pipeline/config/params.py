@@ -44,7 +44,6 @@ RUN_BACKTEST = True    # True : re-run the release-cycle backtest over the last
 # --- what to persist per run --------------------------------------------------
 SAVE_NOWCASTS = True   # all models' release-cycle nowcasts (not just the best)
 SAVE_MODELS   = True   # pickle the configured model ladder
-SAVE_FACTORS  = True   # intermediate factors (DFM) where available
 
 # --- compute ------------------------------------------------------------------
 N_JOBS = 8

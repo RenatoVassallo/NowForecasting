@@ -35,7 +35,7 @@ NowForecasting/
 │                 path builders, one contract); lib/ (run identity and provenance,
 │                 store, availability and preflight, models, nowcast artifact).
 ├── research/     the notebooks' toolbox (ladder, monthly_target, robustness,
-│                 information, plots, factors...). Production never imports it.
+│                 information, plots, boe_fan...). Production never imports it.
 ├── calibration/  frozen research assets production reads; MANIFEST.json tracked.
 ├── notebooks/    EXPERIMENTATION per country (git-ignored).
 ├── docs/ tests/ input/ output/ · pyproject.toml · README.md
