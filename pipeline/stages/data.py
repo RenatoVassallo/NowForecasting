@@ -60,7 +60,7 @@ def _refresh_providers(store=None) -> list[str]:
     for name in PROVIDERS:
         codes = ev.codes_for(registry, provider=name)
         try:
-            mod = importlib.import_module(f"sources.{name}")
+            mod = importlib.import_module(f"data.sources.{name}")
             fn = getattr(mod, "refresh_current", None) or getattr(mod, "refresh", None)
             msgs = fn() if fn else [f"{name}: no refresh hook"]
             # the IMF feed has both a vintage archive and a live round
@@ -112,7 +112,7 @@ def _refresh_target(name: str, store=None, params=None) -> list[str]:
     registry, as_of, parser = _events_context(store)
     codes = ev.codes_for(registry, target=name)
     try:
-        mod = importlib.import_module(f"targets.{name}")
+        mod = importlib.import_module(f"data.targets.{name}")
         fn = getattr(mod, "refresh", None)
         if fn is None:
             return ["no refresh hook; using committed data"]

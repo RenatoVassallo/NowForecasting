@@ -100,3 +100,28 @@ def test_every_declared_asset_is_frozen_and_intact():
     for name in ASSETS:
         p = asset_path(name)                    # raises on mismatch or absence
         assert p.stat().st_size > 0
+
+
+def test_dynamic_imports_point_at_existing_packages():
+    """``import_module(f"pkg.{name}")`` escapes static import checks: the package
+    prefix of every such call in production must exist (a layout change once left
+    the data stage importing ``sources.<provider>`` after the move to data/)."""
+    import importlib.util
+
+    offenders = []
+    for pkg in PRODUCTION:
+        for f in sorted((REPO / pkg).rglob("*.py")):
+            if "__pycache__" in f.parts:
+                continue
+            for node in ast.walk(ast.parse(f.read_text())):
+                if not (isinstance(node, ast.Call) and node.args
+                        and getattr(node.func, "attr", getattr(node.func, "id", None))
+                        == "import_module"):
+                    continue
+                arg = node.args[0]
+                head = (arg.values[0].value if isinstance(arg, ast.JoinedStr) and arg.values
+                        and isinstance(arg.values[0], ast.Constant) else None)
+                if head and head.endswith("."):
+                    if importlib.util.find_spec(head.rstrip(".")) is None:
+                        offenders.append(f"{f.relative_to(REPO)}: {head}")
+    assert not offenders, "dynamic imports of missing packages:\n" + "\n".join(offenders)
