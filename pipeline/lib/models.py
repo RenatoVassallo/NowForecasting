@@ -143,7 +143,8 @@ def run(target, models: dict, *, panel=None, n_jobs: int = 8,
         index_col=target.adaptive_index, n_bins=spec["n_bins"],
         min_train=spec["min_train"], method=spec["method"],
         name=spec["name"], window_months=spec["window_months"],
-        index_exclude=getattr(target, "index_exclude", ()))
+        index_exclude=getattr(target, "index_exclude", ()),
+        outlier_pp=spec.get("outlier_pp"))
 
     bands, pools = rcyc.conditional_bands(
         rc_all, spec["name"], index_col=target.adaptive_index,

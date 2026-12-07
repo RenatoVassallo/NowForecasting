@@ -42,6 +42,7 @@ if str(REPO) not in sys.path:
 
 from forecast.fan_mc import tpn_shortest_bands  # noqa: E402  (the pipeline's own bands)
 from pipeline.config import metadata as META  # noqa: E402
+from nowcast.release_cycle import outlier_members  # noqa: E402
 
 RUNS = REPO / "output" / "runs"
 GDP_DELAY_DAYS = 51          # registry lag of quarterly GDP (data/targets/peru_gdp.py)
@@ -702,6 +703,8 @@ def quarter_path(nc: pd.DataFrame, wtab: pd.DataFrame, members: list[str]):
     path, check = [], 0.0
     for t, r in piv.iterrows():
         avail = {m: float(r[m]) for m in members if m in r.index and np.isfinite(r[m])}
+        for m in outlier_members(avail, META.combo("peru_gdp").get("outlier_pp")):
+            avail.pop(m)                           # the combine's outlier rule
         w = applied_weights(wtab, ref, float(info[t]), avail)
         recon = sum(w[m] * avail[m] for m in w)
         check = max(check, abs(recon - float(r[COMBO])))

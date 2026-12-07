@@ -9,7 +9,8 @@ production run are the same code:
   quarter (the backtest harness skips quarters with no realized value); weekly
   origins up to today, same row schema as the backtest.
 * :func:`adaptive_combine` - Adaptive-IC combination + the information-index
-  propagation onto the combined rows (so bands can condition on it).
+  propagation onto the combined rows (so bands can condition on it), with an
+  optional outlier rule (:func:`outlier_members`) for the equal-weight headline.
 * :func:`conditional_bands` - empirical prediction bands conditioned on the
   information index, with an optional **rolling lookback window** (production
   calibrates on the last ``lookback_years`` of errors; pass ``None`` to use the
@@ -20,6 +21,7 @@ production run are the same code:
 from __future__ import annotations
 
 import copy
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -262,26 +264,86 @@ def index_panel(panel, exclude=()):
 
 
 # --------------------------------------------------------------------------- #
+# Outlier rule of the headline (insurance against absurd but finite members)
+# --------------------------------------------------------------------------- #
+def outlier_members(values, outlier_pp: float | None) -> list[str]:
+    """Members left out of the headline at one origin.
+
+    With at least three finite members, a member more than ``outlier_pp`` from
+    the median of the finite members is dropped (the headline is the mean of the
+    rest); with fewer, or ``outlier_pp=None``, nothing is dropped. ``values`` maps
+    member -> nowcast. Peru (``metadata.COMBINE``): 9 pp, pre-registered as twice
+    the largest normal-time deviation (4.08 pp, 2010-2026 ex-COVID), where it
+    never fires; it removes the DFM's absurd 2008 forecasts that today's guard
+    bounds ([-45.5, 45.4] since 2020Q2/2021Q2) would admit
+    (docs/status/2026-12-07_ensemble_outlier_rule.md).
+    """
+    if outlier_pp is None:
+        return []
+    fin = {m: float(v) for m, v in dict(values).items()
+           if v is not None and np.isfinite(float(v))}
+    if len(fin) < 3:
+        return []
+    med = float(np.median(list(fin.values())))
+    return sorted(m for m, v in fin.items() if abs(v - med) > float(outlier_pp))
+
+
+def mask_outliers(rc: pd.DataFrame, members: list[str], outlier_pp: float | None):
+    """``rc`` with the outlier members' ``y_hat`` set to NaN (combine input only).
+
+    Returns ``(masked, dropped)``; ``dropped`` lists (ref_quarter, origin_date,
+    days_to_publication, model) of every member left out.
+    """
+    key = ["ref_quarter", "origin_date", "days_to_publication"]
+    empty = pd.DataFrame(columns=key + ["model"])
+    if outlier_pp is None:
+        return rc, empty
+    d = rc[rc["model"].isin(members)]
+    wide = d.pivot_table(index=key, columns="model", values="y_hat", aggfunc="first")
+    wide = wide.reindex(columns=[m for m in members if m in wide.columns])
+    X = wide.to_numpy(float)
+    fin = np.isfinite(X)
+    with warnings.catch_warnings():                   # all-NaN rows: no median, no drop
+        warnings.simplefilter("ignore", RuntimeWarning)
+        med = np.nanmedian(np.where(fin, X, np.nan), axis=1, keepdims=True) if X.size else X
+    drop = fin & (fin.sum(axis=1, keepdims=True) >= 3) & (np.abs(X - med) > float(outlier_pp))
+    if not drop.any():
+        return rc, empty
+    D = (pd.DataFrame(drop, index=wide.index, columns=wide.columns).stack()
+         .rename("drop").reset_index())
+    D = D[D["drop"]].drop(columns="drop")
+    flag = rc[key + ["model"]].merge(D.assign(_drop=True), on=key + ["model"], how="left")["_drop"]
+    masked = rc.copy()
+    masked.loc[flag.eq(True).to_numpy(), "y_hat"] = np.nan
+    return masked, D.reset_index(drop=True)
+
+
+# --------------------------------------------------------------------------- #
 # Adaptive combination (+ info-index propagation)
 # --------------------------------------------------------------------------- #
 def adaptive_combine(bt: pd.DataFrame, panel, members: list[str], *,
                      index_col: str = "info_index", n_bins: int = 4, min_train: int = 6,
                      method: str = "inv_mse", name: str = "Adaptive-IC",
                      window_months: int = 6,
-                     index_exclude=()) -> tuple[pd.DataFrame, pd.DataFrame]:
+                     index_exclude=(), outlier_pp: float | None = None
+                     ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Information index + Adaptive-IC on top of a backtest (or backtest+live) frame.
 
     Returns ``(rc_all, weights)`` where ``rc_all`` = members + combination, with
     ``info_index`` carried onto the combined rows (``combine_release_cycle`` drops
     it, which would silently collapse the bands to one global bin).
     ``index_exclude`` lists panel columns kept out of the information index
-    (challenger-only inputs, ``Target.index_exclude``).
+    (challenger-only inputs, ``Target.index_exclude``). ``outlier_pp`` applies
+    :func:`outlier_members` at every origin before combining (meant for
+    ``method="equal"``: with learned weights the masked rows would also leave the
+    in-bin MSE); the member rows in the output keep their own values.
     """
 
     rc = add_information_index(bt, index_panel(panel, index_exclude),
                                window_months=window_months)
     members = [m for m in members if m in bt["model"].unique()]
-    combo, weights = combine_release_cycle(rc, members, index_col=index_col, n_bins=n_bins,
+    rc_in, _ = mask_outliers(rc, members, outlier_pp)
+    combo, weights = combine_release_cycle(rc_in, members, index_col=index_col, n_bins=n_bins,
                                            min_train=min_train, method=method, name=name)
     key = ["ref_quarter", "days_to_publication"]
     combo = combo.drop(columns=index_col, errors="ignore").merge(
@@ -364,5 +426,5 @@ def latest_nowcast(rc_all: pd.DataFrame, bands: pd.DataFrame, adaptive_name: str
     return latest.sort_values("model").reset_index(drop=True)
 
 
-__all__ = ["run_horse_race", "live_path", "adaptive_combine", "index_panel", "conditional_bands",
+__all__ = ["run_horse_race", "live_path", "adaptive_combine", "outlier_members", "mask_outliers", "index_panel", "conditional_bands",
            "latest_nowcast", "SLOW_MODELS"]

@@ -40,9 +40,31 @@ def domestic(store, params, panels) -> list[str]:
         if hasattr(store, "require"):
             store.require("peru_nowcast_official.csv", "peru_nowcast_sweep.csv")
         lines.append(f"- official Peru nowcast artifact written ({path.name})")
+        warn = missing_members_line(path)
+        if warn:
+            lines.append(warn)
         lines.append(_write_news(store, result, panels.get("peru_gdp"),
                                  resolve_as_of(getattr(store, "ctx", None))))
     return lines
+
+
+def missing_members_line(path) -> str:
+    """A WARNING report line if the official headline was combined without a member."""
+    import pandas as pd
+
+    row = pd.read_csv(path, keep_default_na=False).iloc[0]
+    missing = str(row.get("missing_members", "")).strip()
+    dropped = str(row.get("dropped_members", "")).strip()
+    if not missing and not dropped:
+        return ""
+    why = []
+    if missing:
+        why.append(f"{missing.replace('+', ', ')} (non-finite member nowcast)")
+    if dropped:
+        why.append(f"{dropped.replace('+', ', ')} (more than {row.get('outlier_pp')} pp from "
+                   f"the members' median; values {row['member_values']})")
+    return (f"- WARNING: the official {row['adaptive_name']} at {row['origin_date']} is computed "
+            f"WITHOUT {'; '.join(why)}; weights {row['weights_realized']}")
 
 
 NEWS_TOL = 1e-8
@@ -74,7 +96,8 @@ def _write_news(store, result, panel, as_of) -> str:
             specs={m: metadata.MODELS["peru_gdp"][m][1] for m in members},
             step_days=metadata.LIVE["step_days"], days_before=metadata.BACKTEST["days_before"],
             today=as_of, live=live, headline=metadata.combo("peru_gdp")["name"],
-            calendar_days=metadata.LIVE["calendar_days"])
+            calendar_days=metadata.LIVE["calendar_days"],
+            outlier_pp=metadata.combo("peru_gdp").get("outlier_pp"))
     except Exception as exc:                               # explanatory layer: never blocks
         return f"- news decomposition FAILED ({type(exc).__name__}: {exc}); not written"
     recon = float(C["recon_error"].abs().max()) if len(C) else 0.0

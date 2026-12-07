@@ -275,7 +275,11 @@ are those of their date (`sources/` is now `data/sources/`, `targets/` is
   fires the second half of the cycle (`finite ~0.47`). **Since 2026-12-04 the
   headline is `Ensemble`, the equal-weight mean of DFM (m/m), BVAR (monthly) and
   the sectoral INEI flash bridge**; RW and M-AR are benchmarks only
-  (`metadata.COMBINE`, `docs/status/2026-12-04_ensemble.md`). Estimated weights
+  (`metadata.COMBINE`, `docs/status/2026-12-04_ensemble.md`). Since 2026-12-07
+  a member more than 9 pp from the three members' median is left out of the mean
+  (`outlier_pp`, one rule in combine, official artifact, news and site; it never
+  fires in normal times), and a missing or dropped member is a WARNING in the run
+  report (`docs/status/2026-12-07_ensemble_outlier_rule.md`). Estimated weights
   did not beat equal ones in real time; the level models seasonally adjust in
   real time at every origin (`nowcast/state_space.py`). China keeps Adaptive-IC.
 - Longer memory of the whole project history lives in the agent's own notes.

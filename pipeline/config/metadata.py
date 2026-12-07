@@ -72,7 +72,12 @@ ADAPTIVE = {"name": "Adaptive-IC", "n_bins": 4, "min_train": 6,
 # pseudo-real-time comparison 2017-2026 ex-COVID, inverse-MSE and constrained
 # least-squares weights did not beat equal weights (the forecast-combination
 # puzzle), so none are estimated. n_bins still sets the band calibration bins.
-COMBINE: dict[str, dict] = {"peru_gdp": {"name": "Ensemble", "method": "equal"}}
+# outlier_pp (2026-12-07, nowcast.release_cycle.outlier_members): with three finite
+# members, one more than 9 pp from their median is left out of the mean. Never
+# fires 2010-2026 ex-COVID; insurance against absurd finite DFM forecasts the
+# level guard no longer catches (docs/status/2026-12-07_ensemble_outlier_rule.md).
+COMBINE: dict[str, dict] = {"peru_gdp": {"name": "Ensemble", "method": "equal",
+                                         "outlier_pp": 9.0}}
 
 
 def combo(target: str) -> dict:

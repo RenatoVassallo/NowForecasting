@@ -55,10 +55,12 @@ def test_value_is_the_newest_live_adaptive_origin():
     assert sum(float(v) for v in realized.values()) == pytest.approx(1.0, abs=2e-3)
 
 
-def test_missing_member_weight_renormalizes_proportionally():
-    nowcasts, weights, pools = _inputs(rw_live=np.nan)
-    art = official_from(nowcasts, weights, pools, members=MEMBERS,
-                        adaptive_name=ANAME, as_of="2026-07-30").iloc[0]
+@pytest.mark.parametrize("bad", [np.nan, np.inf])
+def test_missing_member_weight_renormalizes_proportionally(bad):
+    nowcasts, weights, pools = _inputs(rw_live=bad)
+    with pytest.warns(RuntimeWarning, match="2 of 3 members; missing .*RW"):
+        art = official_from(nowcasts, weights, pools, members=MEMBERS,
+                            adaptive_name=ANAME, as_of="2026-07-30").iloc[0]
     assert art["missing_members"] == "RW"
     realized = {k: float(v) for k, v in
                 (kv.split(":") for kv in art["weights_realized"].split("|"))}
@@ -119,3 +121,62 @@ def test_density_is_anchored_at_the_point_nowcast():
     assert art2["mode"] == pytest.approx(art2["value"], abs=1e-4)
     assert art2["sigma_left"] == art2["sigma_right"]
     assert art2["sigma_left"] == pytest.approx(float(np.sqrt(np.mean(pool[:10] ** 2))), abs=1e-4)
+
+
+def test_no_warning_when_every_member_is_finite(recwarn):
+    nowcasts, weights, pools = _inputs()
+    official_from(nowcasts, weights, pools, members=MEMBERS,
+                  adaptive_name=ANAME, as_of="2026-07-30")
+    assert not [w for w in recwarn if "members; missing" in str(w.message)]
+
+
+@pytest.mark.parametrize("bad", [np.inf, -np.inf])
+def test_non_finite_headline_stops_the_artifact(bad):
+    nowcasts, weights, pools = _inputs()
+    nowcasts.loc[nowcasts.model == ANAME, "y_hat"] = bad
+    with pytest.raises(RuntimeError, match="non-finite official"):
+        official_from(nowcasts, weights, pools, members=MEMBERS,
+                      adaptive_name=ANAME, as_of="2026-07-30")
+
+
+def test_missing_member_is_a_warning_line_in_the_report(tmp_path):
+    from pipeline.stages.nowcast import missing_members_line
+
+    nowcasts, weights, pools = _inputs()
+    p = tmp_path / "official.csv"
+    official_from(nowcasts, weights, pools, members=MEMBERS,
+                  adaptive_name=ANAME, as_of="2026-07-30").to_csv(p, index=False)
+    assert missing_members_line(p) == ""
+    nowcasts, weights, pools = _inputs(rw_live=np.inf)
+    with pytest.warns(RuntimeWarning):
+        art = official_from(nowcasts, weights, pools, members=MEMBERS,
+                            adaptive_name=ANAME, as_of="2026-07-30")
+    art.to_csv(p, index=False)
+    line = missing_members_line(p)
+    assert line.startswith("- WARNING") and "WITHOUT RW" in line and ANAME in line
+
+
+def test_outlier_member_is_dropped_reweighted_and_reported(tmp_path):
+    from pipeline.stages.nowcast import missing_members_line
+
+    nowcasts, weights, pools = _inputs(rw_live=-40.0)          # RW 40+ pp below the others
+    with pytest.warns(RuntimeWarning, match=r"2 of 3 members.*dropped .*RW"):
+        art = official_from(nowcasts, weights, pools, members=MEMBERS,
+                            adaptive_name=ANAME, as_of="2026-07-30", outlier_pp=9.0)
+    row = art.iloc[0]
+    assert row["dropped_members"] == "RW" and row["missing_members"] == ""
+    realized = {k: float(v) for k, v in
+                (kv.split(":") for kv in row["weights_realized"].split("|"))}
+    assert realized["RW"] == 0.0
+    assert realized["Bridge(leaders)"] == pytest.approx(0.5 / 0.8, abs=1e-3)
+    p = tmp_path / "official.csv"
+    art.to_csv(p, index=False)
+    line = missing_members_line(p)
+    assert "WITHOUT RW (more than 9.0 pp" in line
+
+
+def test_outlier_rule_is_silent_on_close_members():
+    nowcasts, weights, pools = _inputs()
+    row = official_from(nowcasts, weights, pools, members=MEMBERS, adaptive_name=ANAME,
+                        as_of="2026-07-30", outlier_pp=9.0).iloc[0]
+    assert row["dropped_members"] == "" and row["outlier_pp"] == 9.0

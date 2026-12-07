@@ -20,8 +20,17 @@ figure averaged only Bridge and P-MIDAS. The rule now:
   ensemble;
 - missing members follow the MIDAS combine convention, recorded here as the
   artifact contract: the learned bin weights renormalize PROPORTIONALLY over
-  the members whose live nowcast is finite. Both the learned and the realized
-  weights are stored, plus the list of missing members.
+  the members whose live nowcast is finite and not an outlier
+  (``nowcast.release_cycle.outlier_members`` with ``metadata.COMBINE``'s
+  ``outlier_pp``, the rule the combine applied). Both the learned and the
+  realized weights are stored, plus the lists of missing (non-finite) and
+  dropped (outlier) members. A missing or dropped member is reported LOUDLY (a RuntimeWarning here and a WARNING line in the run report,
+  ``pipeline/stages/nowcast.py``): the published text describes the headline as
+  the mean of all members, so a headline built from fewer must never ship
+  silently. Members return NaN rather than inf (the level challengers' guard,
+  ``nowcast/state_space.py``: the DFM's EM can turn explosive on COVID samples)
+  and the combine masks non-finite members; a non-finite headline still stops
+  here (fail closed).
 
 The artifact is one CSV row written INSIDE the run directory (the staged run
 is the only information surface; the website edition is built from the
@@ -33,6 +42,7 @@ stop.
 
 from __future__ import annotations
 
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -45,7 +55,7 @@ SWEEP_NAME = "peru_nowcast_sweep.csv"
 
 def official_from(nowcasts: pd.DataFrame, weights: pd.DataFrame, pools: dict,
                   *, members: list[str], adaptive_name: str, as_of,
-                  n_bins: int = 4) -> pd.DataFrame:
+                  n_bins: int = 4, outlier_pp: float | None = None) -> pd.DataFrame:
     """Build the one-row official artifact from the nowcast job's outputs."""
     from forecast.fan_mc import fit_tpn_anchored
 
@@ -61,6 +71,9 @@ def official_from(nowcasts: pd.DataFrame, weights: pd.DataFrame, pools: dict,
     require_exact_origin(newest.origin_date, as_of, "official Peru nowcast")
     quarter = pd.Period(pd.Timestamp(newest.ref_quarter), freq="Q")
     value = float(newest.y_hat)
+    if not np.isfinite(value):
+        raise RuntimeError(f"non-finite official Peru nowcast ({value!r}) at "
+                           f"{pd.Timestamp(newest.origin_date).date()}")
     info_idx = float(newest.get("info_index", np.nan))
     bin_now = int(np.clip(np.digitize([info_idx], np.linspace(0, 1, n_bins + 1)[1:-1]),
                           0, n_bins - 1)[0])
@@ -77,10 +90,18 @@ def official_from(nowcasts: pd.DataFrame, weights: pd.DataFrame, pools: dict,
     member_vals = {m: float(same_origin[same_origin.model == m].y_hat.iloc[0])
                    if len(same_origin[same_origin.model == m]) else np.nan
                    for m in members}
-    finite = {m: np.isfinite(member_vals[m]) for m in members}
-    missing = sorted(m for m in members if not finite[m])
-    wsum = sum(learned[m] for m in members if finite[m] and np.isfinite(learned[m]))
-    realized = {m: (learned[m] / wsum if finite[m] and np.isfinite(learned[m]) and wsum > 0
+    from nowcast.release_cycle import outlier_members
+    missing = sorted(m for m in members if not np.isfinite(member_vals[m]))
+    dropped = outlier_members(member_vals, outlier_pp)
+    used = {m: np.isfinite(member_vals[m]) and m not in dropped for m in members}
+    if missing or dropped:
+        warnings.warn(f"official Peru nowcast at {pd.Timestamp(newest.origin_date).date()} "
+                      f"combines {sum(used.values())} of {len(members)} members; "
+                      f"missing (non-finite): {', '.join(missing) or 'none'}; "
+                      f"dropped (more than {outlier_pp} pp from the median): "
+                      f"{', '.join(dropped) or 'none'}", RuntimeWarning, stacklevel=2)
+    wsum = sum(learned[m] for m in members if used[m] and np.isfinite(learned[m]))
+    realized = {m: (learned[m] / wsum if used[m] and np.isfinite(learned[m]) and wsum > 0
                     else 0.0) for m in members}
 
     pool_cands = [(q, v) for (q, b), v in pools.items() if b == bin_now]
@@ -106,6 +127,8 @@ def official_from(nowcasts: pd.DataFrame, weights: pd.DataFrame, pools: dict,
         "weights_learned": "|".join(f"{m}:{learned[m]:.3f}" for m in members),
         "weights_realized": "|".join(f"{m}:{realized[m]:.3f}" for m in members),
         "missing_members": "+".join(missing) if missing else "",
+        "dropped_members": "+".join(dropped) if dropped else "",
+        "outlier_pp": np.nan if outlier_pp is None else float(outlier_pp),
         "member_values": "|".join(f"{m}:{member_vals[m]:.3f}" for m in members),
         "information_index": round(info_idx, 4),
         "information_bin": bin_now,
@@ -143,7 +166,8 @@ def write_official(store, result, *, as_of) -> Path:
 
     frame = official_from(result.nowcasts, result.weights, result.pools,
                           members=metadata.ADAPTIVE_MEMBERS["peru_gdp"],
-                          adaptive_name=metadata.combo("peru_gdp")["name"], as_of=as_of)
+                          adaptive_name=metadata.combo("peru_gdp")["name"], as_of=as_of,
+                          outlier_pp=metadata.combo("peru_gdp").get("outlier_pp"))
     sweep = sweep_from(result.nowcasts,
                        adaptive_name=metadata.combo("peru_gdp")["name"], as_of=as_of)
     out = None

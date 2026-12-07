@@ -118,20 +118,31 @@ def _count(info) -> int:
     return int(info.monthly.notna().to_numpy().sum() + info.quarterly.notna().to_numpy().sum())
 
 
+def headline_members(values: dict, outlier_pp: float | None = None) -> list:
+    """Members inside the headline at one origin: finite, not left out by the
+    combine's outlier rule (``release_cycle.outlier_members``); in ``values`` order."""
+    out = set(rcyc.outlier_members(values, outlier_pp))
+    return [m for m, v in values.items() if np.isfinite(v) and m not in out]
+
+
 # --------------------------------------------------------------------------- #
 # the decomposition
 # --------------------------------------------------------------------------- #
 def live_news(panel, spec, models: dict, members: list, units: dict, *,
               specs: dict | None = None, step_days: int = 7, days_before: int = 120,
               min_train: int = 20, today=None, live: pd.DataFrame | None = None,
-              headline: str = "Ensemble", calendar_days=None) -> tuple[pd.DataFrame, pd.DataFrame]:
+              headline: str = "Ensemble", calendar_days=None,
+              outlier_pp: float | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """News of every move of the live path, by member and for the headline.
 
     ``units``: column -> (unit, group) (``targets.<t>.NEWS_UNITS``); every input
     of every member must be covered. ``live``: the live rows of the nowcast job
     (model, origin_date, y_hat), used to check that the fixed-parameter
     evaluation reproduces the published member values and to decide which
-    members are finite at each origin.
+    members are finite at each origin. ``outlier_pp``: the headline's outlier
+    rule (``rcyc.outlier_members``); a member it leaves out at either end of a
+    move is out of the headline's parts there, like a non-finite one, and the
+    change of membership goes to the MEMBERSHIP row.
 
     Returns (news, checks). ``news`` rows: from, to, model, unit, group,
     release_date, period, value. ``checks`` rows: from, to, model, f00, f11,
@@ -236,9 +247,10 @@ def live_news(panel, spec, models: dict, members: list, units: dict, *,
                            "recon_error": recon})
             rows += [{"from": lab0, "to": o1, "model": m, **p} for p in parts]
             moves[m] = (f00, f11)
-        # headline: mean of the finite members at each end
-        fin0 = [m for m in members if np.isfinite(lv.get((o0, m), moves.get(m, (np.nan,))[0]))]
-        fin1 = [m for m in members if np.isfinite(lv.get((o1, m), moves.get(m, (np.nan, np.nan))[1]))]
+        # headline: mean of the finite, non-outlier members at each end
+        v0 = {m: lv.get((o0, m), moves.get(m, (np.nan,))[0]) for m in members}
+        v1 = {m: lv.get((o1, m), moves.get(m, (np.nan, np.nan))[1]) for m in members}
+        fin0, fin1 = headline_members(v0, outlier_pp), headline_members(v1, outlier_pp)
         if fin1 and fin0:
             e0 = np.mean([lv.get((o0, m), moves.get(m, (np.nan,))[0]) for m in fin0])
             e1 = np.mean([lv.get((o1, m), moves.get(m, (np.nan, np.nan))[1]) for m in fin1])
@@ -273,5 +285,5 @@ def live_news(panel, spec, models: dict, members: list, units: dict, *,
     return news, pd.DataFrame(checks)
 
 
-__all__ = ["live_news", "shapley", "fit_state", "evaluate", "model_inputs",
+__all__ = ["live_news", "headline_members", "shapley", "fit_state", "evaluate", "model_inputs",
            "REEST", "OTHER", "MEMBERSHIP"]
