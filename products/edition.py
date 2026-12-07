@@ -27,6 +27,11 @@ run itself, with its inputs and code fingerprint, stays in ``output/runs/<id>/``
 * ``output/editions/outcomes.csv``: the FIRST release of each quarter's GDP that
   appears after the archive starts, kept apart from later revisions (those are
   recoverable from the archived runs' data snapshots).
+
+``backup`` copies ``output/editions/`` and ``output/runs/`` to the folder named by
+``NF_BACKUP_DIR`` in the repo .env (a Dropbox folder on the owner's Mac): additive,
+it never deletes at the destination, so the track record survives the loss of this
+machine or of a local file.
 """
 from __future__ import annotations
 
@@ -36,6 +41,7 @@ import datetime as dt
 import hashlib
 import json
 import math
+import os
 import shutil
 import subprocess
 import sys
@@ -207,6 +213,61 @@ EDITIONS = REPO / "output" / "editions"            # git-ignored, like the runs
 RUNS = REPO / "output" / "runs"
 LEDGER_COLS = ["as_of", "run_id", "event", "at", "code_sha", "site_sha", "quarter",
                "nowcast", "lo60", "hi60"]
+BACKUP_KEY = "NF_BACKUP_DIR"        # in the repo .env: the off-machine copy (a Dropbox folder)
+
+
+def backup_dir() -> Path | None:
+    """The configured backup folder: ``NF_BACKUP_DIR`` from the environment, else
+    from the repo ``.env`` (git-ignored, so no private path enters the code)."""
+    val = os.environ.get(BACKUP_KEY)
+    env = REPO / ".env"
+    if not val and env.exists():
+        for line in env.read_text().splitlines():
+            k, _, v = line.partition("=")
+            if k.strip() == BACKUP_KEY and not line.lstrip().startswith("#"):
+                val = v.strip().strip("'\"")
+    return Path(val).expanduser() if val else None
+
+
+def backup(dest: Path | None = None, *, sources: tuple[Path, ...] = (EDITIONS, RUNS)
+           ) -> list[Path]:
+    """Copy the edition archive and the runs to ``dest`` (default ``backup_dir()``).
+
+    Additive only: a file is copied when it is missing there or differs in size or
+    modification time; nothing is ever deleted at the destination, so a file lost
+    locally survives in the copy (Dropbox keeps the older versions of overwritten
+    ones). Dotfiles (``.staging`` is a run in progress) and symlinks (``latest``) are
+    skipped. Raises if the destination's parent folder is missing (Dropbox not
+    mounted) or if any file did not arrive. Returns the files copied this time."""
+    dest = Path(dest) if dest is not None else backup_dir()
+    if dest is None:
+        raise RuntimeError(f"no backup folder: set {BACKUP_KEY} in {REPO / '.env'}")
+    if not dest.parent.is_dir():
+        raise RuntimeError(f"backup folder's parent {dest.parent} does not exist")
+    copied, expected = [], []
+    for src in sources:
+        if not src.is_dir():
+            continue
+        for path in sorted(src.rglob("*")):
+            rel = path.relative_to(src)
+            if any(part.startswith(".") for part in rel.parts) or path.is_symlink() \
+                    or not path.is_file():
+                continue
+            out = dest / src.name / rel
+            expected.append((path, out))
+            st = path.stat()
+            if out.exists():
+                o = out.stat()
+                if o.st_size == st.st_size and int(o.st_mtime) == int(st.st_mtime):
+                    continue
+            out.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, out)
+            copied.append(out)
+    missing = [str(o) for p, o in expected
+               if not o.exists() or o.stat().st_size != p.stat().st_size]
+    if missing:
+        raise RuntimeError(f"{len(missing)} files did not reach the backup: {missing[:2]}")
+    return copied
 
 
 def edition_files(site: Path, as_of: str) -> list[Path]:
@@ -336,6 +397,8 @@ def main(argv=None) -> int:
     ap.add_argument("--live", action="store_true", help="also fetch the public URLs")
     ap.add_argument("--archive", action="store_true",
                     help="archive the edition (when publish_site could not)")
+    ap.add_argument("--backup", action="store_true",
+                    help=f"copy output/editions and output/runs to {BACKUP_KEY}")
     a = ap.parse_args(argv)
     en = json.loads((a.site / "data" / "nowcast" / data_name(LANGS[0])).read_text())
     as_of, run_id = a.as_of or en["as_of"], en["run_id"]
@@ -357,6 +420,8 @@ def main(argv=None) -> int:
             print("not archived: the edition has problems")
         else:
             print(f"archived in {archive(a.site, as_of, run_id)}")
+    if a.backup or (a.live and not bad):        # a live record changes the ledger
+        print(f"backed up {len(backup())} new or changed files to {backup_dir()}")
     return 1 if bad else 0
 
 

@@ -22,7 +22,10 @@ Fail closed, in this order, with a desktop notification and a log under output/l
   bulletins matching the page). A stop after the export restores the generated paths,
   so the previous edition stays in place with its own date.
 Only then are the generated paths committed on ``develop`` (and pushed with --push),
-and the edition is archived in ``output/editions/`` (``products.edition.archive``).
+and the edition is archived in ``output/editions/`` (``products.edition.archive``),
+then ``output/editions/`` and ``output/runs/`` are copied to the off-machine folder
+named by ``NF_BACKUP_DIR`` in the repo .env (``products.edition.backup``: additive,
+never deletes; a failure there is notified but does not undo the publication).
 After promoting ``develop`` to ``main``, ``python -m products.edition --site <repo>
 --live`` checks the public URLs.
 ``main`` (the live site) is never touched: promotion stays a human decision.
@@ -214,6 +217,13 @@ def run(a) -> int:
                 except Exception as exc:                          # noqa: BLE001
                     log.write(f"ARCHIVE FAILED: {exc!r}\n")
                     notify("Nowcast committed, NOT archived", repr(exc)[:160])
+                # 8. off-machine copy of editions and runs (NF_BACKUP_DIR, a Dropbox folder)
+                from products.edition import backup
+                try:
+                    log.write(f"backed up {len(backup())} files\n")
+                except Exception as exc:                          # noqa: BLE001
+                    log.write(f"BACKUP FAILED: {exc!r}\n")
+                    notify("Nowcast committed, NOT backed up", repr(exc)[:160])
                 msg = (f"{row['quarter']} nowcast {float(row['value']):.2f}%, "
                        f"{len(staged)} files {'pushed to' if a.push else 'committed on'} {BRANCH}")
             log.write(msg + "\n")

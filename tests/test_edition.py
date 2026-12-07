@@ -182,3 +182,34 @@ def csv_rows(path):
     import csv
     with open(path, newline="") as f:
         yield from csv.DictReader(f)
+
+
+def test_backup_is_additive_and_skips_work_in_progress(tmp_path):
+    eds, runs = tmp_path / "editions", tmp_path / "runs"
+    (eds / AS_OF).mkdir(parents=True)
+    (eds / AS_OF / "manifest.json").write_text("{}")
+    (eds / "ledger.csv").write_text("as_of\n")
+    (runs / RUN).mkdir(parents=True)
+    (runs / RUN / "data.parquet").write_bytes(b"p")
+    (runs / ".staging" / "x").mkdir(parents=True)
+    (runs / ".staging" / "x" / "half.parquet").write_bytes(b"h")
+    (runs / "latest").symlink_to(RUN)
+    dest = tmp_path / "Dropbox" / "NowForecasting"
+    (tmp_path / "Dropbox").mkdir()
+    first = edition.backup(dest, sources=(eds, runs))
+    assert {str(p.relative_to(dest)) for p in first} == {
+        f"editions/{AS_OF}/manifest.json", "editions/ledger.csv", f"runs/{RUN}/data.parquet"}
+    assert edition.backup(dest, sources=(eds, runs)) == []                 # nothing new
+    (eds / "ledger.csv").write_text("as_of\n2026-12-08\n")                 # the ledger grows
+    (runs / RUN / "data.parquet").unlink()                                 # lost locally
+    again = edition.backup(dest, sources=(eds, runs))
+    assert [p.name for p in again] == ["ledger.csv"]
+    assert (dest / "runs" / RUN / "data.parquet").exists()                 # never deleted
+    assert "2026-12-08" in (dest / "editions/ledger.csv").read_text()
+
+
+def test_backup_refuses_without_a_mounted_destination(tmp_path, monkeypatch):
+    monkeypatch.setenv(edition.BACKUP_KEY, str(tmp_path / "no_dropbox" / "NowForecasting"))
+    assert edition.backup_dir() == tmp_path / "no_dropbox" / "NowForecasting"
+    with pytest.raises(RuntimeError, match="does not exist"):
+        edition.backup(sources=(tmp_path,))

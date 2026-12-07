@@ -244,6 +244,10 @@ late: both preflight stops so far (g_invq_m, us_cpi_yoy) were project defects.
   edition as live). Every committed edition is archived in `output/editions/`
   (copies, manifest with hashes and commits, `ledger.csv`, first GDP releases in
   `outcomes.csv`): the long-run real-time track record starts there, so never skip it.
+  `publish_site` then copies `output/editions/` and `output/runs/` off the machine to
+  `NF_BACKUP_DIR` (repo `.env`; a Dropbox folder on the owner's Mac) with
+  `products.edition.backup`: additive, never deletes there; `--live` and `--backup`
+  refresh it by hand.
 - **Site text must not go stale between runs** (pages are static for ~2 weeks): no
   "today"/"hoy"/"in N days"; chart markers carry the as-of date, counts are stated
   relative to "this update" (enforced in `tests/test_site_i18n.py`). The landing,
