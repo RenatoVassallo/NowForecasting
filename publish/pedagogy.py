@@ -566,6 +566,121 @@ def d_nowcasting(out, data, lang="es"):
     return carousel(out, 1, "nowcasting", pages, "es")
 
 
+def draw_bands_now(ax, data: dict, lang: str = "es"):
+    """Today's nowcast with its 30/60/90% bands, one row each, bounds at the ends."""
+    n = data["nowcast"]
+    f = _dec(lang)
+    for y, (lv, a) in enumerate(((90, 0.30), (60, 0.55), (30, 0.95))):
+        lo, hi = n[f"lo{lv}"], n[f"hi{lv}"]
+        ax.barh(y, hi - lo, left=lo, height=0.52, color=NOW["light"], alpha=a, lw=0)
+        ax.text(lo - 0.06, y, f(lo), ha="right", va="center", color=INK, **_serif(19))
+        ax.text(hi + 0.06, y, f(hi), ha="left", va="center", color=INK, **_serif(19))
+        ax.text(n["lo90"] - 0.75, y, {"es": f"Banda al {lv}%", "en": f"{lv}% band"}[lang], ha="right",
+                va="center", color=NOW["light"], **_serif(19, "bold"))
+    ax.vlines(n["value"], -0.45, 2.45, color=INK, lw=1.6)
+    ax.text(n["value"], 2.55, f"{f(n['value'])}%", ha="center", va="bottom", color=INK,
+            **_serif(24, "bold"))
+    ax.set_ylim(-0.6, 3.2)
+    ax.set_xlim(n["lo90"] - 2.4, n["hi90"] + 0.7)
+    ax.axis("off")
+
+
+# methodology note, section "Evaluation", Bands: the published construction over
+# 225 back-test origins in 25 quarters (2018Q3-2026Q3, without 2020-2021)
+BAND_EVAL = {"origins": 225, "quarters": 25, "fallback": 126, "pool": (6, 30), "pit": 0.44,
+             "pit_p": 0.08}
+
+
+def d_fanchart(out, data, lang="es"):
+    """No. 4: do our bands hold? Construction: docs/methodology/sec_nowcast.tex
+    (Uncertainty); evaluation: sec_eval.tex (Bands; Forecast)."""
+    f = _dec("es")
+    n = data["nowcast"]
+    E = BAND_EVAL
+    dn, up = n["value"] - n["lo60"], n["hi60"] - n["value"]
+    pages = [
+        dict(cover=("El fan chart",
+                    "¿Se cumplen las bandas que publicamos?",
+                    ("64%", f"de los datos cayeron dentro de la banda al 60% del nowcast, en "
+                            f"{E['origins']} fechas de evaluación"))),
+        dict(heading="Un número solo no basta",
+             blocks=[("text", [
+                 f"Hoy estimamos {f(n['value'])}% para {n['quarter']}. Si el dato sale "
+                 f"{f(n['value'] - 0.6, 1)}%, ¿es una sorpresa? El número solo no lo dice.",
+                 "La banda sí: dice qué tan lejos suele caer el dato de lo que estimamos en un "
+                 "momento comparable del trimestre.",
+                 "Una banda al 60% debería contener el dato 6 de cada 10 veces. Ni más, ni menos: "
+                 "si lo contiene siempre, es demasiado ancha y no informa."])]),
+        dict(heading="De dónde viene",
+             blocks=[("text", [
+                 "El Banco de Inglaterra publicó su primer fan chart, de inflación, en febrero de "
+                 "1996; el del PBI llegó en 1997.",
+                 "Su forma es una normal de dos piezas (Britton, Fisher y Whitley, 1998; Wallis, "
+                 "1999): un lado puede ser más ancho que el otro, para mostrar hacia dónde están "
+                 "los riesgos.",
+                 "Hoy la usan muchos bancos centrales, entre ellos el BCRP en su Reporte de "
+                 "Inflación."])],
+             note="Referencias completas en el texto de la publicación."),
+        dict(heading="Cómo se construyen las nuestras",
+             blocks=[("steps", [
+                 "Se toman los errores pasados del propio nowcast, en pseudo tiempo real, de los "
+                 "últimos diez años sin 2020 y 2021.",
+                 "Solo los de fechas con información comparable: tantos datos publicados del "
+                 "trimestre como hoy.",
+                 "Se ajusta una normal de dos piezas cuya moda es el nowcast publicado.",
+                 "Si el modelo erró más hacia un lado, la banda se abre más hacia ese lado.",
+                 "Se publican las bandas más estrechas que contienen el 30, el 60 y el 90%."])]),
+        dict(heading=f"Cómo leer la de {n['quarter']}",
+             blocks=[("chart", lambda ax: draw_bands_now(ax, data, "es"), 340),
+                     ("text", [
+                         f"Con la información de esta edición, la banda al 60% va de {f(n['lo60'])} a "
+                         f"{f(n['hi60'])}%.",
+                         f"Es asimétrica: baja {f(dn)} p.p. y sube {f(up)}. En fechas comparables, los "
+                         "errores con el dato por debajo de lo estimado pesaron más que los de arriba."])],
+             note="Notas: estimación de la edición indicada; las bandas cambian con cada dato."),
+        dict(heading="¿Se cumplen?",
+             blocks=[("chart", lambda ax: draw_coverage(ax, data, "es"), 500),
+                     ("text", [f"En {E['origins']} fechas de evaluación de {E['quarters']} trimestres, "
+                               "las bandas al 30, 60 y 90% contuvieron el dato en el 33, 64 y 91% "
+                               "de los casos."])],
+             note="Notas: pseudo tiempo real, 2018 a 2026 sin 2020 y 2021. Fuente: nota metodológica."),
+        dict(heading="Lo que todavía no está bien",
+             blocks=[("text", [
+                 f"El dato cae algo por debajo del centro con más frecuencia de lo debido: la "
+                 f"posición promedio del dato en la distribución es {f(E['pit'])}, no 0,50; la "
+                 f"diferencia tiene un valor p de {f(E['pit_p'])}. La asimetría corrige solo parte "
+                 "de ese sesgo.",
+                 f"La historia es corta: cada banda se apoya en {E['pool'][0]} a {E['pool'][1]} "
+                 f"trimestres. En {E['fallback']} de las {E['origins']} fechas no alcanzaban para "
+                 "la forma asimétrica y se usó una normal.",
+                 "Son errores con cifras revisadas, no con las de cada fecha. El historial "
+                 "en tiempo real empieza con las ediciones publicadas."])]),
+        dict(heading="Y más allá del trimestre",
+             blocks=[("text", [
+                 "El pronóstico a siete trimestres tiene su propio abanico, del BVAR. Sus bandas al "
+                 "30, 60 y 90% contuvieron el dato en el 32, 65 y 96% de los casos.",
+                 "Antes de 2020, su mediana sobrestimó el crecimiento hasta en 2,1 p.p. a siete "
+                 "trimestres; desde 2022 erró a lo sumo 0,3 p.p.",
+                 "Próximo: el pronóstico y los escenarios. ¿Qué tendría que pasar para crecer 3%?"])],
+             note="Fuentes: BCRP, INEI; nota metodológica de NowForecasting."),
+    ]
+    pdf = carousel(out, 4, "fanchart", pages, "es")
+    post = "\n\n".join([
+        "Publicamos cada nowcast con bandas al 30, 60 y 90%. ¿Se cumplen? En "
+        f"{E['origins']} fechas de evaluación, contuvieron el dato en el 33, 64 y 91% de los casos.",
+        f"Para quien sigue la coyuntura, la banda dice si un dato es sorpresa. Hoy, para "
+        f"{n['quarter']}: {f(n['value'])}%, con banda al 60% de {f(n['lo60'])} a {f(n['hi60'])}%, "
+        "más abierta hacia abajo porque, en el pasado, los errores hacia abajo pesaron más.",
+        "Las bandas salen de los errores pasados del propio nowcast en momentos comparables del "
+        "trimestre (pseudo tiempo real, sin 2020 y 2021). El documento también muestra lo que "
+        "todavía no está bien.",
+        "Monitor, metodología y datos: https://renatovassallo.github.io/es/nowcast/\n\n"
+        "#PBI #Perú #Nowcasting",
+    ])
+    (pdf.parent / "post.es.txt").write_text(post + "\n")
+    return pdf
+
+
 def d_bridge(out, data, lang="es"):
     acc = {r["days_to_publication"]: r for r in data["accuracy"]}
     f = _dec("es")
@@ -858,7 +973,7 @@ def d_lab_weo(out, data=None, lang="es"):
 
 LABS = {"weo": d_lab_weo}
 
-DOCS = {"nowcasting": d_nowcasting, "bridge": d_bridge, "dfm": d_dfm}
+DOCS = {"nowcasting": d_nowcasting, "bridge": d_bridge, "dfm": d_dfm, "fanchart": d_fanchart}
 
 
 PIECES = {"nowcasting": p_nowcasting, "bridge": p_bridge, "dfm": p_dfm, "bvar": p_bvar,
