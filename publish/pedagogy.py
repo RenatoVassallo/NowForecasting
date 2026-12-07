@@ -659,7 +659,23 @@ def d_dfm(out, data, lang="es"):
                  "Próximo: el fan chart. ¿Se cumplen nuestras bandas?"])],
              note="Fuentes: BCRP, INEI, Reserva Federal (FRED); nota metodológica de NowForecasting."),
     ]
-    return carousel(out, 3, "dfm", pages, "es")
+    pdf = carousel(out, 3, "dfm", pages, "es")
+    # the post (four lines, docs/comms/estrategia.md): from the same numbers as the pages
+    post = "\n\n".join([
+        f"A 120 días de que se publique el PBI, cuando aún no hay datos del trimestre, el modelo de "
+        f"factores dinámicos (DFM) se equivoca en {f(acc[120][D])} p.p.: menos que el BVAR "
+        f"({f(acc[120][BV])}) y que el Bridge ({f(acc[120][BR])}).",
+        "Es el modelo que sostiene la estimación al comienzo del trimestre, con encuestas, "
+        "importaciones e inversión pública. Al final, cuando llega el avance del INEI, el Bridge lo "
+        f"supera ({f(acc[1][BR])} frente a {f(acc[1][D])} p.p. el día anterior).",
+        "Resume trece indicadores mensuales en tres factores comunes y, con el filtro de Kalman, "
+        "incorpora cada dato el día en que se publica. Errores en pseudo tiempo real, últimos diez "
+        "años sin 2020 y 2021; el documento explica la ecuación, los datos y sus límites.",
+        "Monitor, metodología y datos: https://renatovassallo.github.io/es/nowcast/\n\n"
+        "#PBI #Perú #Nowcasting",
+    ])
+    (pdf.parent / "post.es.txt").write_text(post + "\n")
+    return pdf
 
 
 # ------------------------------------------------------------- "Laboratorio"
