@@ -1,6 +1,11 @@
-"""The "Método" series: pedagogical pieces on nowcasting, one idea each.
+"""The social series: "Método" (pedagogy, one idea each) and "Laboratorio".
 
     python -m publish.pedagogy --site <path to the Hugo repo> --piece <name>
+    python -m publish.pedagogy --site <path to the Hugo repo> --doc <name>
+    python -m publish.pedagogy --site <path to the Hugo repo> --lab <name>
+
+"Laboratorio" documents a pre-registered test, whether it works or not, from the
+closed results in ``docs/status/`` (into ``output/social/laboratorio/``).
 
 Each piece is a 1080 x 1350 image (4:5) in the working-paper style of the bulletin card
 and of "Cómo leerlo" (publish/brand.py), drawn from the website's published data
@@ -395,7 +400,7 @@ plt.rcParams["mathtext.fontset"] = "stix"
 
 
 def _page(n: int, k: int, total: int, heading: str | None, blocks: list, note: str = "",
-          cover: tuple | None = None):
+          cover: tuple | None = None, series: str = SERIES):
     W, H, M = 1080, 1350, 64
     fig = plt.figure(figsize=(W / 100, H / 100), dpi=100)
     fig.patch.set_facecolor("white")
@@ -403,13 +408,15 @@ def _page(n: int, k: int, total: int, heading: str | None, blocks: list, note: s
     Y = lambda px: px / H                                                   # noqa: E731
     rule = lambda y, lw, c=RULE, a=M, b=W - M: fig.add_artist(  # noqa: E731
         plt.Line2D([X(a), X(b)], [Y(y), Y(y)], color=c, lw=lw))
-    fig.text(X(M), Y(1268), f"{SERIES}  \u00b7  {n}", ha="left", va="baseline", color="#444444",
+    fig.text(X(M), Y(1268), f"{series}  \u00b7  {n}", ha="left", va="baseline", color="#444444",
              **_serif(23, style="italic"))
     fig.text(X(W - M), Y(1268), f"{k} / {total}", ha="right", va="baseline", color="#444444",
              **_serif(21))
     if cover:
-        title, sub = cover
-        y = 860
+        # the cover is the feed thumbnail: it states the result, like an abstract.
+        # (title, subtitle) or (title, subtitle, (key number, what it means))
+        title, sub, finding = (*cover, None)[:3]
+        y = 1040 if finding else 860
         for ln in _wrap(title, 22):
             fig.text(X(M), Y(y), ln, ha="left", va="baseline", color=INK, **_serif(66, "bold"))
             y -= 84
@@ -419,6 +426,14 @@ def _page(n: int, k: int, total: int, heading: str | None, blocks: list, note: s
         for ln in _wrap(sub, 46):
             fig.text(X(M), Y(y), ln, ha="left", va="baseline", color="#333333", **_serif(32, style="italic"))
             y -= 46
+        if finding:
+            big, what = finding
+            y -= 150
+            fig.text(X(M), Y(y), big, ha="left", va="baseline", color=NOW["light"], **_serif(132, "bold"))
+            y -= 105                       # room for descenders (p.p.)
+            for ln in _wrap(what, 44):
+                fig.text(X(M), Y(y), ln, ha="left", va="baseline", color=INK, **_serif(34))
+                y -= 48
     else:
         y = 1198
         for ln in _wrap(heading, 34):
@@ -478,7 +493,8 @@ def _page(n: int, k: int, total: int, heading: str | None, blocks: list, note: s
     return fig
 
 
-def carousel(out: Path, nn: int, name: str, pages: list[dict], lang: str = "es") -> Path:
+def carousel(out: Path, nn: int, name: str, pages: list[dict], lang: str = "es",
+             series: str = SERIES) -> Path:
     """Write the pages as PNGs and as one PDF (the file LinkedIn takes as a document)."""
     from matplotlib.backends.backend_pdf import PdfPages
     d = out / f"{nn:02d}_{name}"
@@ -487,7 +503,7 @@ def carousel(out: Path, nn: int, name: str, pages: list[dict], lang: str = "es")
     with PdfPages(pdf_path) as pdf:
         for k, pg in enumerate(pages, 1):
             fig = _page(nn, k, len(pages), pg.get("heading"), pg.get("blocks", []), pg.get("note", ""),
-                        pg.get("cover"))
+                        pg.get("cover"), series)
             fig.savefig(d / f"pagina_{k:02d}.{lang}.png", dpi=100, facecolor="white")
             pdf.savefig(fig, facecolor="white")
             plt.close(fig)
@@ -500,7 +516,10 @@ def d_bridge(out, data, lang="es"):
     B = "Bridge (INEI flash, sectoral)"
     pages = [
         dict(cover=("El modelo Bridge",
-                    "El modelo más simple del ensamble, y por qué sigue en él")),
+                    "El modelo más simple del ensamble, y por qué sigue en él",
+                    (f"{f(acc[15][B])} p.p.",
+                     "de error a 15 días del PBI, a la par del BVAR, con solo dos "
+                     "indicadores del INEI"))),
         dict(heading="El problema: el PBI llega tarde",
              blocks=[("text", [
                  "El PBI de un trimestre se publica entre 51 y 54 días después de que termina. Para "
@@ -556,6 +575,130 @@ def d_bridge(out, data, lang="es"):
     return carousel(out, 2, "bridge", pages, "es")
 
 
+# ------------------------------------------------------------- "Laboratorio"
+# A hypothesis put to a pre-registered test, published whether it works or not.
+# Numbers are the closed results in docs/status/<date>_*.md (the lab outputs are
+# git-ignored notebooks, never read from here).
+LAB = "Laboratorio"
+# docs/status/2026-12-07_forecast_var_v3.md: WEO real GDP growth for Peru, year Y+5 of
+# each round (release, value); the live round is the October 2026 WEO
+WEO_TAU = [("2008-04", 5.5), ("2008-10", 6.5), ("2009-04", 5.5), ("2009-10", 5.5),
+           ("2010-04", 5.76), ("2010-10", 5.72), ("2011-04", 5.72), ("2012-04", 6.02),
+           ("2012-10", 6.02), ("2013-04", 6.03), ("2013-10", 5.77), ("2014-04", 5.80),
+           ("2014-10", 5.47), ("2015-04", 4.51), ("2015-10", 4.01), ("2016-04", 3.51),
+           ("2016-10", 3.51), ("2017-04", 3.50), ("2017-10", 3.75), ("2018-04", 3.80),
+           ("2018-10", 3.99), ("2019-04", 3.76), ("2019-10", 3.76), ("2020-10", 3.80),
+           ("2021-04", 3.25), ("2021-10", 3.17), ("2022-04", 3.01), ("2022-10", 3.00),
+           ("2023-04", 3.00), ("2023-10", 3.00), ("2024-04", 2.30), ("2024-10", 2.32),
+           ("2025-04", 2.50), ("2026-10", 3.00)]
+# same document, "Bias of the median" (outcome minus median), h = 1..7
+WEO_BIAS = {("v1", "pre"): [-0.31, -0.48, -0.75, -1.05, -1.43, -1.78, -2.08],
+            ("v3", "pre"): [0.02, 0.14, 0.02, -0.20, -0.59, -1.01, -1.40],
+            ("v1", "post"): [0.26, 0.21, 0.07, -0.08, -0.14, -0.10, 0.01],
+            ("v3", "post"): [0.56, 0.81, 0.94, 0.98, 1.03, 1.14, 1.30]}
+
+
+def draw_weo_tau(ax):
+    import pandas as pd
+    x = [pd.Timestamp(f"{r}-15") for r, _ in WEO_TAU] + [pd.Timestamp("2026-12-07")]
+    y = [v for _, v in WEO_TAU] + [WEO_TAU[-1][1]]
+    ax.step(x, y, where="post", color=FC["light"], lw=2.4)
+    ax.annotate("abr 2014: 5,8% para 2019", (pd.Timestamp("2014-04-15"), 5.80),
+                xytext=(pd.Timestamp("2016-06-01"), 5.9), fontsize=17, family=SERIF, color=INK,
+                arrowprops=dict(arrowstyle="-", color=GREY, lw=0.8))
+    ax.annotate("2024: 2,3%", (pd.Timestamp("2024-04-15"), 2.30),
+                xytext=(pd.Timestamp("2019-09-01"), 2.2), fontsize=17, family=SERIF, color=INK,
+                arrowprops=dict(arrowstyle="-", color=GREY, lw=0.8))
+    ax.set_ylim(1.5, 7.0)
+    ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(
+        lambda v, _: f"{v:.0f}%"))
+    _style(ax, 17)
+
+
+def draw_weo_bias(ax):
+    h = range(1, 8)
+    names = {("v1", "pre"): "BVAR publicado, bases antes de 2020",
+             ("v3", "pre"): "Con ancla del FMI, bases antes de 2020",
+             ("v1", "post"): "BVAR publicado, bases desde 2022",
+             ("v3", "post"): "Con ancla del FMI, bases desde 2022"}
+    for (m, per), vals in WEO_BIAS.items():
+        ax.plot(h, vals, color=FC["light"] if m == "v3" else INK,
+                ls="-" if per == "pre" else (0, (4, 3)), lw=2.4, marker="o", ms=5,
+                label=names[(m, per)])
+    ax.axhline(0, color=GREY, lw=0.8)
+    leg = ax.legend(loc="lower left", frameon=False, prop={"family": SERIF, "size": 16},
+                    handlelength=2.6)
+    for t in leg.get_texts():
+        t.set_color(INK)
+    ax.set_xticks(list(h))
+    ax.set_xlabel("Trimestres hacia adelante", fontsize=17, family=SERIF)
+    ax.set_ylim(-3.6, 1.6)
+    ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(
+        lambda v, _: f"{v:.1f}".replace(".", ",").replace("-", "\u2212")))
+    _style(ax, 17)
+
+
+def d_lab_weo(out, data=None, lang="es"):
+    pages = [
+        dict(cover=("¿Anclar el pronóstico al FMI?",
+                    "Una hipótesis preregistrada, puesta a prueba en pseudo tiempo real, 2011-2026",
+                    ("0,1%", "de mejora en el CRPS frente a nuestro BVAR: ninguna diferencia "
+                             "detectable (p = 0,74)"))),
+        dict(heading="El problema",
+             blocks=[("text", [
+                 "Nuestro pronóstico a siete trimestres sale de un BVAR estimado desde 2002. Al "
+                 "alejarse del presente, vuelve hacia el promedio de su muestra, y esa muestra "
+                 "incluye el boom de 2002 a 2013.",
+                 "Antes de 2020, la mediana sobrestimó el crecimiento en 1,05 p.p. a cuatro "
+                 "trimestres y en 2,08 p.p. a siete.",
+                 "Un modelo que vuelve al promedio del boom sobrestima en una desaceleración."])],
+             note="Notas: sesgo de la mediana, bases 2011-2019, pseudo tiempo real."),
+        dict(heading="La hipótesis",
+             blocks=[("text", [
+                 "Que el largo plazo del modelo se mueva con una referencia conocida en cada "
+                 "momento: la proyección del FMI para el Perú a cinco años, ronda por ronda del "
+                 "World Economic Outlook.",
+                 "¿Por qué no nuestro propio crecimiento potencial? Se estima con el mismo "
+                 "pronóstico y con toda la muestra: sería circular y miraría al futuro.",
+                 "La regla de decisión se fijó antes de calcular un solo pronóstico: adoptarlo "
+                 "solo si mejora de forma significativa (p ≤ 0,10) y no empeora en ningún "
+                 "horizonte."])],
+             note="Preregistro: 7 dic 2026, 10:05, en el repositorio del proyecto."),
+        dict(heading="El ancla: lo que el FMI esperaba a cinco años",
+             blocks=[("chart", draw_weo_tau, 520),
+                     ("text", ["Pasó de cerca de 6% en 2013 a 2,3% en 2024. El FMI también "
+                               "tardó en ver la desaceleración."])],
+             note="Notas: crecimiento real proyectado para el año t+5 en cada ronda.  "
+                  "Fuente: FMI, World Economic Outlook."),
+        dict(heading="Resultado: el sesgo cambia de signo",
+             blocks=[("chart", draw_weo_bias, 560),
+                     ("text", ["Antes de 2020, el ancla reduce la sobrestimación en 0,7 a 0,9 "
+                               "p.p. Desde 2022 subestima cerca de 1 p.p.: el FMI proyectaba "
+                               "2,3% a 2,5% cuando el Perú crecía alrededor de 3,3%."])],
+             note="Notas: dato menos mediana, p.p.; negativo = el pronóstico sobrestimó."),
+        dict(heading="Veredicto",
+             blocks=[("text", [
+                 "CRPS de 0,968 con el ancla y 0,969 sin ella, en 602 pronósticos. La diferencia "
+                 "no se distingue del ruido (p = 0,74).",
+                 "El mecanismo funcionó: el largo plazo del modelo siguió al FMI. Pero el ancla "
+                 "no acierta más que el promedio de la muestra. Adoptarla sería cambiar el error "
+                 "del modelo por el del FMI.",
+                 "Por regla, el pronóstico publicado no cambia. Una ventana móvil de diez años, "
+                 "probada como control, fue peor."])],
+             note="Notas: CRPS promedio, horizontes 1 a 7, sin 2020-2021; prueba de Diebold-Mariano con corrección HLN."),
+        dict(heading="Lo que nos llevamos",
+             blocks=[("steps", [
+                 "A uno o dos años vista manda la persistencia desde el dato reciente, no el "
+                 "largo plazo: hoy las dos trayectorias difieren en 0,3 p.p. como máximo.",
+                 "Un ancla externa vale lo que valga quien la produce.",
+                 "Publicamos lo que no funcionó con la misma visibilidad que lo que sí."])],
+             note="Fuentes: BCRP, INEI, FMI; estimaciones de NowForecasting."),
+    ]
+    return carousel(out, 1, "weo", pages, "es", series=LAB)
+
+
+LABS = {"weo": d_lab_weo}
+
 DOCS = {"bridge": d_bridge}
 
 
@@ -568,7 +711,9 @@ def main(argv=None):
     ap.add_argument("--site", required=True, type=Path)
     ap.add_argument("--piece", choices=sorted(PIECES) + ["all"])
     ap.add_argument("--doc", choices=sorted(DOCS) + ["all"])
+    ap.add_argument("--lab", choices=sorted(LABS) + ["all"])
     ap.add_argument("--out", type=Path, default=Path("output/social/metodo"))
+    ap.add_argument("--lab-out", type=Path, default=Path("output/social/laboratorio"))
     a = ap.parse_args(argv)
     data = {lang: json.loads((a.site / "data" / "nowcast" / name).read_text())
             for lang, name in (("es", "peru.es.json"), ("en", "peru.json"))}
@@ -578,6 +723,8 @@ def main(argv=None):
             print("  piece", PIECES[name](a.out, data[lang], lang))
     for name in (sorted(DOCS) if a.doc == "all" else [a.doc] if a.doc else []):
         print("  document", DOCS[name](a.out, data["es"]))
+    for name in (sorted(LABS) if a.lab == "all" else [a.lab] if a.lab else []):
+        print("  laboratorio", LABS[name](a.lab_out, data["es"]))
 
 
 if __name__ == "__main__":
