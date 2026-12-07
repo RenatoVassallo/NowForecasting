@@ -21,9 +21,9 @@ from .base import SourceError, to_wide
 PROVIDER = "bcrp"
 FREQUENCIES = ("M", "Q")
 
-# Private investment: the quarterly BCRP series behind ``g_invq_m``. Its only
-# model consumer was the retired S1 chain; it stays refreshed while the series
-# registry still lists it as required for publication (pending review).
+# Private investment: the quarterly BCRP series behind ``g_invq_m``. No model
+# reads it since the S1 chain was retired; it stays refreshed and monitored
+# (warns when stale, never blocks) as the base for an investment target.
 PRIVATE_INVESTMENT_CODE = "PN02533AQ"
 PRIVATE_INVESTMENT_CACHE = "input/bcrp/private_investment.parquet"
 _MAX_REVISION_PP = 5.0

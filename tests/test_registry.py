@@ -55,9 +55,11 @@ def test_required_set_is_the_curated_production_core(registry):
     required = {s["internal_code"] for s in registry["series"]
                 if s.get("required_for_publication")}
     assert {"g_pbiq", "g_pbim_yoy", "g_tdi", "gdp_yoy", "ip_cum_yoy",
-            "g_pe_tot", "us_gdp_yoy_m", "spf_gdp_h0",
-            "weo_usa_ngdp_rpch"} <= required
-    assert 25 <= len(required) <= 35, "the required set changed size unexpectedly"
+            "us_gdp_yoy_m", "spf_gdp_h0", "weo_usa_ngdp_rpch"} <= required
+    # 24 since 2026-12-07: eight series whose consumers were retired (S1 chain,
+    # ToT block, old report) warn instead of block; see
+    # test_input_contract.test_every_required_series_has_a_consumer
+    assert 20 <= len(required) <= 35, "the required set changed size unexpectedly"
 
 
 def test_catalog_lags_agree_where_both_declare(registry):

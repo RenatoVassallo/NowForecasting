@@ -33,6 +33,7 @@ def consumed_series() -> dict[str, set]:
         for name, (_cls, kw) in specs.items():
             add(f"nowcast:{target}", kw.get("indicators", []))
             add(f"nowcast:{target}", kw.get("monthly_vars", []))
+            add(f"nowcast:{target}", [kw["monthly_gdp"]] if "monthly_gdp" in kw else [])
             # scoreboard-only challengers: declared and monitored, never required
             add(f"challenger:{target}", kw.get("flash", []))
             add(f"challenger:{target}", [kw[k] for k in ("primary_level", "nonprimary_level")
@@ -100,6 +101,17 @@ def test_publication_critical_series_are_required_and_monitored():
     assert not problems, (
         "publication-critical series with weak registry status:\n"
         + "\n".join(sorted(set(problems))))
+
+
+def test_every_required_series_has_a_consumer():
+    """The converse: a series no production spec reads must not block an
+    edition. Retired consumers (the S1 chain, the ToT block, the old report)
+    left eight series required until 2026-12-07; they now warn when stale."""
+    reg = json.loads((REPO / "pipeline/config/data_registry.json").read_text())
+    used = {ALIASES.get(c, c) for cols in consumed_series().values() for c in cols}
+    orphans = sorted(s["internal_code"] for s in reg["series"]
+                     if s.get("required_for_publication") and s["internal_code"] not in used)
+    assert not orphans, f"required for publication but read by no production spec: {orphans}"
 
 
 def test_fed_alias_is_reconciled():

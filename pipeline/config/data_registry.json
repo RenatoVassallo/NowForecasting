@@ -240,9 +240,7 @@
    "current_availability_status": null,
    "ingestion_script": "legacy Peru spec3 preprocess",
    "downstream_models": [
-    "Bridge(leaders)",
-    "P-MIDAS(leaders)",
-    "Adaptive-IC"
+    "none since 2026-12-07 (consumer retired); monitored, warns if stale, never blocks"
    ],
    "fallback_source": "INEI cement bulletin series exists but is not wired as a production fallback",
    "validation_rules": {
@@ -263,9 +261,10 @@
     "target": "peru_gdp",
     "frame": "monthly",
     "column": "cem",
-    "path": "input/peru/monthly_panel_spec3.parquet"
+    "path": "input/peru/monthly_panel_spec3.parquet",
+    "warn_if_stale": true
    },
-   "required_for_publication": true
+   "required_for_publication": false
   },
   {
    "variable_name": "Peru private investment growth",
@@ -290,7 +289,7 @@
    "current_availability_status": null,
    "ingestion_script": "manual cache input/bcrp/private_investment.parquet",
    "downstream_models": [
-    "Peru conditional BVAR S1"
+    "none since 2026-12-07 (consumer retired); monitored, warns if stale, never blocks"
    ],
    "fallback_source": null,
    "validation_rules": {
@@ -310,9 +309,10 @@
     "type": "tabular_file",
     "path": "input/bcrp/private_investment.parquet",
     "column": "g_invq",
-    "date_column": null
+    "date_column": null,
+    "warn_if_stale": true
    },
-   "required_for_publication": true
+   "required_for_publication": false
   },
   {
    "variable_name": "Peru terms of trade growth used by the domestic model",
@@ -531,7 +531,7 @@
    "current_availability_status": null,
    "ingestion_script": "data/sources/us.py",
    "downstream_models": [
-    "Report only; not used in the United States central path"
+    "none since 2026-12-07 (consumer retired); monitored, warns if stale, never blocks"
    ],
    "fallback_source": "Philadelphia Fed SPF",
    "validation_rules": {
@@ -553,9 +553,10 @@
     "path": "input/us/us_quarterly.parquet",
     "column": "us_gdpnow",
     "date_column": null,
-    "freshness_basis": "cache_mtime"
+    "freshness_basis": "cache_mtime",
+    "warn_if_stale": true
    },
-   "required_for_publication": true
+   "required_for_publication": false
   },
   {
    "variable_name": "Philadelphia Fed SPF real GDP growth, current quarter",
@@ -1234,7 +1235,7 @@
    "current_availability_status": null,
    "ingestion_script": "data/sources/commodities.py",
    "downstream_models": [
-    "Terms-of-trade monthly BVAR"
+    "none since 2026-12-07 (consumer retired); monitored, warns if stale, never blocks"
    ],
    "fallback_source": "BCRP daily and monthly copper quotations",
    "validation_rules": {
@@ -1255,9 +1256,10 @@
     "target": "pe_tot",
     "frame": "monthly",
     "column": "g_copper",
-    "path": "input/commodities/commodities_monthly.parquet"
+    "path": "input/commodities/commodities_monthly.parquet",
+    "warn_if_stale": true
    },
-   "required_for_publication": true
+   "required_for_publication": false
   },
   {
    "variable_name": "WTI crude oil price growth",
@@ -1282,7 +1284,7 @@
    "current_availability_status": null,
    "ingestion_script": "data/sources/commodities.py",
    "downstream_models": [
-    "Terms-of-trade monthly BVAR"
+    "none since 2026-12-07 (consumer retired); monitored, warns if stale, never blocks"
    ],
    "fallback_source": "BCRP daily WTI quotation",
    "validation_rules": {
@@ -1303,9 +1305,10 @@
     "target": "pe_tot",
     "frame": "monthly",
     "column": "g_wti",
-    "path": "input/commodities/commodities_monthly.parquet"
+    "path": "input/commodities/commodities_monthly.parquet",
+    "warn_if_stale": true
    },
-   "required_for_publication": true
+   "required_for_publication": false
   },
   {
    "variable_name": "United States industrial production growth",
@@ -1330,7 +1333,7 @@
    "current_availability_status": null,
    "ingestion_script": "data/sources/us.py and data/targets/usa.py",
    "downstream_models": [
-    "Terms-of-trade monthly BVAR"
+    "none since 2026-12-07 (consumer retired); monitored, warns if stale, never blocks"
    ],
    "fallback_source": null,
    "validation_rules": {
@@ -1351,9 +1354,10 @@
     "target": "pe_tot",
     "frame": "monthly",
     "column": "g_us_indpro",
-    "path": "input/us/us_monthly.parquet"
+    "path": "input/us/us_monthly.parquet",
+    "warn_if_stale": true
    },
-   "required_for_publication": true
+   "required_for_publication": false
   },
   {
    "variable_name": "United States industrial production level (for the level-based challengers)",
@@ -1473,8 +1477,7 @@
    "current_availability_status": null,
    "ingestion_script": "data/sources/commodities.py and data/targets/commodities.py",
    "downstream_models": [
-    "Terms-of-trade monthly BVAR",
-    "Peru conditional BVAR through the satellite path"
+    "none since 2026-12-07 (consumer retired); monitored, warns if stale, never blocks"
    ],
    "fallback_source": "The legacy Peru panel contains the same official index as g_tdi",
    "validation_rules": {
@@ -1496,9 +1499,10 @@
     "target": "pe_tot",
     "frame": "monthly",
     "column": "g_pe_tot",
-    "path": "input/commodities/commodities_monthly.parquet"
+    "path": "input/commodities/commodities_monthly.parquet",
+    "warn_if_stale": true
    },
-   "required_for_publication": true
+   "required_for_publication": false
   },
   {
    "variable_name": "Peru terms-of-trade quarterly target",
@@ -1523,7 +1527,7 @@
    "current_availability_status": null,
    "ingestion_script": "data/targets/commodities.py",
    "downstream_models": [
-    "Terms-of-trade block base quarter and evaluation target"
+    "none since 2026-12-07 (consumer retired); monitored, warns if stale, never blocks"
    ],
    "fallback_source": null,
    "validation_rules": {
@@ -1544,9 +1548,10 @@
     "target": "pe_tot",
     "frame": "quarterly",
     "column": "g_pe_tot_q",
-    "path": "input/commodities/commodities_monthly.parquet"
+    "path": "input/commodities/commodities_monthly.parquet",
+    "warn_if_stale": true
    },
-   "required_for_publication": true
+   "required_for_publication": false
   },
   {
    "variable_name": "Circulating currency",

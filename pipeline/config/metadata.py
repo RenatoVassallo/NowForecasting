@@ -9,7 +9,6 @@ target by adding a block.
 from __future__ import annotations
 
 # --- indicator blocks (from the step-2 information analysis) ------------------
-PERU_LEADERS = ["g_pbim_yoy", "exp_sec3m", "exp_eco3m", "cem"]     # proxy + 3m expectations + cement
 # INEI Avance Coyuntural flash (electricity, cement; 32-day lag), consumed ONLY by
 # the scoreboard-only challenger below (docs/status/2026-12-04_new_models.md).
 PERU_FLASH = ["inei_prod_electricidad", "inei_consumo_cemento"]
