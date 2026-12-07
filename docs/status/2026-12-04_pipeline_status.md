@@ -243,8 +243,7 @@ to 25.
    1.13 / 0.65 (2010+ ex-COVID). The value lies in forecasting the missing
    proxy months: MIDAS already ships `MonthlyARNowcaster` and
    `PooledBridgeNowcaster` (valid for Peru per AGENTS.md), and the INEI flash
-   indicators and the `weekly_activity` COES/LBTR signals exist locally but
-   are not wired in. This is a model-spec change in `metadata.py`, so it is
+   indicators exist locally but are not wired in. This is a model-spec change in `metadata.py`, so it is
    the owner's decision.
 3. **Band under-coverage.** 0.82 empirical at nominal 90 on the production
    window. Decide between widening (a longer pool, or a coverage-targeted

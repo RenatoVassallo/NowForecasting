@@ -132,11 +132,6 @@ indicators come out about 1 day after month end. Registry role: "catalog only".
 earlier than the monthly GDP index. They are the obvious raw material for
 forecasting months 2 and 3.
 
-**Weekly activity MVP [V]** (`weekly_activity/`, `docs/weekly_activity_mvp.md`):
-COES daily electricity demand (from 2015) and BCRP LBTR daily payments (from
-2019), targeting monthly SA GDP growth. Separate from production. Google
-Trends is disabled (no authorized access).
-
 ## 4. The jagged edge
 
 Rule [A]: a monthly cell for month m is released at end-of-m + delay; the
@@ -251,7 +246,7 @@ day-1/day-30 S1 errors plus exact-chain errors
 Peru h >= 2 is the S1 conditional BVAR above, with S2 (recursive AR(1)
 expectations) stored as a prospective shadow in `peru_gdp_model_paths.csv`.
 Decision on record: `RETAIN_S1_PRODUCTION_SHADOW_S2`
-(`docs/audit/peru_forecast_horse_race_2026-08-04.md`).
+(the 2026-08 audit, kept in git history only).
 
 **All nowcaster classes in the installed MIDAS 0.2.3 wheel** (`.venv-macos`):
 
@@ -311,7 +306,7 @@ In place [V]:
   The production nowcast scoreboard
   (`metrics/summary_last_10y_ex-COVID.csv`) still reports only
   RMSE/rel_RW/finite. Density scores and DM/CW appear in the audit documents
-  (`docs/audit/phase3_evaluation.md`, `phase4_calibration.md`) for the
+  of 2026-08 (git history only) for the
   medium-term chain, not in the run.
 - Current production results (last 10y ex-COVID): Adaptive-IC rel_RW 0.551
   (common sample); by lead 0.73 (-120), 0.96 (-90), 0.71 (-60), 0.49 (-30..-1).

@@ -61,7 +61,7 @@ def consumed_series() -> dict[str, set]:
 
 
 # model column -> registry internal_code, where the names legitimately differ;
-# every alias must be documented in docs/audit/registry_reconciliation.md
+# every alias must be documented in docs/registry_reconciliation.md
 ALIASES = {
     "g_us_indpro": "g_us_indpro",
 }

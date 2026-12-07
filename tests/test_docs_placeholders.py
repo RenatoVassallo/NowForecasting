@@ -1,7 +1,7 @@
-"""F11: audit reports carry no unresolved formatting placeholders.
+"""Docs carry no unresolved formatting placeholders.
 
-`docs/audit/phase3_evaluation.md` shipped with literal ``{:.0f}`` cells where
-tables should have been. Every audit document must render real numbers.
+An evaluation report once shipped with literal ``{:.0f}`` cells where tables
+should have been. Every document under docs/ must render real numbers.
 """
 
 from __future__ import annotations

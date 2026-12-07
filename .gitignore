@@ -59,6 +59,3 @@ figures/
 **/*.log
 **/*.out
 **/*.synctex.gz
-
-# Teaching side-project (course/): private, not part of the published framework
-course/

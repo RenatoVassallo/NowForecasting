@@ -113,5 +113,4 @@ Built on the `MIDAS` and `MacroPy` packages (pinned to published wheels in
 `pyproject.toml`; `uv.lock` is the reproducible environment). Secrets (a FRED
 key) load from a git-ignored `.env`; the loaders are versioned in `sources/`,
 the data they pull is not. `docs/pipeline.md` documents the production path and run
-lifecycle in full; `docs/audit/` records the 2026-08 technical audit and its
-implementation log.
+lifecycle in full; `docs/status/` holds the current state of the models.

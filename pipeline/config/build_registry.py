@@ -14,7 +14,7 @@ Inputs, in order of authority:
 
 Outputs: `pipeline/config/data_registry.json` (every active series; static
 economic metadata only, never refresh outcomes) and
-`docs/audit/registry_reconciliation.md` (every lag or transform conflict found
+`docs/registry_reconciliation.md` (every lag or transform conflict found
 and how it was resolved). The registry is generated but COMMITTED; rerun this
 builder after editing the catalog or the curated entries.
 """
@@ -29,7 +29,7 @@ import pandas as pd
 REPO = Path(__file__).resolve().parents[2]
 REGISTRY = REPO / "pipeline" / "config" / "data_registry.json"
 CATALOG = REPO / "sources" / "catalog.csv"
-RECON = REPO / "docs" / "audit" / "registry_reconciliation.md"
+RECON = REPO / "docs" / "registry_reconciliation.md"
 
 SOURCE_URLS = {
     "bcrp": "https://estadisticas.bcrp.gob.pe/estadisticas/series/api",
