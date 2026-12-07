@@ -827,8 +827,7 @@
    "current_availability_status": null,
    "ingestion_script": "data/sources/imf.py",
    "downstream_models": [
-    "United States SPF-WEO block",
-    "Peru conditional BVAR"
+    "China BVAR steady-state prior (pipeline/blocks/_china_model.py:WEO_MAP), feeding the Peru BVAR fan"
    ],
    "fallback_source": "Philadelphia Fed SPF at short horizons",
    "validation_rules": {
@@ -853,6 +852,59 @@
     "filters": {
      "iso": "USA",
      "subject": "NGDP_RPCH"
+    }
+   },
+   "required_for_publication": true
+  },
+  {
+   "variable_name": "IMF WEO CPI inflation forecast, United States",
+   "internal_code": "weo_usa_pcpipch",
+   "provider_code": "USA.PCPIPCH",
+   "source_institution": "International Monetary Fund via IMF SDMX and DBnomics",
+   "source_url": "https://api.imf.org/external/sdmx/3.0/data/dataflow/IMF.RES/WEO/9.0.0/",
+   "frequency": "A",
+   "unit": "percent annual CPI inflation",
+   "transformation": "none",
+   "geographic_coverage": "United States",
+   "start_date": "2010-04-15",
+   "release_calendar": {
+    "rule": "age_threshold",
+    "source": "April and October WEO rounds; current SDMX round may be newer",
+    "stale_after_days": 240
+   },
+   "publication_lag_days": null,
+   "revision_policy": "Each cached round is retained; current SDMX endpoint exposes only the latest round",
+   "seasonal_adjustment_status": "not applicable",
+   "vintage_availability": "Historical WEO rounds from DBnomics plus current IMF SDMX round",
+   "expected_update_frequency": "semiannual",
+   "current_availability_status": null,
+   "ingestion_script": "data/sources/imf.py",
+   "downstream_models": [
+    "China BVAR steady-state prior for us_cpi_yoy (pipeline/blocks/_china_model.py:WEO_MAP), feeding the Peru BVAR fan"
+   ],
+   "fallback_source": "the model falls back to the last 20 quarters' sample mean if the round is unreadable (fail-open)",
+   "validation_rules": {
+    "unique_periods": false,
+    "monotonic_periods": true,
+    "allow_all_missing": false,
+    "plausible_range": [
+     -20,
+     20
+    ]
+   },
+   "last_successful_refresh": null,
+   "known_issues": [
+    "Historical release dates are approximated as the fifteenth of the round month",
+    "The current round and historical archive use different transports"
+   ],
+   "monitor": {
+    "type": "tabular_file",
+    "path": "input/imf/weo_vintages.parquet",
+    "column": "value",
+    "date_column": "release_date",
+    "filters": {
+     "iso": "USA",
+     "subject": "PCPIPCH"
     }
    },
    "required_for_publication": true

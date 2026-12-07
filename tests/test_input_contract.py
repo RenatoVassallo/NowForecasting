@@ -49,7 +49,7 @@ def consumed_series() -> dict[str, set]:
     add("china:activity", metadata.CHINA_ACTIVITY)
     # the WEO judgment the China profile blends in and its steady-state BVAR
     # anchors on (pipeline/blocks/_china_model.py:WEO_MAP; china.py tilt)
-    add("china:weo", ["weo_china_ngdp_rpch", "weo_usa_ngdp_rpch"])
+    add("china:weo", ["weo_china_ngdp_rpch", "weo_usa_ngdp_rpch", "weo_usa_pcpipch"])
 
     fan = peru_gdp.VAR_FAN                     # the published h=0..7 path
     add("peru:var_fan", [col for _src, col in fan["quarterly"].values()])
