@@ -134,10 +134,10 @@ def information_stamp(target_spec, current_q, panel=None, as_of=None) -> dict:
     A fan's first node is only narrow when the current quarter is nearly
     complete; right after a release it is no better informed than the second.
     Stamping the state means a reader never has to guess which one they hold.
-    ``as_of`` is the run's canonical date (see pipeline.lib.context); it is
+    ``as_of`` is the run's canonical date (see pipeline.lib.run); it is
     required in production so every block stamps the same vintage.
     """
-    from pipeline.lib.context import resolve_as_of
+    from pipeline.lib.run import resolve_as_of
 
     as_of = resolve_as_of(None) if as_of is None else pd.Timestamp(as_of).normalize()
     pub = expected_publication(current_q, target_spec.target_delay_days)

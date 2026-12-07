@@ -34,7 +34,7 @@ def test_main_lifecycle_smoke(tmp_path, monkeypatch):
     assert man["status"] == "success"
     assert man["as_of"] == "2026-08-04"
     assert set(man["stage_status"]) == {"data", "preflight", "nowcast",
-                                        "forecast", "report"}
+                                        "forecast", "cycle", "report"}
     assert all(v == "skipped" for v in man["stage_status"].values())
     assert man["environment"]["python"].startswith("3.11")
     assert man["registry_sha"] not in (None, "", "absent")
@@ -44,17 +44,18 @@ def test_main_lifecycle_smoke(tmp_path, monkeypatch):
 def test_full_run_with_faked_stage_bodies(tmp_path, monkeypatch):
     """The REAL main() lifecycle with faked stage bodies producing the run's
     contract surface: promoted, linked, and nothing written outside the run."""
-    import pipeline.lib.inputs as inputs
-    import pipeline.lib.preflight as pf
-    import pipeline.stages.chain as s_chain
-    import pipeline.stages.domestic as s_dom
+    import pipeline.lib.availability as pf
+    import pipeline.lib.run as inputs
+    import pipeline.stages.cycle as s_cyc
+    import pipeline.stages.forecast as s_fc
+    import pipeline.stages.nowcast as s_now
     import pipeline.stages.report as s_rep
-    import pipeline.stages.satellites as s_sat
     from pipeline.config import params
 
     monkeypatch.setattr(params, "RUNS_DIR", tmp_path / "runs")
     monkeypatch.setattr(params, "STAGES",
-                        {"data": False, "nowcast": True, "forecast": True, "report": True})
+                        {"data": False, "nowcast": True, "forecast": True, "cycle": True,
+                         "report": True})
     monkeypatch.setattr(params, "UPDATE_LATEST_SYMLINK", True)
     monkeypatch.setattr(pf, "run_preflight", lambda store, params: None)
     monkeypatch.setattr(inputs, "pin_inputs",
@@ -74,7 +75,7 @@ def test_full_run_with_faked_stage_bodies(tmp_path, monkeypatch):
            "official-nowcast")
         return ["- domestic ok"]
 
-    def chain(store, params_, panels):
+    def chain(store, params_):
         _w(store, "blocks/china_path_uncertainty.csv", "quarter\n2026Q3\n", "block")
         store.blocks = {"china": store.root / "blocks/china_path_uncertainty.csv"}
         return ["- chain ok"]
@@ -83,14 +84,20 @@ def test_full_run_with_faked_stage_bodies(tmp_path, monkeypatch):
         _w(store, "peru_gdp_var_fan.csv", "h,quarter,median\n0,2026Q3,2.7\n", "var-fan")
         return ["- fan ok"]
 
+    def cyc(store, params_):
+        _w(store, "cycle/peru_output_gap.json", "{}", "output-gap")
+        return ["- cycle ok"]
+
     def rep(store, params_, whatsnew, lines, timings):
-        assert lines == ["- satellites ok", "- domestic ok", "- chain ok", "- fan ok"]
+        assert lines == ["- satellites ok", "- domestic ok", "- chain ok", "- fan ok",
+                         "- cycle ok"]
         _w(store, "report.md", "# r", "report")
 
-    monkeypatch.setattr(s_sat, "run", lambda store, params_, panels: ["- satellites ok"])
-    monkeypatch.setattr(s_dom, "run", dom)
-    monkeypatch.setattr(s_chain, "run", chain)
-    monkeypatch.setattr(s_dom, "run_var_fan", var_fan)
+    monkeypatch.setattr(s_now, "satellites", lambda store, params_, panels: ["- satellites ok"])
+    monkeypatch.setattr(s_now, "domestic", dom)
+    monkeypatch.setattr(s_fc, "blocks", chain)
+    monkeypatch.setattr(s_fc, "bvar_fan", var_fan)
+    monkeypatch.setattr(s_cyc, "run", cyc)
     monkeypatch.setattr(s_rep, "run", rep)
 
     from pipeline.main import main
@@ -100,7 +107,8 @@ def test_full_run_with_faked_stage_bodies(tmp_path, monkeypatch):
     assert (tmp_path / "runs" / "latest").resolve() == root.resolve()
     man = json.loads((root / "manifest.json").read_text())
     assert set(man["required"]) >= {"peru_nowcast_official.csv", "peru_gdp_var_fan.csv",
-                                    "blocks/china_path_uncertainty.csv", "report.md"}
+                                    "blocks/china_path_uncertainty.csv",
+                                    "cycle/peru_output_gap.json", "report.md"}
     assert sorted(p.name for p in tmp_path.iterdir()) == ["runs"]   # nothing outside
 
 
@@ -131,9 +139,27 @@ def test_report_quotes_the_published_numbers(tmp_path):
     assert "50%" not in text
 
 
+def test_report_quotes_the_output_gap(tmp_path):
+    """The cycle section quotes the nowcast quarter's gap and potential growth at
+    the payload's band level, as the site's headline grid does."""
+    import json
+
+    from pipeline.stages import report as R
+
+    b = lambda m: {"lo60": m - 0.8, "median": m, "hi60": m + 0.8}   # noqa: E731
+    (tmp_path / "cycle").mkdir()
+    (tmp_path / "cycle" / "peru_output_gap.json").write_text(json.dumps(
+        {"bands": [60], "nowcast": {"quarter": "2026Q4", "gap": b(0.19),
+                                    "potential_yoy": b(2.85), "potential_2y": b(2.97)}}))
+    text = "\n".join(R.cycle_section(tmp_path))
+    assert "2026Q4: output gap +0.19, 60% [-0.61, +0.99]" in text
+    assert "potential growth +2.85" in text
+    assert "edition check will stop" in "\n".join(R.cycle_section(tmp_path / "none"))
+
+
 def test_failed_run_is_quarantined(tmp_path, monkeypatch):
     from pipeline.config import params
-    import pipeline.lib.preflight as pf
+    import pipeline.lib.availability as pf
 
     monkeypatch.setattr(params, "RUNS_DIR", tmp_path)
     # a VALID selection (nowcast has no dependencies) whose preflight fails:

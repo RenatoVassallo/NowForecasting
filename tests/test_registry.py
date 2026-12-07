@@ -18,7 +18,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 REGISTRY = REPO / "pipeline" / "config" / "data_registry.json"
 SCHEMA = REPO / "pipeline" / "config" / "data_registry.schema.json"
-CATALOG = REPO / "sources" / "catalog.csv"
+CATALOG = REPO / "data" / "sources" / "catalog.csv"
 
 
 @pytest.fixture(scope="module")
@@ -81,7 +81,7 @@ def test_terms_of_trade_lag_is_forty_everywhere(registry):
     assert lags.get("g_tdi") == 40 and lags.get("g_pe_tot") == 40
     if not (Path(__file__).resolve().parents[1] / "input").exists():
         pytest.skip("private data layer absent: registry side verified only")
-    import targets.commodities as cmd
+    import data.targets.commodities as cmd
 
     assert cmd.DELAYS["g_pe_tot"] == 40 and cmd.DELAYS["g_pe_px"] == 40
     assert cmd.TARGETS["pe_tot"][2] == 40

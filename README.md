@@ -12,24 +12,27 @@ data-retrieval code**; the data and generated artifacts are not versioned here.
 
 ## What's inside
 
+The packages follow the flow of a run:
+
 ```
-sources/     data ingestion, one loader per provider, driven by sources/catalog.csv
-analysis/    prepare + analyze: transforms, panel assembly, information, plots
-core/        stage-agnostic engine: config, backtest harness, scoring, evaluation
-nowcast/     stage h=0: release-cycle horse race, combinations, news decomposition
-forecast/    stage h>=1: the BVAR fan, two-piece-normal helpers, direct models
-scenario/    conditional forecasts under user paths (the site's scenario tool)
-targets/     per-target data interface: peru_gdp, china, usa (external), commodities
-pipeline/    production run: python -m pipeline.main -> promoted, hashed runs
-products/    the website edition, its checks, archive and off-machine copy
+data/        1. sources/ (one loader per provider, driven by sources/catalog.csv)
+                and targets/ (one data interface per target: peru_gdp, china, usa...)
+nowcast/     2. h=0: release-cycle horse race, combinations, news decomposition
+forecast/    3. h=0..7: the BVAR fan, scenarios, calendar-year growth
+cycle/       4. trend and cycle: UC-SV output gap and potential growth
+publish/     after the run: the website edition, its checks, archive and copy
+core/        the engine the stages share: backtest, scoring, evaluation
+pipeline/    the production run: python -m pipeline.main -> promoted, hashed runs
+research/    the notebooks' toolbox; production never imports it
 calibration/ frozen research artifacts production reads; MANIFEST.json tracked
 ```
 
-Dependency rule: `sources -> analysis -> core -> {nowcast, forecast, scenario}
--> products`; `targets/` holds data only; `pipeline/` orchestrates. A new target
-(inflation, investment) is a `targets/<name>.py` plus its model specs in
+Dependency rule: `data -> core -> nowcast -> forecast -> cycle`; `pipeline/`
+orchestrates them into a run and `publish/` reads a promoted run. A new target
+(inflation, investment) is a `data/targets/<name>.py` plus its model specs in
 `pipeline/config/metadata.py`; a new satellite is a builder in `pipeline/blocks/`
-that writes the common path contract.
+that writes the common path contract; a new BVAR variable is a line in
+`data/targets/peru_gdp.py:VAR_FAN`.
 
 ## Production
 
@@ -38,8 +41,8 @@ python -m pipeline.main --as-of 2026-12-08
 ```
 
 One `as_of` date is fixed at the start and every stage selects releases against
-it. Four stages run behind an availability preflight that fails closed on stale
-required series:
+it. Five stages, one module each in `pipeline/stages/`, run behind an availability
+preflight that fails closed on stale required series:
 
 1. **data**: refresh every source and snapshot the vintage;
 2. **nowcast**: the China satellite and the Peru headline, the equal-weight
@@ -48,14 +51,16 @@ required series:
    news decomposition;
 3. **forecast**: the China block, then the quarterly BVAR fan h=0..7 (h=0
    anchored on the official nowcast) and the scenario payload;
-4. **report**: `report.md`, quoting the numbers the edition publishes.
+4. **cycle**: the UC-SV trend and cycle of GDP extended with the nowcast and the
+   fan, giving the output gap and potential growth;
+5. **report**: `report.md`, quoting the numbers the edition publishes.
 
 Each run is staged, hashed into `manifest.json` (commit and dirty digest,
 package versions, registry and calibration hashes, seeds, input pins), marked
 `_SUCCESS` and atomically promoted to `output/runs/<run_id>/`; a failed run is
 quarantined and never read.
 
-`products/publish_site.py` then builds the edition (`site_export.py`), checks it
+`publish/publish_site.py` then builds the edition (`site_export.py`), checks it
 whole (`edition.py`: one as-of and run id everywhere, English equals Spanish,
 downloads equal the page), builds the site, commits it, archives it in
 `output/editions/` with the first GDP releases, and copies the archive and the
@@ -88,6 +93,6 @@ uv run pytest -q
 ```
 
 Secrets (a FRED key) load from a git-ignored `.env`; the loaders are versioned
-in `sources/`, the data they pull is not. `docs/pipeline.md` documents the
+in `data/sources/`, the data they pull is not. `docs/pipeline.md` documents the
 production path and run lifecycle; `docs/status/` holds the current state of the
 models.

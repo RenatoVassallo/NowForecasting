@@ -2,7 +2,7 @@
 
 Two guarantees. First, RunContext is immutable, normalized, and recorded in the
 run manifest. Second, no pipeline block or stage reads the wall clock on its
-own: the only clock read in production code lives in pipeline.lib.context and
+own: the only clock read in production code lives in pipeline.lib.run and
 fires only when no context is supplied (ad-hoc interactive use).
 """
 
@@ -23,7 +23,7 @@ WALL_CLOCK = re.compile(
 SCANNED = sorted([
     *(REPO / "pipeline" / "blocks").glob("*.py"),
     *(REPO / "pipeline" / "stages").glob("*.py"),
-    REPO / "pipeline" / "lib" / "nowcast_job.py",
+    REPO / "pipeline" / "lib" / "models.py",
 ])
 
 
@@ -35,12 +35,12 @@ def test_pipeline_has_single_wall_clock_source():
         if hits:
             offenders[str(f.relative_to(REPO))] = hits
     assert not offenders, (
-        "wall-clock reads outside pipeline.lib.context break as-of "
+        "wall-clock reads outside pipeline.lib.run break as-of "
         f"reproducibility: {offenders}")
 
 
 def test_run_context_is_immutable_and_normalized():
-    from pipeline.lib.context import RunContext
+    from pipeline.lib.run import RunContext
 
     ctx = RunContext.create(as_of="2026-07-15 13:45")
     assert ctx.as_of == pd.Timestamp("2026-07-15")          # normalized to a date
@@ -51,14 +51,14 @@ def test_run_context_is_immutable_and_normalized():
 
 
 def test_run_context_explicit_run_id_wins():
-    from pipeline.lib.context import RunContext
+    from pipeline.lib.run import RunContext
 
     ctx = RunContext.create(as_of="2026-07-15", run_id="replay-001")
     assert ctx.run_id == "replay-001"
 
 
 def test_resolve_as_of_prefers_context():
-    from pipeline.lib.context import RunContext, resolve_as_of
+    from pipeline.lib.run import RunContext, resolve_as_of
 
     ctx = RunContext.create(as_of="2020-05-04")
     assert resolve_as_of(ctx) == pd.Timestamp("2020-05-04")
@@ -85,7 +85,7 @@ def test_information_stamp_uses_the_context_date():
 
 
 def test_run_store_records_the_context(tmp_path):
-    from pipeline.lib.context import RunContext
+    from pipeline.lib.run import RunContext
     from pipeline.lib.store import RunStore
 
     ctx = RunContext.create(as_of="2026-07-15", run_id="ctx-test")

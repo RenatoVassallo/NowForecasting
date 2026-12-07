@@ -5,7 +5,7 @@ between the data stage and a later stage could silently change the run. The
 guarantee is now verified immutability: every production input file is hashed
 into the manifest when the run starts, re-verified before ``_SUCCESS``, and
 any drift fails the run (fail closed, no mixed-input publication). Because
-``sources/`` is git-ignored, the commit hash cannot capture loader changes:
+``data/sources/`` is git-ignored, the commit hash cannot capture loader changes:
 a content hash over the private loader code is recorded too.
 """
 
@@ -16,7 +16,7 @@ import json
 import pandas as pd
 import pytest
 
-from pipeline.lib import inputs as pin
+from pipeline.lib import run as pin
 
 
 def _tree(tmp_path):

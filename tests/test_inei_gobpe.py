@@ -20,11 +20,11 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 
-if not (REPO / "sources").exists():
+if not (REPO / "data" / "sources").exists():
     pytest.skip("private data layer absent (public clone)",
                 allow_module_level=True)
 
-from sources import inei  # noqa: E402
+from data.sources import inei  # noqa: E402
 
 COLLECTION_HTML = """
 <html><body>

@@ -1,7 +1,7 @@
 """F6: the stage configuration is validated BEFORE any output exists.
 
-Stages form a dependency graph (report needs forecast and nowcast, forecast
-needs nowcast). An incoherent selection refuses up front instead of failing deep
+Stages form a dependency graph (forecast needs nowcast, cycle needs both,
+report needs all three). An incoherent selection refuses up front instead of failing deep
 inside a stage.
 """
 
@@ -9,11 +9,24 @@ from __future__ import annotations
 
 import pytest
 
-from pipeline.lib.stagegraph import StageConfigError, validate_stages
+from pipeline.lib.run import StageConfigError, validate_stages
+
+
+FULL = {"data": True, "nowcast": True, "forecast": True, "cycle": True, "report": True}
 
 
 def test_full_run_is_valid():
-    validate_stages({"data": True, "nowcast": True, "forecast": True, "report": True})
+    validate_stages(FULL)
+
+
+def test_report_without_the_cycle_is_refused():
+    with pytest.raises(StageConfigError, match="report"):
+        validate_stages(FULL | {"cycle": False})
+
+
+def test_cycle_without_the_forecast_is_refused():
+    with pytest.raises(StageConfigError, match="cycle"):
+        validate_stages({"nowcast": True, "forecast": False, "cycle": True})
 
 
 def test_report_only_is_refused():

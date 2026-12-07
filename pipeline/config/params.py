@@ -12,13 +12,14 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 RUNS_DIR = REPO_ROOT / "output" / "runs"     # one output/ tree; each run = output/runs/<id>
 
 # --- which stages run (in order) ---------------------------------------------
-# The graph is validated up front (pipeline/lib/stagegraph.py): report needs
+# The graph is validated up front (pipeline/lib/run.py): report needs
 # forecast+nowcast, forecast needs nowcast. The default is the full coherent run.
 STAGES = {
     "data":     True,    # 1. refresh + snapshot every source, report what's new
     "nowcast":  True,    # 2. current-quarter nowcasts (China satellite, Peru Ensemble)
     "forecast": True,    # 3. China block + Peru BVAR fan h=0..7 + scenario payload
-    "report":   True,    # 4. report.md: the run log, quoting the published numbers
+    "cycle":    True,    # 4. UC-SV trend and cycle: output gap, potential growth
+    "report":   True,    # 5. report.md: the run log, quoting the published numbers
 }
 
 # --- which targets run (must exist in targets.REGISTRY) ----------------------
@@ -50,8 +51,8 @@ N_JOBS = 8
 
 # --- housekeeping -------------------------------------------------------------
 UPDATE_LATEST_SYMLINK = True   # output/runs/latest -> newest run
-# The products are the website edition (products/site_export.py, run by
-# products/publish_site.py) and its archive (output/editions/); a run itself is
+# The product is the website edition (publish/site_export.py, run by
+# publish/publish_site.py) and its archive (output/editions/); a run itself is
 # never copied elsewhere.
 
 # --- availability preflight overrides (documented waivers only) --------------

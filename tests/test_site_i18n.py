@@ -1,6 +1,6 @@
 """The website export is bilingual (English, Spanish) and must stay in step.
 
-products/site_export.py keeps every generated display string in per-language packs
+publish/site_export.py keeps every generated display string in per-language packs
 (TEXT, MODEL_INFO, DISPLAY, SHORT, TAG, MONTHS). A key present in one
 language and missing in the other would publish English inside the Spanish page (or
 crash the export on the 8th or the 22nd), so the packs must match key for key and
@@ -21,7 +21,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from products import site_export as se
+from publish import site_export as se
 
 LANGS = se.LANGS
 SITE = Path(os.environ.get("NOWCAST_SITE",
@@ -220,7 +220,7 @@ def test_spanish_bulletin_is_a_translation_by_filename():
 def test_publication_cycle_guard_ignores_spanish_bulletins(tmp_path):
     """publish_site.published_since parses each bulletin stem as an ISO date: a Spanish
     file (stem 2026-12-08.es) must neither break it nor count as a second bulletin."""
-    from products.publish_site import published_since
+    from publish.publish_site import published_since
 
     b = tmp_path / "content" / "nowcast" / "bulletins"
     b.mkdir(parents=True)
@@ -293,7 +293,7 @@ def test_hugo_i18n_files_match_key_for_key():
 
 
 def test_every_release_unit_has_a_label_and_a_strip_stack():
-    from targets import peru_gdp as tgt
+    from data.targets import peru_gdp as tgt
 
     for lang in se.LANGS:
         assert {u for u, _ in tgt.NEWS_UNITS.values()} <= set(se.UNIT[lang]), lang

@@ -1,14 +1,19 @@
-"""Stage 4: the run log, ``report.md``, quoting exactly what the website publishes.
+"""Stage 5: the run log, ``report.md``, quoting exactly what the website publishes.
 
-The product is the website edition (``products/site_export.py``); this file is
+The product is the website edition (``publish/site_export.py``); this file is
 the run's own record of it, so its Peru numbers follow the site's rules:
 
 * the nowcast is the official artifact's value, with the shortest bands of its
   anchored two-piece normal at 30/60/90 (``peru_nowcast_official.csv``);
+* GDP growth this year and next, with the bands of the fan's draws summed into
+  the calendar year (``forecast.annual``);
 * the forecast path is that nowcast at h=0 and the BVAR fan's quantiles from h=1
-  (``peru_gdp_var_fan.csv``), the rows of the site's forecast table and CSV.
+  (``peru_gdp_var_fan.csv``), the rows of the site's forecast table and CSV;
+* the output gap and potential growth of the nowcast quarter, with their 60%
+  bands (``cycle/peru_output_gap.json``).
 
-Everything else is operational: the satellite, the data news, the stage log.
+Those are the site's four headline numbers. Everything else is operational: the
+satellite, the data news, the stage log.
 """
 
 from __future__ import annotations
@@ -18,7 +23,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-LEVELS = (0.30, 0.60, 0.90)        # the site's bands (products/site_export.py:LEVELS)
+LEVELS = (0.30, 0.60, 0.90)        # the site's bands (publish/site_export.py:LEVELS)
 PCT = [int(round(100 * x)) for x in LEVELS]
 
 
@@ -68,6 +73,19 @@ def peru_section(root: Path) -> list[str]:
            f"_{off['adaptive_name']} (equal weights: {members}); information index "
            f"{off['information_index']:.2f}; GDP publishes about "
            f"{pub:%d %b %Y}._", ""]
+    years = []
+    try:
+        from forecast.annual import from_run as annual_from_run
+
+        years = annual_from_run(root)
+    except Exception as exc:                                  # explanatory only
+        out += [f"GDP growth by year: not computed ({type(exc).__name__}: {exc}).", ""]
+    for an in years:
+        b = an.get("band") or {}
+        band = f", 60% [{b['lo60']:.2f}, {b['hi60']:.2f}]" if "lo60" in b else ""
+        out.append(f"GDP growth {an['year']}: **{an['value']:.2f}%**{band}  ")
+    if years:
+        out.append("")
     path = published_path(root)
     if path is None:
         out += ["**No BVAR fan in this run: the edition check will stop the publication.**", ""]
@@ -85,6 +103,25 @@ def peru_section(root: Path) -> list[str]:
             out += [f"Accuracy, last 10 years excluding 2020-2021 (pseudo real time): "
                     f"{name} RMSE {s.loc[name, 'rel_RW']:.2f} of the random walk's.", ""]
     return out
+
+
+def cycle_section(root: Path) -> list[str]:
+    f = Path(root) / "cycle" / "peru_output_gap.json"
+    if not f.exists():
+        return ["## Output gap and potential growth", "",
+                "**Not produced in this run: the edition check will stop the publication.**", ""]
+    import json
+
+    d = json.loads(f.read_text())
+    n, lv = d["nowcast"], int((d.get("bands") or [60])[0])
+
+    def b(x):
+        return f"{x['median']:+.2f}, {lv}% [{x[f'lo{lv}']:+.2f}, {x[f'hi{lv}']:+.2f}]"
+
+    return ["## Output gap and potential growth (UC-SV, % of potential GDP; YoY %)", "",
+            f"{n['quarter']}: output gap {b(n['gap'])}; potential growth "
+            f"{b(n['potential_yoy'])}; potential growth, two-year average "
+            f"{b(n['potential_2y'])}.", ""]
 
 
 def china_section(root: Path) -> list[str]:
@@ -110,7 +147,8 @@ def disclosure() -> str:
 def run(store, params, whatsnew: str, lines: list[str], timings: dict) -> None:
     root = Path(store.root)
     run_id = getattr(store, "run_id", root.name)
-    md = [f"# NowForecasting run {run_id}", ""] + peru_section(root) + china_section(root) + \
+    md = [f"# NowForecasting run {run_id}", ""] + peru_section(root) + cycle_section(root) + \
+         china_section(root) + \
          ["## Disclosure", "", disclosure(), "",
           "## Stage log", ""] + lines + \
          ["", "## What's new in the data", "", whatsnew or "-", "", "## Timings", ""] + \

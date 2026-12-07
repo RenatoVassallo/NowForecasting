@@ -1,6 +1,6 @@
 {
  "schema_version": "0.2.0",
- "scope": "Every active series in sources/catalog.csv plus the hand-curated production-critical set. Static economic metadata only; refresh outcomes live in the append-only event log (output/data_quality/refresh_events.jsonl).",
+ "scope": "Every active series in data/sources/catalog.csv plus the hand-curated production-critical set. Static economic metadata only; refresh outcomes live in the append-only event log (output/data_quality/refresh_events.jsonl).",
  "status_definitions": {
   "not_yet_released": "The cache contains every observation expected by the as-of date, while a later reference period is complete but its scheduled release date has not arrived.",
   "source_unavailable": "The source endpoint or upstream publication is unavailable at the latest attempted refresh.",
@@ -25,7 +25,7 @@
    "start_date": "1995-03-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "assumed scalar lag in targets/peru_gdp.py"
+    "source": "assumed scalar lag in data/targets/peru_gdp.py"
    },
    "publication_lag_days": 51,
    "revision_policy": "Revisable national accounts; the production panel currently stores a latest-revised snapshot",
@@ -33,7 +33,7 @@
    "vintage_availability": "Run snapshots exist, but historical source vintages are not used by the backtest",
    "expected_update_frequency": "quarterly",
    "current_availability_status": null,
-   "ingestion_script": "targets/peru_gdp.py:refresh and legacy core/preprocess.py build",
+   "ingestion_script": "data/targets/peru_gdp.py:refresh and legacy core/preprocess.py build",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru conditional BVAR",
@@ -77,7 +77,7 @@
    "start_date": "1995-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "assumed scalar lag in targets/peru_gdp.py"
+    "source": "assumed scalar lag in data/targets/peru_gdp.py"
    },
    "publication_lag_days": 51,
    "revision_policy": "Revisable; latest-revised cache used in historical backtests",
@@ -85,7 +85,7 @@
    "vintage_availability": "Run snapshots only for the production modeling panel",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "targets/peru_gdp.py and legacy core/preprocess.py build",
+   "ingestion_script": "data/targets/peru_gdp.py and legacy core/preprocess.py build",
    "downstream_models": [
     "Bridge(leaders)",
     "P-MIDAS(leaders)",
@@ -327,7 +327,7 @@
    "start_date": "1997-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv; forecast/common.py currently uses a different lag"
+    "source": "data/sources/catalog.csv; forecast/common.py currently uses a different lag"
    },
    "publication_lag_days": 40,
    "revision_policy": "Official index is revisable; the production model uses a latest-revised cache",
@@ -375,7 +375,7 @@
    "start_date": "1996-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
+    "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: data/targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
    },
    "publication_lag_days": 40,
    "revision_policy": "Official index is revisable; the production model uses a latest-revised cache",
@@ -383,7 +383,7 @@
    "vintage_availability": "Run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "targets/peru_gdp.py:nsa_level_block",
+   "ingestion_script": "data/targets/peru_gdp.py:nsa_level_block",
    "downstream_models": [
     "BVAR (monthly) (scoreboard-only challenger)"
    ],
@@ -429,7 +429,7 @@
    "vintage_availability": "Current revised history only; run snapshots accumulate prospectively",
    "expected_update_frequency": "quarterly",
    "current_availability_status": null,
-   "ingestion_script": "sources/us.py and targets/usa.py",
+   "ingestion_script": "data/sources/us.py and data/targets/usa.py",
    "downstream_models": [
     "United States SPF-WEO block",
     "Peru conditional BVAR",
@@ -479,7 +479,7 @@
    "vintage_availability": "Current revised history only",
    "expected_update_frequency": "quarterly",
    "current_availability_status": null,
-   "ingestion_script": "sources/us.py and targets/usa.py",
+   "ingestion_script": "data/sources/us.py and data/targets/usa.py",
    "downstream_models": [
     "SPF path conversion in the United States block",
     "Peru conditional BVAR"
@@ -529,7 +529,7 @@
    "vintage_availability": "Current FRED observation only in this pipeline; run snapshots can accumulate vintages prospectively",
    "expected_update_frequency": "several times per month",
    "current_availability_status": null,
-   "ingestion_script": "sources/us.py",
+   "ingestion_script": "data/sources/us.py",
    "downstream_models": [
     "Report only; not used in the United States central path"
    ],
@@ -570,7 +570,7 @@
    "start_date": "1968-10-01",
    "release_calendar": {
     "rule": "period_start_plus_lag",
-    "source": "survey-quarter approximation in targets/usa.py"
+    "source": "survey-quarter approximation in data/targets/usa.py"
    },
    "publication_lag_days": 45,
    "revision_policy": "Each survey row is a historical forecast vintage; occasional source corrections are possible",
@@ -578,7 +578,7 @@
    "vintage_availability": "Full historical survey rows",
    "expected_update_frequency": "quarterly",
    "current_availability_status": null,
-   "ingestion_script": "sources/us.py:fetch_spf",
+   "ingestion_script": "data/sources/us.py:fetch_spf",
    "downstream_models": [
     "United States SPF-WEO block",
     "Peru conditional BVAR"
@@ -619,7 +619,7 @@
    "start_date": "1968-10-01",
    "release_calendar": {
     "rule": "period_start_plus_lag",
-    "source": "survey-quarter approximation in targets/usa.py"
+    "source": "survey-quarter approximation in data/targets/usa.py"
    },
    "publication_lag_days": 45,
    "revision_policy": "Each survey row is a historical forecast vintage",
@@ -627,7 +627,7 @@
    "vintage_availability": "Full historical survey rows",
    "expected_update_frequency": "quarterly",
    "current_availability_status": null,
-   "ingestion_script": "sources/us.py:fetch_spf",
+   "ingestion_script": "data/sources/us.py:fetch_spf",
    "downstream_models": [
     "United States SPF-WEO block",
     "Peru conditional BVAR"
@@ -668,7 +668,7 @@
    "start_date": "1968-10-01",
    "release_calendar": {
     "rule": "period_start_plus_lag",
-    "source": "survey-quarter approximation in targets/usa.py"
+    "source": "survey-quarter approximation in data/targets/usa.py"
    },
    "publication_lag_days": 45,
    "revision_policy": "Each survey row is a historical forecast vintage",
@@ -676,7 +676,7 @@
    "vintage_availability": "Full historical survey rows",
    "expected_update_frequency": "quarterly",
    "current_availability_status": null,
-   "ingestion_script": "sources/us.py:fetch_spf",
+   "ingestion_script": "data/sources/us.py:fetch_spf",
    "downstream_models": [
     "United States SPF-WEO block",
     "Peru conditional BVAR"
@@ -717,7 +717,7 @@
    "start_date": "1968-10-01",
    "release_calendar": {
     "rule": "period_start_plus_lag",
-    "source": "survey-quarter approximation in targets/usa.py"
+    "source": "survey-quarter approximation in data/targets/usa.py"
    },
    "publication_lag_days": 45,
    "revision_policy": "Each survey row is a historical forecast vintage",
@@ -725,7 +725,7 @@
    "vintage_availability": "Full historical survey rows",
    "expected_update_frequency": "quarterly",
    "current_availability_status": null,
-   "ingestion_script": "sources/us.py:fetch_spf",
+   "ingestion_script": "data/sources/us.py:fetch_spf",
    "downstream_models": [
     "United States SPF-WEO block",
     "Peru conditional BVAR"
@@ -766,7 +766,7 @@
    "start_date": "1969-10-01",
    "release_calendar": {
     "rule": "period_start_plus_lag",
-    "source": "survey-quarter approximation in targets/usa.py"
+    "source": "survey-quarter approximation in data/targets/usa.py"
    },
    "publication_lag_days": 45,
    "revision_policy": "Each survey row is a historical forecast vintage",
@@ -774,7 +774,7 @@
    "vintage_availability": "Full historical survey rows",
    "expected_update_frequency": "quarterly",
    "current_availability_status": null,
-   "ingestion_script": "sources/us.py:fetch_spf",
+   "ingestion_script": "data/sources/us.py:fetch_spf",
    "downstream_models": [
     "United States SPF-WEO block",
     "Peru conditional BVAR"
@@ -824,7 +824,7 @@
    "vintage_availability": "Historical WEO rounds from DBnomics plus current IMF SDMX round",
    "expected_update_frequency": "semiannual",
    "current_availability_status": null,
-   "ingestion_script": "sources/imf.py",
+   "ingestion_script": "data/sources/imf.py",
    "downstream_models": [
     "United States SPF-WEO block",
     "Peru conditional BVAR"
@@ -869,7 +869,7 @@
    "start_date": "1993-03-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "assumed scalar lag in targets/china.py"
+    "source": "assumed scalar lag in data/targets/china.py"
    },
    "publication_lag_days": 18,
    "revision_policy": "NBS may revise history; current snapshots overwrite prior values",
@@ -877,7 +877,7 @@
    "vintage_availability": "Current snapshot plus prospective run snapshots; no full NBS vintage database",
    "expected_update_frequency": "quarterly",
    "current_availability_status": null,
-   "ingestion_script": "sources/nbs.py and targets/china.py",
+   "ingestion_script": "data/sources/nbs.py and data/targets/china.py",
    "downstream_models": [
     "China nowcast ladder",
     "China forecast profile",
@@ -920,7 +920,7 @@
    "start_date": "1978-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "assumed scalar lag in targets/china.py"
+    "source": "assumed scalar lag in data/targets/china.py"
    },
    "publication_lag_days": 15,
    "revision_policy": "Current NBS snapshot; fresh values overwrite prior cells",
@@ -928,7 +928,7 @@
    "vintage_availability": "No source-vintage archive used in model evaluation",
    "expected_update_frequency": "monthly except the combined January-February release",
    "current_availability_status": null,
-   "ingestion_script": "sources/nbs.py and targets/china.py",
+   "ingestion_script": "data/sources/nbs.py and data/targets/china.py",
    "downstream_models": [
     "China Bridge(activity)",
     "China P-MIDAS(leaders)",
@@ -975,7 +975,7 @@
    "start_date": "1978-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "assumed scalar lag in targets/china.py"
+    "source": "assumed scalar lag in data/targets/china.py"
    },
    "publication_lag_days": 15,
    "revision_policy": "Current NBS snapshot; fresh values overwrite prior cells",
@@ -983,7 +983,7 @@
    "vintage_availability": "No historical source vintages",
    "expected_update_frequency": "monthly except the combined January-February release",
    "current_availability_status": null,
-   "ingestion_script": "sources/nbs.py and targets/china.py",
+   "ingestion_script": "data/sources/nbs.py and data/targets/china.py",
    "downstream_models": [
     "China Bridge(activity)"
    ],
@@ -1023,7 +1023,7 @@
    "start_date": "1978-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "assumed scalar lag in targets/china.py"
+    "source": "assumed scalar lag in data/targets/china.py"
    },
    "publication_lag_days": 15,
    "revision_policy": "Current NBS snapshot",
@@ -1031,7 +1031,7 @@
    "vintage_availability": "No historical source vintages",
    "expected_update_frequency": "monthly except the combined January-February release",
    "current_availability_status": null,
-   "ingestion_script": "sources/nbs.py and targets/china.py",
+   "ingestion_script": "data/sources/nbs.py and data/targets/china.py",
    "downstream_models": [
     "China Bridge(activity)"
    ],
@@ -1047,7 +1047,7 @@
    },
    "last_successful_refresh": null,
    "known_issues": [
-    "Publication delay is absent from sources/catalog.csv and duplicated in target code"
+    "Publication delay is absent from data/sources/catalog.csv and duplicated in target code"
    ],
    "monitor": {
     "type": "target_panel",
@@ -1079,7 +1079,7 @@
    "vintage_availability": "No historical source vintages",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/nbs.py and targets/china.py",
+   "ingestion_script": "data/sources/nbs.py and data/targets/china.py",
    "downstream_models": [
     "China P-MIDAS(leaders)",
     "China BVAR(3v)",
@@ -1122,7 +1122,7 @@
    "start_date": "1978-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "assumed scalar lag in targets/china.py"
+    "source": "assumed scalar lag in data/targets/china.py"
    },
    "publication_lag_days": 15,
    "revision_policy": "Current NBS snapshot",
@@ -1130,7 +1130,7 @@
    "vintage_availability": "No historical source vintages",
    "expected_update_frequency": "monthly except the combined January-February release",
    "current_availability_status": null,
-   "ingestion_script": "sources/nbs.py and targets/china.py",
+   "ingestion_script": "data/sources/nbs.py and data/targets/china.py",
    "downstream_models": [
     "China P-MIDAS(leaders)"
    ],
@@ -1179,7 +1179,7 @@
    "vintage_availability": "Historical WEO rounds plus current live round",
    "expected_update_frequency": "semiannual",
    "current_availability_status": null,
-   "ingestion_script": "sources/imf.py",
+   "ingestion_script": "data/sources/imf.py",
    "downstream_models": [
     "China quarterly forecast blend",
     "Peru China-to-IP conditioning path"
@@ -1224,7 +1224,7 @@
    "start_date": "1993-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "assumed commodity delay in targets/commodities.py"
+    "source": "assumed commodity delay in data/targets/commodities.py"
    },
    "publication_lag_days": 15,
    "revision_policy": "Monthly source may be revised; current cache overwrites prior history",
@@ -1232,7 +1232,7 @@
    "vintage_availability": "Current monthly cache plus prospective run snapshots",
    "expected_update_frequency": "monthly, with BCRP daily flash values",
    "current_availability_status": null,
-   "ingestion_script": "sources/commodities.py",
+   "ingestion_script": "data/sources/commodities.py",
    "downstream_models": [
     "Terms-of-trade monthly BVAR"
    ],
@@ -1272,7 +1272,7 @@
    "start_date": "1993-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "assumed commodity delay in targets/commodities.py"
+    "source": "assumed commodity delay in data/targets/commodities.py"
    },
    "publication_lag_days": 15,
    "revision_policy": "Monthly source may be revised",
@@ -1280,7 +1280,7 @@
    "vintage_availability": "Current monthly cache plus prospective run snapshots",
    "expected_update_frequency": "monthly, with BCRP daily flash values",
    "current_availability_status": null,
-   "ingestion_script": "sources/commodities.py",
+   "ingestion_script": "data/sources/commodities.py",
    "downstream_models": [
     "Terms-of-trade monthly BVAR"
    ],
@@ -1320,7 +1320,7 @@
    "start_date": "1920-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "assumed scalar lag in targets/usa.py"
+    "source": "assumed scalar lag in data/targets/usa.py"
    },
    "publication_lag_days": 15,
    "revision_policy": "Revisable; current FRED history",
@@ -1328,7 +1328,7 @@
    "vintage_availability": "No ALFRED vintages in the current pipeline",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/us.py and targets/usa.py",
+   "ingestion_script": "data/sources/us.py and data/targets/usa.py",
    "downstream_models": [
     "Terms-of-trade monthly BVAR"
    ],
@@ -1368,7 +1368,7 @@
    "start_date": "1994-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
+    "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: data/targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
    },
    "publication_lag_days": 15,
    "revision_policy": "Revisable; current FRED history",
@@ -1376,7 +1376,7 @@
    "vintage_availability": "No ALFRED vintages in the current pipeline",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "targets/peru_gdp.py:nsa_level_block",
+   "ingestion_script": "data/targets/peru_gdp.py:nsa_level_block",
    "downstream_models": [
     "DFM (m/m) (scoreboard-only challenger)",
     "BVAR (monthly) (scoreboard-only challenger)"
@@ -1415,7 +1415,7 @@
    "start_date": "1990-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "assumed scalar lag in targets/commodities.py"
+    "source": "assumed scalar lag in data/targets/commodities.py"
    },
    "publication_lag_days": 1,
    "revision_policy": "Daily observations are aggregated by FRED; minor revisions possible",
@@ -1423,7 +1423,7 @@
    "vintage_availability": "Current history only",
    "expected_update_frequency": "daily source, monthly model input",
    "current_availability_status": null,
-   "ingestion_script": "sources/us.py",
+   "ingestion_script": "data/sources/us.py",
    "downstream_models": [
     "Terms-of-trade monthly BVAR"
    ],
@@ -1463,7 +1463,7 @@
    "start_date": "1997-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "assumed scalar lag in targets/commodities.py"
+    "source": "assumed scalar lag in data/targets/commodities.py"
    },
    "publication_lag_days": 40,
    "revision_policy": "Official index is revisable; current cache overwrites prior history",
@@ -1471,7 +1471,7 @@
    "vintage_availability": "Current cache plus prospective run snapshots",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/commodities.py and targets/commodities.py",
+   "ingestion_script": "data/sources/commodities.py and data/targets/commodities.py",
    "downstream_models": [
     "Terms-of-trade monthly BVAR",
     "Peru conditional BVAR through the satellite path"
@@ -1513,7 +1513,7 @@
    "start_date": "1997-03-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "assumed scalar lag in targets/commodities.py"
+    "source": "assumed scalar lag in data/targets/commodities.py"
    },
    "publication_lag_days": 40,
    "revision_policy": "Derived from the latest official monthly index",
@@ -1521,7 +1521,7 @@
    "vintage_availability": "No historical source vintages",
    "expected_update_frequency": "quarterly after all three monthly values are available",
    "current_availability_status": null,
-   "ingestion_script": "targets/commodities.py",
+   "ingestion_script": "data/targets/commodities.py",
    "downstream_models": [
     "Terms-of-trade block base quarter and evaluation target"
    ],
@@ -1561,7 +1561,7 @@
    "start_date": "1994-02-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 40,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -1569,7 +1569,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -1605,7 +1605,7 @@
    "start_date": "1995-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 22,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -1613,7 +1613,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -1649,7 +1649,7 @@
    "start_date": "1995-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 22,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -1657,7 +1657,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -1693,7 +1693,7 @@
    "start_date": "1997-08-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 51,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -1701,7 +1701,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -1737,7 +1737,7 @@
    "start_date": "2006-08-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 3,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -1745,7 +1745,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -1781,7 +1781,7 @@
    "start_date": "2006-08-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 3,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -1789,7 +1789,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -1825,7 +1825,7 @@
    "start_date": "1994-02-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 10,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -1833,7 +1833,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -1869,7 +1869,7 @@
    "start_date": "2008-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 7,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -1877,7 +1877,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel",
@@ -1917,7 +1917,7 @@
    "start_date": "2008-06-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 7,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -1925,7 +1925,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -1963,7 +1963,7 @@
    "start_date": "2012-02-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 40,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -1971,7 +1971,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -2009,7 +2009,7 @@
    "start_date": "2004-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 7,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -2017,7 +2017,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel",
@@ -2058,7 +2058,7 @@
    "start_date": "2006-12-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 7,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -2066,7 +2066,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -2104,7 +2104,7 @@
    "start_date": "2009-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 7,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -2112,7 +2112,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -2150,7 +2150,7 @@
    "start_date": "2012-02-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 40,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -2158,7 +2158,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -2196,7 +2196,7 @@
    "start_date": "2004-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 7,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -2204,7 +2204,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel",
@@ -2245,7 +2245,7 @@
    "start_date": "2007-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 17,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -2253,7 +2253,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -2289,7 +2289,7 @@
    "start_date": "2006-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
+    "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: data/targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
    },
    "publication_lag_days": 17,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -2297,7 +2297,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "targets/peru_gdp.py:nsa_level_block",
+   "ingestion_script": "data/targets/peru_gdp.py:nsa_level_block",
    "downstream_models": [
     "DFM (m/m) (scoreboard-only challenger)"
    ],
@@ -2335,7 +2335,7 @@
    "start_date": "2007-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 17,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -2343,7 +2343,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -2379,7 +2379,7 @@
    "start_date": "2007-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 17,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -2387,7 +2387,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -2423,7 +2423,7 @@
    "start_date": "2012-02-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 40,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -2431,7 +2431,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -2467,7 +2467,7 @@
    "start_date": "2012-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
+    "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: data/targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
    },
    "publication_lag_days": 40,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -2475,7 +2475,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "targets/peru_gdp.py:nsa_level_block",
+   "ingestion_script": "data/targets/peru_gdp.py:nsa_level_block",
    "downstream_models": [
     "DFM (m/m) (scoreboard-only challenger)"
    ],
@@ -2513,7 +2513,7 @@
    "start_date": "2012-02-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 40,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -2521,7 +2521,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -2557,7 +2557,7 @@
    "start_date": "2012-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
+    "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: data/targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
    },
    "publication_lag_days": 40,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -2565,7 +2565,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "targets/peru_gdp.py:nsa_level_block",
+   "ingestion_script": "data/targets/peru_gdp.py:nsa_level_block",
    "downstream_models": [
     "DFM (m/m) (scoreboard-only challenger)"
    ],
@@ -2603,7 +2603,7 @@
    "start_date": "2012-02-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 40,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -2611,7 +2611,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -2647,7 +2647,7 @@
    "start_date": "2012-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
+    "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: data/targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
    },
    "publication_lag_days": 40,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -2655,7 +2655,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "targets/peru_gdp.py:nsa_level_block",
+   "ingestion_script": "data/targets/peru_gdp.py:nsa_level_block",
    "downstream_models": [
     "DFM (m/m) (scoreboard-only challenger)"
    ],
@@ -2693,7 +2693,7 @@
    "start_date": "1995-10-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 10,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -2701,7 +2701,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -2737,7 +2737,7 @@
    "start_date": "1994-02-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 3,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -2745,7 +2745,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -2781,7 +2781,7 @@
    "start_date": "1996-02-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 40,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -2789,7 +2789,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -2825,7 +2825,7 @@
    "start_date": "1996-02-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 40,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -2833,7 +2833,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -2869,7 +2869,7 @@
    "start_date": "1995-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 22,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -2877,7 +2877,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -2913,7 +2913,7 @@
    "start_date": "1995-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 22,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -2921,7 +2921,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -2957,7 +2957,7 @@
    "start_date": "2000-02-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 3,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -2965,7 +2965,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -3001,7 +3001,7 @@
    "start_date": "2000-02-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 3,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -3009,7 +3009,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -3045,7 +3045,7 @@
    "start_date": "2000-02-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 3,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -3053,7 +3053,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -3089,7 +3089,7 @@
    "start_date": "1994-02-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 51,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -3097,7 +3097,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -3133,7 +3133,7 @@
    "start_date": "2004-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 51,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -3141,7 +3141,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -3177,7 +3177,7 @@
    "start_date": "2008-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 51,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -3185,7 +3185,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -3221,7 +3221,7 @@
    "start_date": "2004-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 51,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -3229,7 +3229,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -3265,7 +3265,7 @@
    "start_date": "2000-02-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 51,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -3273,7 +3273,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -3309,7 +3309,7 @@
    "start_date": "1994-02-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 51,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -3317,7 +3317,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -3353,7 +3353,7 @@
    "start_date": "2003-02-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 51,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -3361,7 +3361,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -3397,7 +3397,7 @@
    "start_date": "2000-02-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 51,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -3405,7 +3405,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -3441,7 +3441,7 @@
    "start_date": "1994-02-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 51,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -3449,7 +3449,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -3485,7 +3485,7 @@
    "start_date": "1994-02-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 51,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -3493,7 +3493,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -3529,7 +3529,7 @@
    "start_date": "1994-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "same assumed scalar lag as monthly GDP (targets/peru_gdp.py TARGET_DELAY_DAYS)"
+    "source": "same assumed scalar lag as monthly GDP (data/targets/peru_gdp.py TARGET_DELAY_DAYS)"
    },
    "publication_lag_days": 51,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -3537,7 +3537,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "legacy Peru spec3 preprocess; targets/peru_gdp.py:sector_level_block",
+   "ingestion_script": "legacy Peru spec3 preprocess; data/targets/peru_gdp.py:sector_level_block",
    "downstream_models": [
     "Bridge (INEI flash, sectoral) (scoreboard-only challenger)"
    ],
@@ -3578,7 +3578,7 @@
    "start_date": "2008-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 51,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -3586,7 +3586,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -3622,7 +3622,7 @@
    "start_date": "1994-02-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 51,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -3630,7 +3630,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -3666,7 +3666,7 @@
    "start_date": "1994-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "same assumed scalar lag as monthly GDP (targets/peru_gdp.py TARGET_DELAY_DAYS)"
+    "source": "same assumed scalar lag as monthly GDP (data/targets/peru_gdp.py TARGET_DELAY_DAYS)"
    },
    "publication_lag_days": 51,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -3674,7 +3674,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "legacy Peru spec3 preprocess; targets/peru_gdp.py:sector_level_block",
+   "ingestion_script": "legacy Peru spec3 preprocess; data/targets/peru_gdp.py:sector_level_block",
    "downstream_models": [
     "Bridge (INEI flash, sectoral) (scoreboard-only challenger)"
    ],
@@ -3715,7 +3715,7 @@
    "start_date": "2002-05-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 40,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -3723,7 +3723,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -3761,7 +3761,7 @@
    "start_date": "2002-11-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 40,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -3769,7 +3769,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -3807,7 +3807,7 @@
    "start_date": "2002-05-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 40,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -3815,7 +3815,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -3853,7 +3853,7 @@
    "start_date": "1995-02-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 10,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -3861,7 +3861,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -3897,7 +3897,7 @@
    "start_date": "2003-09-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 0,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -3905,7 +3905,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -3943,7 +3943,7 @@
    "start_date": "2001-05-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 40,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -3951,7 +3951,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -3987,7 +3987,7 @@
    "start_date": null,
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 51,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -3995,7 +3995,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "quarterly",
    "current_availability_status": null,
-   "ingestion_script": "sources/bcrp.py",
+   "ingestion_script": "data/sources/bcrp.py",
    "downstream_models": [
     "catalog only"
    ],
@@ -4026,7 +4026,7 @@
    "start_date": "1994-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 1,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -4034,7 +4034,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/fred.py",
+   "ingestion_script": "data/sources/fred.py",
    "downstream_models": [
     "Peru nowcast ladder",
     "Peru research panel"
@@ -4048,7 +4048,7 @@
    },
    "last_successful_refresh": null,
    "known_issues": [
-    "ALIAS: same upstream series as 'us_fedfunds' (US block, targets/usa.py); two monitored columns, one FRED source"
+    "ALIAS: same upstream series as 'us_fedfunds' (US block, data/targets/usa.py); two monitored columns, one FRED source"
    ],
    "monitor": {
     "type": "target_panel",
@@ -4080,7 +4080,7 @@
    "vintage_availability": "per-bulletin vintage lake under input/inei/vintages (2003 onward, sparse before 2024)",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/inei.py; targets/peru_gdp.py:inei_flash_block",
+   "ingestion_script": "data/sources/inei.py; data/targets/peru_gdp.py:inei_flash_block",
    "downstream_models": [
     "Bridge (INEI flash, sectoral) (scoreboard-only challenger)"
    ],
@@ -4122,7 +4122,7 @@
    "start_date": "2005-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
+    "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: data/targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
    },
    "publication_lag_days": 32,
    "revision_policy": "Revisable flash; the panel uses the cross-vintage consensus of the per-bulletin vintage lake",
@@ -4130,7 +4130,7 @@
    "vintage_availability": "per-bulletin vintage lake under input/inei/vintages (2003 onward, sparse before 2024)",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "targets/peru_gdp.py:inei_nsa_level_block",
+   "ingestion_script": "data/targets/peru_gdp.py:inei_nsa_level_block",
    "downstream_models": [
     "DFM (m/m) (scoreboard-only challenger)",
     "BVAR (monthly) (scoreboard-only challenger)"
@@ -4169,7 +4169,7 @@
    "start_date": null,
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 31,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -4177,7 +4177,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/inei.py",
+   "ingestion_script": "data/sources/inei.py",
    "downstream_models": [
     "catalog only"
    ],
@@ -4208,7 +4208,7 @@
    "start_date": null,
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 31,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -4216,7 +4216,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/inei.py",
+   "ingestion_script": "data/sources/inei.py",
    "downstream_models": [
     "catalog only"
    ],
@@ -4247,7 +4247,7 @@
    "start_date": null,
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 31,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -4255,7 +4255,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/inei.py",
+   "ingestion_script": "data/sources/inei.py",
    "downstream_models": [
     "catalog only"
    ],
@@ -4286,7 +4286,7 @@
    "start_date": null,
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 31,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -4294,7 +4294,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/inei.py",
+   "ingestion_script": "data/sources/inei.py",
    "downstream_models": [
     "catalog only"
    ],
@@ -4325,7 +4325,7 @@
    "start_date": null,
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 31,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -4333,7 +4333,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/inei.py",
+   "ingestion_script": "data/sources/inei.py",
    "downstream_models": [
     "catalog only"
    ],
@@ -4364,7 +4364,7 @@
    "start_date": null,
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 31,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -4372,7 +4372,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/inei.py",
+   "ingestion_script": "data/sources/inei.py",
    "downstream_models": [
     "catalog only"
    ],
@@ -4411,7 +4411,7 @@
    "vintage_availability": "per-bulletin vintage lake under input/inei/vintages (2003 onward, sparse before 2024)",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/inei.py; targets/peru_gdp.py:inei_flash_block",
+   "ingestion_script": "data/sources/inei.py; data/targets/peru_gdp.py:inei_flash_block",
    "downstream_models": [
     "Bridge (INEI flash, sectoral) (scoreboard-only challenger)"
    ],
@@ -4453,7 +4453,7 @@
    "start_date": "2001-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
+    "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: data/targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
    },
    "publication_lag_days": 32,
    "revision_policy": "Revisable flash; the panel uses the cross-vintage consensus of the per-bulletin vintage lake",
@@ -4461,7 +4461,7 @@
    "vintage_availability": "per-bulletin vintage lake under input/inei/vintages (2003 onward, sparse before 2024)",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "targets/peru_gdp.py:inei_nsa_level_block",
+   "ingestion_script": "data/targets/peru_gdp.py:inei_nsa_level_block",
    "downstream_models": [
     "DFM (m/m) (scoreboard-only challenger)",
     "BVAR (monthly) (scoreboard-only challenger)"
@@ -4500,7 +4500,7 @@
    "start_date": null,
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 31,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -4508,7 +4508,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/inei.py",
+   "ingestion_script": "data/sources/inei.py",
    "downstream_models": [
     "catalog only"
    ],
@@ -4539,7 +4539,7 @@
    "start_date": null,
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": null,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -4547,7 +4547,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "annual",
    "current_availability_status": null,
-   "ingestion_script": "sources/nbs.py",
+   "ingestion_script": "data/sources/nbs.py",
    "downstream_models": [
     "catalog only"
    ],
@@ -4580,7 +4580,7 @@
    "start_date": null,
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": null,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -4588,7 +4588,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/nbs.py",
+   "ingestion_script": "data/sources/nbs.py",
    "downstream_models": [
     "catalog only"
    ],
@@ -4621,7 +4621,7 @@
    "start_date": null,
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": null,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -4629,7 +4629,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/nbs.py",
+   "ingestion_script": "data/sources/nbs.py",
    "downstream_models": [
     "catalog only"
    ],
@@ -4662,7 +4662,7 @@
    "start_date": null,
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": null,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -4670,7 +4670,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/nbs.py",
+   "ingestion_script": "data/sources/nbs.py",
    "downstream_models": [
     "catalog only"
    ],
@@ -4703,7 +4703,7 @@
    "start_date": "2005-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 0,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -4711,7 +4711,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/nbs.py",
+   "ingestion_script": "data/sources/nbs.py",
    "downstream_models": [
     "China nowcast ladder",
     "China research panel"
@@ -4749,7 +4749,7 @@
    "start_date": "2007-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 0,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -4757,7 +4757,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/nbs.py",
+   "ingestion_script": "data/sources/nbs.py",
    "downstream_models": [
     "China nowcast ladder",
     "China research panel"
@@ -4795,7 +4795,7 @@
    "start_date": null,
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": null,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -4803,7 +4803,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/nbs.py",
+   "ingestion_script": "data/sources/nbs.py",
    "downstream_models": [
     "catalog only"
    ],
@@ -4836,7 +4836,7 @@
    "start_date": null,
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": null,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -4844,7 +4844,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/nbs.py",
+   "ingestion_script": "data/sources/nbs.py",
    "downstream_models": [
     "catalog only"
    ],
@@ -4877,7 +4877,7 @@
    "start_date": null,
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": null,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -4885,7 +4885,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/nbs.py",
+   "ingestion_script": "data/sources/nbs.py",
    "downstream_models": [
     "catalog only"
    ],
@@ -4918,7 +4918,7 @@
    "start_date": null,
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": null,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -4926,7 +4926,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/nbs.py",
+   "ingestion_script": "data/sources/nbs.py",
    "downstream_models": [
     "catalog only"
    ],
@@ -4959,7 +4959,7 @@
    "start_date": null,
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": null,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -4967,7 +4967,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/nbs.py",
+   "ingestion_script": "data/sources/nbs.py",
    "downstream_models": [
     "catalog only"
    ],
@@ -5000,7 +5000,7 @@
    "start_date": null,
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": null,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -5008,7 +5008,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/nbs.py",
+   "ingestion_script": "data/sources/nbs.py",
    "downstream_models": [
     "catalog only"
    ],
@@ -5041,7 +5041,7 @@
    "start_date": null,
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": null,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -5049,7 +5049,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/nbs.py",
+   "ingestion_script": "data/sources/nbs.py",
    "downstream_models": [
     "catalog only"
    ],
@@ -5082,7 +5082,7 @@
    "start_date": null,
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": null,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -5090,7 +5090,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/nbs.py",
+   "ingestion_script": "data/sources/nbs.py",
    "downstream_models": [
     "catalog only"
    ],
@@ -5123,7 +5123,7 @@
    "start_date": "2000-02-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 15,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -5131,7 +5131,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/nbs.py",
+   "ingestion_script": "data/sources/nbs.py",
    "downstream_models": [
     "China nowcast ladder",
     "China research panel"
@@ -5169,7 +5169,7 @@
    "start_date": null,
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": null,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -5177,7 +5177,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/nbs.py",
+   "ingestion_script": "data/sources/nbs.py",
    "downstream_models": [
     "catalog only"
    ],
@@ -5210,7 +5210,7 @@
    "start_date": null,
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": null,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -5218,7 +5218,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "quarterly",
    "current_availability_status": null,
-   "ingestion_script": "sources/nbs.py",
+   "ingestion_script": "data/sources/nbs.py",
    "downstream_models": [
     "catalog only"
    ],
@@ -5251,7 +5251,7 @@
    "start_date": null,
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": null,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -5259,7 +5259,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "quarterly",
    "current_availability_status": null,
-   "ingestion_script": "sources/nbs.py",
+   "ingestion_script": "data/sources/nbs.py",
    "downstream_models": [
     "catalog only"
    ],
@@ -5292,7 +5292,7 @@
    "start_date": null,
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": null,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -5300,7 +5300,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "quarterly",
    "current_availability_status": null,
-   "ingestion_script": "sources/nbs.py",
+   "ingestion_script": "data/sources/nbs.py",
    "downstream_models": [
     "catalog only"
    ],
@@ -5333,7 +5333,7 @@
    "start_date": null,
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": null,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -5341,7 +5341,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "quarterly",
    "current_availability_status": null,
-   "ingestion_script": "sources/nbs.py",
+   "ingestion_script": "data/sources/nbs.py",
    "downstream_models": [
     "catalog only"
    ],
@@ -5374,7 +5374,7 @@
    "start_date": null,
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": null,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -5382,7 +5382,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "quarterly",
    "current_availability_status": null,
-   "ingestion_script": "sources/nbs.py",
+   "ingestion_script": "data/sources/nbs.py",
    "downstream_models": [
     "catalog only"
    ],
@@ -5415,7 +5415,7 @@
    "start_date": "1948-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 7,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -5423,7 +5423,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/fred.py",
+   "ingestion_script": "data/sources/fred.py",
    "downstream_models": [
     "United States block",
     "US research panel"
@@ -5437,7 +5437,7 @@
    },
    "last_successful_refresh": null,
    "known_issues": [
-    "US external block (sources/us.py)"
+    "US external block (data/sources/us.py)"
    ],
    "monitor": {
     "type": "target_panel",
@@ -5461,7 +5461,7 @@
    "start_date": "1982-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 1,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -5469,7 +5469,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/fred.py",
+   "ingestion_script": "data/sources/fred.py",
    "downstream_models": [
     "United States block",
     "US research panel"
@@ -5483,7 +5483,7 @@
    },
    "last_successful_refresh": null,
    "known_issues": [
-    "US external block (sources/us.py)"
+    "US external block (data/sources/us.py)"
    ],
    "monitor": {
     "type": "target_panel",
@@ -5507,7 +5507,7 @@
    "start_date": "2006-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 1,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -5515,7 +5515,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/fred.py",
+   "ingestion_script": "data/sources/fred.py",
    "downstream_models": [
     "United States block",
     "US research panel"
@@ -5529,7 +5529,7 @@
    },
    "last_successful_refresh": null,
    "known_issues": [
-    "US external block (sources/us.py)"
+    "US external block (data/sources/us.py)"
    ],
    "monitor": {
     "type": "target_panel",
@@ -5553,7 +5553,7 @@
    "start_date": "1971-01-01",
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "sources/catalog.csv reconciled with target-module DELAYS"
+    "source": "data/sources/catalog.csv reconciled with target-module DELAYS"
    },
    "publication_lag_days": 7,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -5561,7 +5561,7 @@
    "vintage_availability": "run snapshots only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/fred.py",
+   "ingestion_script": "data/sources/fred.py",
    "downstream_models": [
     "United States block",
     "US research panel"
@@ -5575,7 +5575,7 @@
    },
    "last_successful_refresh": null,
    "known_issues": [
-    "US external block (sources/us.py)"
+    "US external block (data/sources/us.py)"
    ],
    "monitor": {
     "type": "target_panel",
@@ -5589,14 +5589,14 @@
   {
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "declared scalar lag in targets/usa.py"
+    "source": "declared scalar lag in data/targets/usa.py"
    },
    "revision_policy": "FRED current history; minor revisions possible",
    "seasonal_adjustment_status": "source-adjusted where applicable",
    "vintage_availability": "Current history only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/us.py",
+   "ingestion_script": "data/sources/us.py",
    "geographic_coverage": "United States",
    "validation_rules": {
     "unique_periods": true,
@@ -5638,14 +5638,14 @@
   {
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "declared scalar lag in targets/usa.py"
+    "source": "declared scalar lag in data/targets/usa.py"
    },
    "revision_policy": "FRED current history; minor revisions possible",
    "seasonal_adjustment_status": "source-adjusted where applicable",
    "vintage_availability": "Current history only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "sources/us.py",
+   "ingestion_script": "data/sources/us.py",
    "geographic_coverage": "United States",
    "validation_rules": {
     "unique_periods": true,
@@ -5692,7 +5692,7 @@
    "vintage_availability": "Current history only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "targets/peru_gdp.py (rebuild_panel via core.preprocess)",
+   "ingestion_script": "data/targets/peru_gdp.py (rebuild_panel via core.preprocess)",
    "geographic_coverage": "Peru",
    "validation_rules": {
     "unique_periods": true,
@@ -5734,14 +5734,14 @@
   {
    "release_calendar": {
     "rule": "period_end_plus_lag",
-    "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
+    "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: data/targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
    },
    "revision_policy": "FRED current history; minor revisions possible",
    "seasonal_adjustment_status": "NSA level; X13 run IN REAL TIME inside the challenger at every origin",
    "vintage_availability": "Current history only",
    "expected_update_frequency": "monthly",
    "current_availability_status": null,
-   "ingestion_script": "targets/peru_gdp.py:nsa_level_block",
+   "ingestion_script": "data/targets/peru_gdp.py:nsa_level_block",
    "geographic_coverage": "Peru",
    "validation_rules": {
     "unique_periods": true,

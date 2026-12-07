@@ -3,15 +3,15 @@
 Strategy, calendar and Page texts (in Spanish): `plan_difusion.md`, kept local and out of the repository.
 
 Drafts only: nothing here is posted automatically. Images live in the website repo,
-`static/images/brand/` (regenerate with `python -m products.brand --site <site>`).
+`static/images/brand/` (regenerate with `python -m publish.brand --site <site>`).
 
 ## Assets
 
 * Page logo or avatar: `nowforecasting_avatar_light.png` (or `_dark`), 400 x 400.
 * Cover of a LinkedIn Page: `nowforecasting_linkedin_page_cover.es.png` (`.png` in English), 4200 x 700:
   dark, with the wordmark, one hairline across the cover (blue up to now, red after) and the three
-  products under it (`python -m products.brand --site <site> --cover`). The Page logo is the symbol.
-* "Cómo leerlo" pieces, 1080 x 1350: `python -m products.brand --site <site> --explainer band` writes
+  products under it (`python -m publish.brand --site <site> --cover`). The Page logo is the symbol.
+* "Cómo leerlo" pieces, 1080 x 1350: `python -m publish.brand --site <site> --explainer band` writes
   `output/social/leer/01_banda/imagen.es.png` (and `imagen.en.png`); the post text sits beside it as
   `texto.es.txt`. A piece is dated by the data it shows, so it is made once, on request, and never by
   the routine run.
@@ -25,7 +25,7 @@ The cover keeps its content right of x = 480, clear of the profile photo.
 
 ## Routine (twice a month, after each bulletin)
 
-`products/site_export.py` writes one folder per bulletin, `output/social/<date>/`:
+`publish/site_export.py` writes one folder per bulletin, `output/social/<date>/`:
 `post.es.txt` and `post.en.txt` (built from the bulletin's own numbers), `card.es.png` and
 `card.en.png` (copies of the cards the site serves) and `run.txt`. Post the text with the
 card of the same language. The first line is the number and its band, the second the

@@ -22,7 +22,7 @@ def consumed_series() -> dict[str, set]:
     """Column names production consumes, by consumer, from the specs."""
     from pipeline.blocks import _china_model as cm
     from pipeline.config import metadata
-    from targets import peru_gdp
+    from data.targets import peru_gdp
 
     consumed: dict[str, set] = {}
 

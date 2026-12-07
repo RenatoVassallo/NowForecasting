@@ -7,8 +7,8 @@ import subprocess
 
 import pytest
 
-from products import edition, publish_site
-from products import site_export as se
+from publish import edition, publish_site
+from publish import site_export as se
 
 AS_OF, RUN = "2026-12-08", "2026-12-08__080000"
 NOW = {"quarter": "2026Q4", "value": 3.19, "level": 60, "lo30": 2.8, "hi30": 3.5,

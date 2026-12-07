@@ -60,8 +60,8 @@ def test_g_tdi_equals_log_yoy_of_the_official_index():
     import sys
 
     sys.path.insert(0, str(REPO))
-    import targets
-    from targets import commodities as cmd
+    from data import targets
+    from data.targets import commodities as cmd
 
     mm, _, _ = targets.get("peru_gdp").load_panel()
     cm, _, _ = cmd.SPECS["pe_tot"].load_panel()

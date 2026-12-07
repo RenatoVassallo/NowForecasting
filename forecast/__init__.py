@@ -1,8 +1,16 @@
-"""Forecast stage (h = 1..8 quarters): workflow shared by notebooks and pipeline.
+"""Stage 3, forecast (h = 0..7 quarters).
 
-The h >= 1 counterpart to the nowcast stage. Model *classes* live in ``MIDAS``
-(AR/RW/DirectARX/DFM are all driven at any horizon by ``run_horizon_backtest``
-via ``info.target_period``); this package holds only the workflow:
+Peru's published path is the BVAR fan (``var_fan``: a quarterly BVAR anchored at
+h = 0 on the official nowcast, exact Gaussian conditioning per draw in
+``conditional``), its scenario engine (``scenario``, mirrored in JavaScript by
+``publish/web/scenario_engine.js``) and the calendar-year growth with its band
+(``annual``). ``fan_mc`` holds the two-piece-normal helpers, ``tilt`` the entropic
+tilt of the China block to the IMF WEO, ``models`` the project-local quarterly
+classes (D-ARX, BVAR wrappers).
+
+The h >= 1 horse-race workflow used by the China block and the notebooks lives
+here too. Model *classes* live in ``MIDAS`` (AR/RW/DirectARX/DFM are all driven at
+any horizon by ``run_horizon_backtest`` via ``info.target_period``):
 
 * :func:`run_backtest` - the quarterly-origin pseudo-real-time horizon backtest
   on a target spec (thin wrapper over ``MIDAS.run_horizon_backtest``).

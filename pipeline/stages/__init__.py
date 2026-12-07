@@ -1,1 +1,1 @@
-"""Pipeline stages: data, satellites, domestic, report (run in that order)."""
+"""The five stages of a run, in order: data, nowcast, forecast, cycle, report."""

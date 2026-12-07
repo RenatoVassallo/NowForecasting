@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pandas as pd
 
-import targets
+from data import targets
 
-from ..lib import reporting
+from ..lib import models
 
 
 def _previous_run(store) -> Path | None:
@@ -38,8 +38,8 @@ PROVIDERS = ("imf", "commodities")
 
 def _events_context(store):
     """(registry, as_of, parser_version) for per-series event recording."""
-    from pipeline.lib.context import resolve_as_of
-    from pipeline.lib.data_availability import load_registry
+    from pipeline.lib.run import resolve_as_of
+    from pipeline.lib.availability import load_registry
 
     ctx = getattr(store, "ctx", None)
     try:
@@ -53,7 +53,7 @@ def _events_context(store):
 def _refresh_providers(store=None) -> list[str]:
     import importlib
 
-    from pipeline.lib import refresh_events as ev
+    from pipeline.lib import availability as ev
 
     registry, as_of, parser = _events_context(store)
     out = []
@@ -86,8 +86,8 @@ def _peru_upstream_pending(registry: dict, as_of, params=None) -> tuple[list[str
     goes into ``peru_gdp.refresh`` and forces the rebuild in the SAME run,
     so an early release (July expectations, CPI on the 1st) is ingested
     instead of waiting for the next monthly-GDP wave."""
-    from pipeline.lib import release_calendar as rc
-    from targets import peru_gdp
+    from pipeline.lib import availability as rc
+    from data.targets import peru_gdp
 
     msgs: list[str] = []
     try:
@@ -104,10 +104,10 @@ def _peru_upstream_pending(registry: dict, as_of, params=None) -> tuple[list[str
 
 
 def _refresh_target(name: str, store=None, params=None) -> list[str]:
-    """Run the target's own refresh hook (see targets/<name>.py:refresh)."""
+    """Run the target's own refresh hook (see data/targets/<name>.py:refresh)."""
     import importlib
 
-    from pipeline.lib import refresh_events as ev
+    from pipeline.lib import availability as ev
 
     registry, as_of, parser = _events_context(store)
     codes = ev.codes_for(registry, target=name)
@@ -159,7 +159,7 @@ def run(store, params) -> tuple[dict, str]:
         store.save_df(d / "monthly.parquet", monthly, kind="vintage")
         store.save_df(d / "quarterly.parquet", quarterly.dropna(), kind="vintage")
 
-        section = reporting.whatsnew_report(t.label, monthly, quarterly, _prev_monthly(prev, name))
+        section = models.whatsnew_report(t.label, monthly, quarterly, _prev_monthly(prev, name))
         if refresh_msgs.get(name):
             section += "\n" + "\n".join(f"- {m}" for m in refresh_msgs[name])
         store.save_text(d / "whats_new.md", section)

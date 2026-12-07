@@ -2,19 +2,23 @@
 
     python -m pipeline.main
 
-Four stages, each skippable via ``pipeline/config/params.py``:
+Five stages, one module each under ``pipeline/stages/``, each skippable via
+``pipeline/config/params.py``:
 
 1. **data**      - refresh every source (NBS, INEI, BCRP, FRED, SPF, IMF WEO,
-                   commodities), snapshot the vintage, report what's new.
+                   commodities), snapshot the vintage, report what's new; then
+                   the availability preflight, which fails closed.
 2. **nowcast**   - current-quarter nowcasts: the China satellite (Adaptive-IC)
                    and the Peru headline (Ensemble of DFM, BVAR and the sectoral
                    INEI flash bridge), with the official artifact and its news.
 3. **forecast**  - the China block (its path anchors China in the fan), then the
                    Peru BVAR fan h=0..7 and the scenario payload.
-4. **report**    - report.md, quoting the numbers the website publishes.
+4. **cycle**     - the UC-SV trend and cycle on GDP extended with the nowcast and
+                   the fan: output gap and potential growth.
+5. **report**    - report.md, quoting the numbers the website publishes.
 
-The products are built afterwards from the promoted run by
-``products/publish_site.py`` (website edition, archive, off-machine copy).
+The edition is built afterwards from the promoted run by
+``publish/publish_site.py`` (website edition, archive, off-machine copy).
 """
 
 from __future__ import annotations
@@ -32,12 +36,12 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from pipeline.config import params                        # noqa: E402
-from pipeline.lib.context import RunContext               # noqa: E402
+from pipeline.lib.run import RunContext                   # noqa: E402
 from pipeline.lib.store import RunStore                   # noqa: E402
 
 
 def main(as_of=None, run_id: str | None = None) -> Path:
-    from pipeline.lib.stagegraph import validate_stages
+    from pipeline.lib.run import validate_stages
 
     validate_stages(params.STAGES)               # refuse BEFORE any output exists
     ctx = RunContext.create(as_of=as_of, run_id=run_id)
@@ -52,7 +56,7 @@ def main(as_of=None, run_id: str | None = None) -> Path:
 
     timings: dict = {}
     status = {s: "skipped" for s in
-              ("data", "preflight", "nowcast", "forecast", "report")}
+              ("data", "preflight", "nowcast", "forecast", "cycle", "report")}
     panels: dict = {}
     whatsnew = ""
     lines: list[str] = []
@@ -75,42 +79,41 @@ def main(as_of=None, run_id: str | None = None) -> Path:
         if params.STAGES.get("data"):
             from pipeline.stages import data as s_data
             panels, whatsnew = _stage("data", lambda: s_data.run(store, params))
-            print(f"[1/4] data ({timings['data']:.0f}s)")
+            print(f"[1/5] data ({timings['data']:.0f}s)")
 
         if any(params.STAGES.get(s) for s in
-               ("nowcast", "forecast", "report")):
-            from pipeline.lib.preflight import run_preflight
+               ("nowcast", "forecast", "cycle", "report")):
+            from pipeline.lib.availability import run_preflight
             _stage("preflight", lambda: run_preflight(store, params))
             print(f"[gate] availability preflight ({timings['preflight']:.0f}s) ok")
             # pin every production input NOW; verified again before _SUCCESS,
             # so a cache mutated mid-run can never publish (fail closed)
-            from pipeline.lib.inputs import pin_inputs, sources_code_sha
+            from pipeline.lib.run import pin_inputs, sources_code_sha
             input_pins = pin_inputs()
             store.set_meta(input_hashes=input_pins,
                            sources_code_sha=sources_code_sha())
             print(f"[gate] {len(input_pins)} input files pinned")
 
         if params.STAGES.get("nowcast"):
-            from pipeline.stages import domestic as s_dom
-            from pipeline.stages import satellites as s_sat
-            lines += _stage("nowcast",
-                            lambda: s_sat.run(store, params, panels)
-                            + s_dom.run(store, params, panels))
-            print(f"[2/4] nowcast ({timings['nowcast']:.0f}s)")
+            from pipeline.stages import nowcast as s_now
+            lines += _stage("nowcast", lambda: s_now.run(store, params, panels))
+            print(f"[2/5] nowcast ({timings['nowcast']:.0f}s)")
 
         if params.STAGES.get("forecast"):
-            from pipeline.stages import chain as s_chain
-            from pipeline.stages import domestic as s_dom
-            lines += _stage("forecast",
-                            lambda: s_chain.run(store, params, panels)
-                            + s_dom.run_var_fan(store, params))
-            print(f"[3/4] forecast ({timings['forecast']:.0f}s)")
+            from pipeline.stages import forecast as s_fc
+            lines += _stage("forecast", lambda: s_fc.run(store, params, panels))
+            print(f"[3/5] forecast ({timings['forecast']:.0f}s)")
+
+        if params.STAGES.get("cycle"):
+            from pipeline.stages import cycle as s_cyc
+            lines += _stage("cycle", lambda: s_cyc.run(store, params))
+            print(f"[4/5] cycle ({timings['cycle']:.0f}s)")
 
         if params.STAGES.get("report"):
             from pipeline.stages import report as s_report
             _stage("report",
                    lambda: s_report.run(store, params, whatsnew, lines, timings))
-            print(f"[4/4] report ({timings['report']:.0f}s) -> "
+            print(f"[5/5] report ({timings['report']:.0f}s) -> "
                   f"{store.root / 'report.md'}")
     except BaseException as exc:
         # record what happened, quarantine the staging dir, and re-raise: the
@@ -123,7 +126,7 @@ def main(as_of=None, run_id: str | None = None) -> Path:
         raise
 
     if input_pins:                                   # inputs must not have moved
-        from pipeline.lib.inputs import verify_inputs
+        from pipeline.lib.run import verify_inputs
         verify_inputs(input_pins)
     store.set_meta(status="success", timings=timings, stage_status=status)
     store.write_manifest()                           # hashes + validates artifacts

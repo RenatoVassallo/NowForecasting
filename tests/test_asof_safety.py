@@ -32,7 +32,7 @@ def test_released_last_ignores_future_release():
 
 
 def test_availability_events_after_as_of_are_invisible():
-    from pipeline.lib.data_availability import load_events
+    from pipeline.lib.availability import load_events
 
     ev = pd.DataFrame({
         "internal_code": ["x", "x"],

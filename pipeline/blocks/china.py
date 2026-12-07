@@ -13,7 +13,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from pipeline.lib.calibration_assets import asset_path
+from pipeline.lib.run import asset_path
 
 from ._common import REPO, _dest, fan_frame, information_stamp, write
 from ._china_model import ALPHA, MEMBERS, live_profile
@@ -22,8 +22,8 @@ from ._china_model import ALPHA, MEMBERS, live_profile
 def build(ctx=None, out_dir=None, **_) -> tuple[pd.DataFrame, list[str], object]:
     import forecast
     from forecast.fan_mc import fit_tpn_mle
-    from pipeline.lib.context import resolve_as_of
-    from targets import china as tgt
+    from pipeline.lib.run import resolve_as_of
+    from data.targets import china as tgt
 
     as_of = resolve_as_of(ctx)
 

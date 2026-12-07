@@ -5,64 +5,62 @@ and resume.
 
 ## What this is
 
-A **monorepo of macro nowcasting apps**. One reusable engine + shared analysis
-pipeline drive a main **domestic** product (Peru GDP) and upstream **satellite**
-models (China GDP, later commodities/US) that feed it, all the way to
-publishable products (nowcast, fan chart, output gap, scenarios).
-
-## Architecture (layers × lifecycle stages × apps)
-
-Three orthogonal axes. Data-layers move data toward products; lifecycle stages
-(nowcast, forecast, scenario) are model families that all rest on one engine;
-apps pick a target and compose the engine.
+Nowcasting, forecasting and trend-cycle analysis of macro aggregates, from raw
+data to a published edition. The domestic product is Peru's real GDP; upstream
+**satellite** models (China GDP today) feed it. The repository follows the flow
+of a run, one package per stage:
 
 ```
 NowForecasting/
-├── sources/      DATA INGESTION: one loader per provider (fred, bcrp, inei, nbs)
-│                 behind ONE uniform interface, driven by sources/catalog.csv.
-├── analysis/     PREPARE + ANALYZE (target-agnostic): data (assemble_panel,
-│                 series_summary, metadata_map), transforms (yoy/decum_yoy/...),
-│                 information (availability, correlations), plots (house style),
-│                 factors (PCA activity/property/inflation).
-├── core/         STAGE-AGNOSTIC ENGINE: appconfig (NowcastApp), panel, preprocess,
-│                 backtest harness, scoring (subperiods), robustness, set_app_root.
-│                 Everything below builds on core; core imports nothing above it.
-├── nowcast/      STAGE h=0: release-cycle ladder + monthly_target.        [built]
-├── forecast/     STAGE h=1..8: run_backtest/combine_by_horizon/live_forecast/fan
-│                 over MIDAS run_horizon_backtest; models.py = project-local
-│                 DirectARXNowcaster (BaseNowcaster contract).              [built]
-├── scenario/     STAGE: conditional forecasts under user paths (browser.py:
-│                 the site's scenario payload and reference engine).     [built]
-├── products/     THE WEBSITE EDITION from a promoted run: site_export, edition
-│                 (check, archive, backup), publish_site, uc_gap/ucsv, brand,
-│                 pedagogy. Nothing in pipeline/ imports it.              [built]
-├── targets/      PER-TARGET DATA INTERFACE (the registry): china, peru_gdp,
-│                 usa (EXTERNAL: consensus ingested, never modelled - no
-│                 metadata.MODELS entry, the skip hook bypasses model stages;
-│                 targets.usa.us_block joins the US/SPF columns to any panel),
-│                 copper (forecast-stage only). NO models here.
-├── pipeline/     PRODUCTION RUN: `python -m pipeline.main` -> data -> nowcast
-│                 (China, Peru Ensemble + official artifact + news) -> forecast
-│                 (China block, Peru BVAR fan, scenario) -> report.md, saving a
-│                 vintage under output/runs/<id>/. config/params.py (switches),
-│                 config/metadata.py (model specs), blocks/ (satellite path
-│                 builders, one contract), lib/, stages/, main.py.
-├── notebooks/    EXPERIMENTATION per country (china/, peru/): 01/02/03 notebooks +
-│                 an editable models.py, importing targets/<c> + the shared packages.
-│                 Cross-cutting research notebooks live at notebooks/ root.
-├── input/ output/ runs/ tests/ · pyproject.toml · README.md
+├── data/         1. DATA: sources/ (one loader per provider behind ONE interface,
+│                 driven by data/sources/catalog.csv), targets/ (one module per
+│                 target: panel, transforms, delays, SUBPERIODS, Peru's VAR_FAN
+│                 spec; usa is EXTERNAL: consensus ingested, never modelled, joined
+│                 to any panel by data.targets.usa.us_block), panel.py, transforms.py.
+│                 NO models here.
+├── nowcast/      2. NOWCAST (h=0): release_cycle (the one horse race / live path /
+│                 combination / bands), models + state_space (project-local
+│                 members), news (exact decomposition).
+├── forecast/     3. FORECAST (h=0..7): var_fan (Peru BVAR fan), conditional,
+│                 scenario (browser engine), annual (calendar-year growth),
+│                 fan_mc (two-piece normal), tilt (WEO), models, horizon workflow.
+├── cycle/        4. CYCLE: uc_gap + ucsv (UC-SV trend-cycle: output gap, potential).
+├── publish/      AFTER THE RUN: the website edition (site_export, edition check /
+│                 archive / backup, publish_site, brand, pedagogy, web/).
+├── core/         the engine all stages use: backtest, preprocess (panel build,
+│                 real-time SA), scoring, evaluation. Imports no stage.
+├── pipeline/     THE RUN: main.py; stages/ (data, nowcast, forecast, cycle,
+│                 report: one module per stage); config/ (params = switches,
+│                 metadata = model specs, data_registry.json); blocks/ (satellite
+│                 path builders, one contract); lib/ (run identity and provenance,
+│                 store, availability and preflight, models, nowcast artifact).
+├── research/     the notebooks' toolbox (ladder, monthly_target, robustness,
+│                 information, plots, factors...). Production never imports it.
+├── calibration/  frozen research assets production reads; MANIFEST.json tracked.
+├── notebooks/    EXPERIMENTATION per country (git-ignored).
+├── docs/ tests/ input/ output/ · pyproject.toml · README.md
 ```
 
-Dependency rule: `sources → analysis → core → {nowcast, forecast, scenario} →
-products`; `targets/` sits on core+analysis (data only); `pipeline/` orchestrates
-targets+metadata into runs/. Model *classes* (RW, Bridge, DFM, and future
-BVAR/FAVAR) live in the `MIDAS` package; production model *specs* live in
-`pipeline/config/metadata.py`; the per-country `notebooks/<c>/models.py` are for experimentation.
-Keep plotting/data-prep in `analysis`, never in `core`.
+Dependency rule: `data → core → nowcast → forecast → cycle`, `pipeline/`
+orchestrates them into a run, `publish/` reads a promoted run, and nothing in
+production imports `research/` or `notebooks/` (tests enforce both). Model
+*classes* (RW, Bridge, DFM, MIDAS regressions) live in the `MIDAS` package and the
+BVARs in `MacroPy`; production model *specs* live in `pipeline/config/metadata.py`;
+the per-country `notebooks/<c>/models.py` are for experimentation.
+
+**Extending.** A new target (inflation, investment) is `data/targets/<name>.py`
+listed in `data/targets/__init__.py`, its specs in `pipeline/config/metadata.py`
+and a switch in `pipeline/config/params.py:TARGETS`. A new satellite is a builder
+in `pipeline/blocks/` writing the common path contract
+(`pipeline/blocks/_common.py:CONTRACT`), registered in `BLOCKS`. A new variable in
+the BVAR is a line in `data/targets/peru_gdp.py:VAR_FAN`. A new stage is
+`pipeline/stages/<name>.py`, wired in `pipeline/main.py`, with its dependencies in
+`pipeline/lib/run.py:DEPS`. Still Peru-specific, to generalise with a second
+domestic target: `pipeline/lib/nowcast_artifact.py` and `publish/site_export.py`.
 
 ## The country pattern (notebook-first, replicable)
 
-A country is `targets/<name>.py` (the data interface: loaders, transforms, delays,
+A country is `data/targets/<name>.py` (the data interface: loaders, transforms, delays,
 groups, the common floor + SUBPERIODS) + a thin experimentation folder:
 
 ```
@@ -81,10 +79,10 @@ Notebook bootstrap:
 ```python
 HERE = next(p for p in [Path.cwd(), *Path.cwd().parents] if (p / "models.py").exists())
 REPO = HERE.parents[1]; sys.path[:0] = [str(REPO), str(HERE)]
-from targets import china as tgt                       # the data interface
-from analysis import information as info, plots        # prepare/analyze steps
-from core import scoring                               # engine: subperiod scoring
-import models                                          # the editable ladder
+from data.targets import china as tgt                  # the data interface
+from research import information as info, plots         # prepare/analyze steps
+from core import scoring                                # engine: subperiod scoring
+import models                                           # the editable ladder
 plots.set_style()
 ```
 
@@ -146,22 +144,23 @@ with -13pp errors (this was the "huge lower band" bug).
 - **Correlation window** is separate and wider (`tgt.CORR_START/END`, default
   2000-2019) and customizable; the window shows in the plot title via
   `plots.plot_*(..., period=(start, end))`.
-- **All plots** come from `analysis.plots` (one soft palette + `set_style()`),
+- **All plots** come from `research.plots` (one soft palette + `set_style()`),
   never MIDAS `use_aer_style` or ad-hoc colors. **All horse-race scoring** comes
   from `core.scoring` (`horse_race_summary`, `rmse_by_lead`,
   `subperiod_summary`, `subperiod_curves`).
 - **Where code goes:** MIXED-FREQUENCY model classes → `MIDAS`; plain-quarterly
   forecast classes → `forecast/models.py` (project-local: DirectARXNowcaster lives
   there, implementing the MIDAS BaseNowcaster contract); stage-agnostic engine → `core`;
-  the h=0 workflow → `nowcast` (h≥1 → `forecast`, conditional → `scenario`);
-  prepare/analyze → `analysis`; ingestion → `sources`; per-country data → `targets/`;
+  the h=0 workflow → `nowcast` (h≥1 and scenarios → `forecast`, trend-cycle →
+  `cycle`); ingestion → `data/sources`; per-country data → `data/targets/`;
+  notebook-only helpers → `research`;
   experimentation → `notebooks/<country>/`.
   `core` must import nothing from a stage or an app.
 - **Quarterly panels must use MIDAS's convention: a quarter is dated at the FIRST
   DAY OF ITS END MONTH** (Q1 -> March 1, months [3,6,9,12], day 1). Getting this
   wrong (e.g. quarter-start Jan 1) makes `BridgeNowcaster` silently fall back to
   the last value and mis-times the release cycle by two months. China's loader
-  fixes this in `targets/china.py:load_raw`.
+  fixes this in `data/targets/china.py:load_raw`.
 - **`summary.fits == False`** means a model returned values identical to the
   baseline on every row (a silent fallback). Its numbers are invalid; ignore it.
 - **Bridge validity:** the Bell-2014 *proxy* bridge (`PooledBridgeNowcaster`,
@@ -173,13 +172,13 @@ with -13pp errors (this was the "huge lower band" bug).
 
 ## Data ingestion
 
-`sources/catalog.csv` is the single control point (series_id, provider,
+`data/sources/catalog.csv` is the single control point (series_id, provider,
 provider_code, country, frequency, group, publication_delay_days, transform,
-active). `sources.available(p)` / `sources.fetch(p, series)` are uniform across
-providers; `sources.registry.ingest(cat)` is the monthly-automation entry point.
+active). `data.sources.available(p)` / `data.sources.fetch(p, series)` are uniform across
+providers; `data.sources.registry.ingest(cat)` is the monthly-automation entry point.
 Open metadata gap: publication delays are missing for the INEI/NBS blocks.
 Known permanent source gap: BLS never published the October 2025 CPI (2025
-shutdown; FRED CPIAUCSL is blank there). `targets/usa.py:bridge_skipped_months`
+shutdown; FRED CPIAUCSL is blank there). `data/targets/usa.py:bridge_skipped_months`
 fills that single interior month geometrically before the 12-month YoY, else
 `us_cpi_yoy` reads as stale every October (it blocked the 2026-12-04 run).
 When the preflight blocks, check the provider before concluding a release is
@@ -199,30 +198,31 @@ late: both preflight stops so far (g_invq_m, us_cpi_yoy) were project defects.
   - pipeline: `.venv-macos/bin/python -m pipeline.main` (10-15 min, network)
   - tests: `.venv-macos/bin/python -m pytest tests/ -q` (one INEI test hits
     the network)
-  - website: `products/site_export.py` (data, downloads, bulletin) and
-    `products/uc_gap.py` (UC output gap, same environment). `products/publish_site.py run` chains
-    pipeline, UC gap, export, Hugo build and a commit of the generated paths on
+  - website: `publish/site_export.py` (data, downloads, bulletin), reading the
+    run's UC output gap (pipeline stage 4, `cycle/peru_output_gap.json`).
+    `publish/publish_site.py run` chains
+    pipeline, export, Hugo build and a commit of the generated paths on
     the website's `develop` (fail closed, never touches `main`); `install`
     registers a macOS LaunchAgent for the 8th and 22nd. Logs in output/logs/.
   Verify notebooks by executing their code cells as a script; **do not run the
   .ipynb files** (edit and let the user run them).
 - Never commit `.env` (FRED key). **Publish policy (the repo is a public
   framework showcase):** the committed surface is the modeling framework, the
-  pipeline stages and the DATA-RETRIEVAL code (`analysis/`, `core/`, `nowcast/`,
-  `forecast/`, `scenario/`, `targets/`, `pipeline/`, `sources/`,
-  `products/*.py`, `tests/`); `sources/` has been versioned since 666b34b (see
+  pipeline stages and the DATA-RETRIEVAL code (`data/`, `core/`, `nowcast/`,
+  `forecast/`, `cycle/`, `pipeline/`, `publish/*.py`, `research/`, `tests/`); the
+  loaders (`data/sources/`, before 2026-12-07 `sources/`) are versioned since 666b34b (see
   the `.gitignore` header). The data itself (`input/`, `output/`, caches,
   `*.parquet`/`*.xlsx`, database files), the development `notebooks/` and every
-  generated artifact (`products/**/*.csv`, figures, the weekly report) are
+  generated artifact (`publish/**/*.csv`, figures, the weekly report) are
   git-ignored. A fresh clone therefore does NOT run end-to-end (no data);
   results live on the website. **The website DOES publish data** (owner decision
   2026-12-05), all named `nowforecasting_peru_*` in `static/data/nowcast/`:
   the forecast path (column `central`: the nowcast's mode at h=0, BVAR medians
   after), the monthly and quarterly panels the models read and their dictionary
-  (`products/site_export.py:OPEN`, `open_data`). Licensed series are left out
+  (`publish/site_export.py:OPEN`, `open_data`). Licensed series are left out
   (`OPEN_EXCLUDED`: Cboe VIX, J.P. Morgan EMBIG). Brand assets (website
   `static/images/brand/`) and the bulletin's share card (`static/images/nowcast/cards/`,
-  generated and committed by `publish_site.py`) come from `products/brand.py`; each
+  generated and committed by `publish_site.py`) come from `publish/brand.py`; each
   bulletin's LinkedIn folder (post text, card copies, run id) goes to the git-ignored
   `output/social/<as_of>/` (`docs/comms/linkedin.md`). Card and post carry the nowcast
   and what moved it, never the forecast. Share images are drawn as
@@ -233,18 +233,18 @@ late: both preflight stops so far (g_invq_m, us_cpi_yoy) were project defects.
   retrospectiva con cifras revisadas"). "Real time" is kept for the product (it
   updates as data arrive) and for the live track record. The news decomposition is
   exact: call it the contribution to the nowcast's change, never "estimated".
-- **An edition ships whole or not at all.** `products/edition.py:check_local` runs in
+- **An edition ships whole or not at all.** `publish/edition.py:check_local` runs in
   `publish_site` after the export (same as-of and run id everywhere, EN = ES numbers,
   the forecast CSV starting at the page's nowcast, scenario, bulletins, cards); a
   stop restores the generated paths, so the previous edition stays with its date.
   The export deletes a download it cannot write rather than leave a stale one. After
-  promotion to `main`: `python -m products.edition --site <repo> --live` (logs the
+  promotion to `main`: `python -m publish.edition --site <repo> --live` (logs the
   edition as live). Every committed edition is archived in `output/editions/`
   (copies, manifest with hashes and commits, `ledger.csv`, first GDP releases in
   `outcomes.csv`): the long-run real-time track record starts there, so never skip it.
   `publish_site` then copies `output/editions/` and `output/runs/` off the machine to
   `NF_BACKUP_DIR` (repo `.env`; a Dropbox folder on the owner's Mac) with
-  `products.edition.backup`: additive, never deletes there; `--live` and `--backup`
+  `publish.edition.backup`: additive, never deletes there; `--live` and `--backup`
   refresh it by hand.
 - **Site text must not go stale between runs** (pages are static for ~2 weeks): no
   "today"/"hoy"/"in N days"; chart markers carry the as-of date, counts are stated
@@ -256,14 +256,15 @@ late: both preflight stops so far (g_invq_m, us_cpi_yoy) were project defects.
   that order with the contribution table after "moved" and chart + table after
   "outlook"; the body is the lead only.
 
-## Status (2026-07-24)
+## Status (2026-12-07)
 
-Latest operational status and the Peru data brief: `docs/status/` (newest
-file first, e.g. `2026-12-04_pipeline_status.md`).
-
-Both apps built end-to-end on the identical framework (01 data + information,
-02 subperiod horse race, 03 Adaptive-IC + uncertainty + GDPNow report). Ready for
-the first commit.
+The repository was reorganised by stage on 2026-12-07 (data, nowcast, forecast,
+cycle, publish; the UC output gap became pipeline stage 4). The dated notes in
+`docs/status/` (lab results, the Peru data brief) are records: their file paths
+are those of their date (`sources/` is now `data/sources/`, `targets/` is
+`data/targets/`, `products/` is `publish/` and `cycle/`, `scenario/browser.py` is
+`forecast/scenario.py`, the pipeline/lib modules were merged into `run`,
+`availability` and `models`).
 
 - **China satellite:** no timely monthly-GDP proxy (PMIs 0d, GDP 18d), so
   indicator-driven. The winner **flips by regime**: RW ties in the calm 2010-2019,

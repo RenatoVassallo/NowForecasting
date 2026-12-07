@@ -1,6 +1,6 @@
 # --------------------------------------------------------------------------- #
 # Policy: the repository publishes the MODELING FRAMEWORK, THE PIPELINE STAGES
-# and the DATA-RETRIEVAL LAYER (sources/). The data itself - databases and
+# and the DATA-RETRIEVAL LAYER (data/sources/). The data itself - databases and
 # caches (input/, output/, *.parquet) - plus development notebooks and
 # generated artifacts stay local. Results are published on the companion
 # website, not here.
@@ -24,7 +24,7 @@ __pycache__/
 .DS_Store
 .claude/
 
-# Data layer: the retrieval code in sources/ IS versioned; the data it pulls
+# Data layer: the retrieval code in data/sources/ IS versioned; the data it pulls
 # is not (provider licensing). Caches and databases stay local.
 input/
 **/input/
@@ -41,7 +41,7 @@ output/
 notebooks/
 
 # Generated artifacts
-products/**/*.csv
+publish/**/*.csv
 figures/
 **/figures/
 

@@ -50,8 +50,8 @@ def _panel_sha(*frames, n: int = 12) -> str:
 
 
 def load_panel_with_us():
-    from targets import china as tgt
-    from targets import usa
+    from data.targets import china as tgt
+    from data.targets import usa
 
     monthly, quarterly, _ = tgt.load_panel()
     blk, metas = usa.us_block(monthly.index, columns=US_COLS)
@@ -80,8 +80,8 @@ def build_members(nowcast_fn):
     from forecast.models import (BVARNowcaster, ConditionalBVARNowcaster,
                                  DirectARXNowcaster)
     from pipeline.config.metadata import CHINA_LEADERS
-    from sources import imf as _imf
-    from targets import china as tgt
+    from data.sources import imf as _imf
+    from data.targets import china as tgt
 
     def cond_kwargs():
         return dict(variables=SYSTEM, spf_var="us_gdp_yoy_m", spf_mode="yoy",
@@ -143,9 +143,9 @@ def live_profile(as_of: pd.Timestamp):
     from nowcast.release_cycle import (add_information_index, combine_release_cycle,
                                        conditional_bands)
     from pipeline.config import metadata
-    from pipeline.lib import modelset
-    from sources import imf
-    from targets import china as tgt
+    from pipeline.lib import models as modelset
+    from data.sources import imf
+    from data.targets import china as tgt
 
     import copy as _copy0
 
@@ -169,7 +169,7 @@ def live_profile(as_of: pd.Timestamp):
     panel.quarterly = panel.quarterly[panel.quarterly.index <= cut]
     quarterly = quarterly[quarterly.index <= cut]
 
-    from pipeline.lib.calibration_assets import asset_path
+    from pipeline.lib.run import asset_path
 
     ladder_path = asset_path("china_ladder_full")
     horse_path = asset_path("china_horizon_2012floor")

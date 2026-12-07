@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from pipeline.lib.data_availability import (
+from pipeline.lib.availability import (
     DEFAULT_REGISTRY,
     build_availability,
     collect_observations,

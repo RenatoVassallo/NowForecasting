@@ -6,7 +6,7 @@ local (the repository's data policy keeps parquet out of git), but
 `MANIFEST.json` is tracked, so every clone knows exactly which frozen
 artifacts production expects and their sha256.
 
-Rules, enforced by `pipeline/lib/calibration_assets.py` and
+Rules, enforced by `pipeline/lib/run.py` and
 `tests/test_no_notebook_deps.py`:
 
 - Production reads these files ONLY through `asset_path(name)`, which fails

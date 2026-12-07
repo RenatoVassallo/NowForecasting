@@ -1,11 +1,11 @@
-"""products/site_export.py:annual_band, the calendar-year band from the fan's draws."""
+"""publish/site_export.py:annual_band, the calendar-year band from the fan's draws."""
 
 import numpy as np
 import pandas as pd
 
 from forecast import conditional as fc
-from products import site_export as se
-from scenario import browser as sb
+from publish import site_export as se
+from forecast import scenario as sb
 from tests.test_scenario import _system
 
 

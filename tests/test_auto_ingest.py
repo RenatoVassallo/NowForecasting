@@ -16,7 +16,7 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from pipeline.lib import release_calendar as rc
+from pipeline.lib import availability as rc
 
 REG = {"series": [
     {"internal_code": "exp_eco3m", "frequency": "M", "publication_lag_days": 7,
@@ -71,7 +71,7 @@ def test_probe_panel_releases_probes_only_due_bcrp_panel_series(tmp_path):
 
 
 def test_refresh_rebuilds_on_pending_upstream(monkeypatch):
-    from targets import peru_gdp
+    from data.targets import peru_gdp
 
     calls = []
     monkeypatch.setattr(peru_gdp, "rebuild_panel",
@@ -79,7 +79,7 @@ def test_refresh_rebuilds_on_pending_upstream(monkeypatch):
     monkeypatch.setattr(peru_gdp, "update_inei_stub", None, raising=False)
     monkeypatch.setattr(peru_gdp, "panel_release_due",
                         lambda as_of=None: (False, "panel through 2026-05"))
-    import sources.inei as inei
+    import data.sources.inei as inei
     monkeypatch.setattr(inei, "update_inei_latest",
                         lambda **kw: {"n_new_reports": 0, "added": [], "failures": []})
 

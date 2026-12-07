@@ -31,7 +31,7 @@ REPO = Path(__file__).resolve().parents[1]
 if not (REPO / "input").exists():
     pytest.skip("private data layer absent (public clone)", allow_module_level=True)
 
-from pipeline.lib.calibration_assets import ROOT, ASSETS  # noqa: E402
+from pipeline.lib.run import ROOT, ASSETS  # noqa: E402
 
 if not (ROOT / ASSETS["china_ladder_full"]).exists():
     pytest.skip("calibration binaries not present", allow_module_level=True)
@@ -47,7 +47,7 @@ COMBINED_COLS = ["ip_cum_yoy", "retail_sales_yoy", "electricity_output_yoy"]
 
 def _info_at(origin, ref_stamp):
     from MIDAS.realtime import RealtimeEngine
-    from targets import china as tgt
+    from data.targets import china as tgt
 
     _, _, panel = tgt.load_panel()
     return panel, RealtimeEngine(panel).information_set(
@@ -68,8 +68,8 @@ def test_pre_release_origin_sees_no_january_or_february_cell():
 
 
 def test_frozen_ladder_rows_reproduce_from_the_corrected_panel():
-    from pipeline.lib import modelset
-    from pipeline.lib.calibration_assets import asset_path
+    from pipeline.lib import models as modelset
+    from pipeline.lib.run import asset_path
     from pipeline.config import metadata
 
     ladder = pd.read_parquet(asset_path("china_ladder_full"))

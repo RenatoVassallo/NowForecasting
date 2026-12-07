@@ -18,8 +18,8 @@ REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from sources import bcrp                      # noqa: E402
-from sources.base import SourceError          # noqa: E402
+from data.sources import bcrp                      # noqa: E402
+from data.sources.base import SourceError          # noqa: E402
 
 
 def _levels(periods, values) -> pd.DataFrame:

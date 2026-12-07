@@ -15,7 +15,7 @@ import pytest
 from scipy.integrate import quad
 
 from core.evaluation import tpn_pdf
-from forecast.boe_fan import tpn_equal_tailed_bands, tpn_quantile
+from research.boe_fan import tpn_equal_tailed_bands, tpn_quantile
 from forecast.fan_mc import (fit_tpn_mle, tpn_cdf, tpn_ppf, tpn_scales,
                              tpn_shortest_bands)
 

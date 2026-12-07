@@ -22,8 +22,8 @@ import pandas as pd
 import pytest
 
 from pipeline.config import metadata
-from pipeline.lib import modelset
-from targets import peru_gdp as tgt
+from pipeline.lib import models as modelset
+from data.targets import peru_gdp as tgt
 
 NEW = ["DFM (m/m)", "BVAR (monthly)"]
 NEW_COLUMNS = list(tgt.NSA_LEVELS) + list(tgt.INEI_NSA_LEVELS)

@@ -26,7 +26,7 @@ import json
 import pandas as pd
 import pytest
 
-from pipeline.lib import release_calendar as rc
+from pipeline.lib import availability as rc
 
 
 # --------------------------------------------------------------------------- #
@@ -113,7 +113,7 @@ def test_due_for_probe_window_and_already_detected():
 # BCRP probe parser
 # --------------------------------------------------------------------------- #
 def test_probe_release_parses_bcrp_json():
-    from sources.bcrp import probe_release
+    from data.sources.bcrp import probe_release
 
     def fake(url):
         # three-month window: single-month requests trip BCRP's anti-bot layer
@@ -124,7 +124,7 @@ def test_probe_release_parses_bcrp_json():
 
 
 def test_probe_release_rejects_missing_or_nd_values():
-    from sources.bcrp import probe_release
+    from data.sources.bcrp import probe_release
     nd = json.dumps({"periods": [{"name": "Jul.2026", "values": ["n.d."]}]})
     other = json.dumps({"periods": [{"name": "Jun.2026", "values": ["61.0"]}]})
     empty = json.dumps({"periods": []})
@@ -134,7 +134,7 @@ def test_probe_release_rejects_missing_or_nd_values():
 
 
 def test_probe_release_names_the_anti_bot_challenge():
-    from sources.bcrp import BCRPProbeError, probe_release
+    from data.sources.bcrp import BCRPProbeError, probe_release
     with pytest.raises(BCRPProbeError, match="challenge"):
         probe_release("X", "2026-07",
                       fetcher=lambda u: "<!DOCTYPE html>\n<html>...</html>")
@@ -145,7 +145,7 @@ def test_probe_release_names_the_anti_bot_challenge():
 # quarterly window is expressed in quarter ordinals, not months)
 # --------------------------------------------------------------------------- #
 def test_parse_period_name_handles_both_frequencies():
-    from sources.bcrp import _parse_period_name
+    from data.sources.bcrp import _parse_period_name
     assert _parse_period_name("Ene.2026") == pd.Period("2026-01", freq="M")
     assert _parse_period_name("T2.26") == pd.Period("2026Q2", freq="Q")   # Spanish endpoint
     assert _parse_period_name("Q2.26") == pd.Period("2026Q2", freq="Q")   # /ing endpoint
@@ -155,7 +155,7 @@ def test_parse_period_name_handles_both_frequencies():
 
 
 def test_probe_release_handles_quarterly_series():
-    from sources.bcrp import probe_release
+    from data.sources.bcrp import probe_release
 
     def fake(url):
         # three QUARTERS ending at the target, in quarter ordinals
@@ -166,7 +166,7 @@ def test_probe_release_handles_quarterly_series():
 
 
 def test_probe_release_quarterly_is_strict_about_the_period():
-    from sources.bcrp import probe_release
+    from data.sources.bcrp import probe_release
     other = json.dumps({"periods": [{"name": "T1.26", "values": ["31399.65"]}]})
     nd = json.dumps({"periods": [{"name": "T2.26", "values": ["n.d."]}]})
     assert probe_release("X", "2026Q2", fetcher=lambda u: other) is False

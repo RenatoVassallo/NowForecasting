@@ -5,8 +5,8 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from pipeline.lib import refresh_events as ev
-from pipeline.lib.data_availability import build_availability
+from pipeline.lib import availability as ev
+from pipeline.lib.availability import build_availability
 
 
 def test_events_append_and_never_rewrite(tmp_path):
@@ -67,11 +67,11 @@ def test_error_events_drive_the_dashboard_status(tmp_path):
 
 def test_codes_for_maps_providers_and_targets():
     registry = {"series": [
-        {"internal_code": "a", "ingestion_script": "sources/commodities.py",
+        {"internal_code": "a", "ingestion_script": "data/sources/commodities.py",
          "monitor": {"type": "target_panel", "target": "pe_tot"}},
-        {"internal_code": "b", "ingestion_script": "targets/peru_gdp.py",
+        {"internal_code": "b", "ingestion_script": "data/targets/peru_gdp.py",
          "monitor": {"type": "target_panel", "target": "peru_gdp"}},
-        {"internal_code": "c", "ingestion_script": "sources/imf.py",
+        {"internal_code": "c", "ingestion_script": "data/sources/imf.py",
          "monitor": {"type": "tabular_file"}},
     ]}
     assert ev.codes_for(registry, provider="commodities") == ["a"]

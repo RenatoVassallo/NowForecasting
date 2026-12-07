@@ -1,7 +1,7 @@
 """Production block builders: pure Python, no notebook execution.
 
 One upstream block remains: the China satellite, whose path anchors China's
-unpublished quarter in the Peru BVAR fan (``pipeline.stages.domestic.var_fan``)
+unpublished quarter in the Peru BVAR fan (``pipeline.stages.forecast.var_fan``)
 and supplies the China presets of the scenario tool. It rebuilds its published
 object from source data and returns ``(DataFrame, report_lines, path)`` under
 the contract

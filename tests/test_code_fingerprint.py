@@ -17,7 +17,7 @@ import subprocess
 
 import pytest
 
-from pipeline.lib.context import _code_version, dirty_inventory
+from pipeline.lib.run import _code_version, dirty_inventory
 
 
 def _git(repo, *args):

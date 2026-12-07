@@ -16,9 +16,9 @@ import json
 import pandas as pd
 import pytest
 
-from pipeline.lib.context import RunContext
+from pipeline.lib.run import RunContext
 from pipeline.lib.store import RunStore
-from pipeline.stages._models import _previous_backtest
+from pipeline.stages.nowcast import _previous_backtest
 
 MEMBERS = ("RW", "Q-AR", "Bridge(leaders)", "P-MIDAS(leaders)")
 
@@ -56,7 +56,7 @@ def _prior_run(tmp_path, rid, *, as_of="2026-08-01", code="cur", reg="REG",
 
 
 def _store(tmp_path, monkeypatch, as_of="2026-08-04", code="cur", reg="REG"):
-    import pipeline.stages._models as M
+    import pipeline.stages.nowcast as M
 
     monkeypatch.setattr(M, "_current_registry_sha", lambda: reg)
     ctx = RunContext(as_of=pd.Timestamp(as_of), run_id=f"{as_of}__cur",

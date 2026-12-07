@@ -68,7 +68,7 @@ def test_combined_release_arrives_only_at_its_actual_date():
 
 
 def test_assemble_panel_keeps_january_structural_but_february_complete():
-    from analysis.data import assemble_panel
+    from data.panel import assemble_panel
 
     idx = pd.date_range("2023-01-01", "2024-06-01", freq="MS")
     cum = pd.Series(np.linspace(4, 6, len(idx)), index=idx)

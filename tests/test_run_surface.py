@@ -1,9 +1,10 @@
 """F2: the staged run directory is the ONLY production information surface.
 
 Blocks and stages write inside ``store.root`` and consume run-local paths;
-nothing in the current run reads or writes the global ``products/`` surface.
-The website edition is built from a PROMOTED run by ``products/publish_site.py``,
-so a failed or concurrent run can never partially update published outputs.
+nothing in the current run imports the ``publish`` package or writes outside
+the run. The website edition is built from a PROMOTED run by
+``publish/publish_site.py``, so a failed or concurrent run can never partially
+update published outputs.
 """
 
 from __future__ import annotations
@@ -40,15 +41,21 @@ def _non_docstring_strings(tree: ast.AST):
             yield node.value
 
 
-def test_no_run_participant_touches_the_products_surface():
+def test_no_run_participant_touches_the_publish_surface():
     offenders = []
     for f in SCANNED:
-        for s in _non_docstring_strings(ast.parse(f.read_text())):
-            if "products" in s:
+        tree = ast.parse(f.read_text())
+        for node in ast.walk(tree):
+            mods = ([a.name for a in node.names] if isinstance(node, ast.Import) else
+                    [node.module or ""] if isinstance(node, ast.ImportFrom) and not node.level
+                    else [])
+            offenders += [f"{f.relative_to(REPO)}: imports {m}" for m in mods
+                          if m == "publish" or m.startswith("publish.")]
+        for s in _non_docstring_strings(tree):
+            if "publish/" in s:
                 offenders.append(f"{f.relative_to(REPO)}: {s!r}")
     assert not offenders, (
-        "run participants reference the global products/ surface:\n"
-        + "\n".join(offenders))
+        "run participants reach the publication surface:\n" + "\n".join(offenders))
 
 
 def _fake_builder(tag):
@@ -66,13 +73,13 @@ def _fake_builder(tag):
 
 
 def test_interleaved_runs_never_share_block_paths(tmp_path, monkeypatch):
-    import pipeline.stages.chain as chain
-    from pipeline.lib.context import RunContext
+    import pipeline.stages.forecast as fc
+    from pipeline.lib.run import RunContext
     from pipeline.lib.store import RunStore
 
     fakes = {n: (_fake_builder(n), ("peru",)) for n in ("china", "other")}
-    monkeypatch.setattr(chain, "BLOCKS", fakes)
-    monkeypatch.setattr(chain, "ORDER", tuple(fakes))
+    monkeypatch.setattr(fc, "BLOCKS", fakes)
+    monkeypatch.setattr(fc, "ORDER", tuple(fakes))
 
     stores = {}
     for rid in ("2026-08-04__A", "2026-08-04__B"):
@@ -80,7 +87,7 @@ def test_interleaved_runs_never_share_block_paths(tmp_path, monkeypatch):
                          code_version="t")
         st = RunStore(tmp_path, ctx=ctx, staged=True)
 
-        chain.run(st, object())
+        fc.blocks(st, object())
         stores[rid] = st
 
     for rid, st in stores.items():

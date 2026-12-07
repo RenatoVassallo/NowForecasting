@@ -18,14 +18,14 @@ The model of the closed forecast lab (``docs/status/2026-12-04_forecast_var.md``
   conditioned too (a published China quarter; the released months of the
   monthly variables, as their mean); every other cell is free (the
   unconditional product), exact Gaussian conditioning per parameter draw
-  (``scenario.browser``);
+  (``forecast.scenario``);
 - the fan is the exact quantile of the mixture over draws of each draw's
   conditional Gaussian (Rao-Blackwellised), from a long chain thinned by
   ``model["thin"]``.
 
 Data interface: ``spec`` = {"order": [...], "target": name, "quarterly": {name:
 (source, column)}, "monthly": {name: column}, "delay_q": {...}, "delay_m": {...},
-"sample_start": "YYYY-MM-DD"} (``targets.peru_gdp.VAR_FAN``). Quarterly frames are
+"sample_start": "YYYY-MM-DD"} (``data.targets.peru_gdp.VAR_FAN``). Quarterly frames are
 dated at the first day of the quarter's END month (MIDAS convention).
 """
 
@@ -123,11 +123,11 @@ def fan(hist: pd.DataFrame, known: list, anchors: dict, model: dict,
     normal each h0 cell is pinned to per draw; the target is required, and a
     variable already observed at h0 (in ``known``) cannot be anchored.
 
-    The published fan is computed by the scenario engine (``scenario.browser``)
+    The published fan is computed by the scenario engine (``forecast.scenario``)
     from the very payload the page receives (thinned, rounded), with only the
     h0 conditions on: the page's "all free" state reproduces it.
     """
-    from scenario import browser
+    from forecast import scenario as browser
 
     order, H, P = spec["order"], model["horizon"], model["lags"]
     m = fit_bvar(hist, model, seed)
@@ -164,7 +164,7 @@ def fan(hist: pd.DataFrame, known: list, anchors: dict, model: dict,
 
 
 def tpn_ppf(p, mode: float, s_left: float, s_right: float) -> np.ndarray:
-    """Vectorised two-piece-normal quantile (``scenario.browser.tpn_quantile``)."""
+    """Vectorised two-piece-normal quantile (``forecast.scenario.tpn_quantile``)."""
     from scipy.stats import norm
 
     p = np.asarray(p, dtype=float)

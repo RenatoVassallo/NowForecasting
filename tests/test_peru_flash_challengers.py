@@ -15,8 +15,8 @@ import pandas as pd
 import pytest
 
 from pipeline.config import metadata
-from pipeline.lib import preflight
-from targets import peru_gdp as tgt
+from pipeline.lib import availability as preflight
+from data.targets import peru_gdp as tgt
 
 FLASH = metadata.PERU_FLASH
 SECTORAL = "Bridge (INEI flash, sectoral)"
@@ -34,7 +34,7 @@ def test_sectoral_is_a_member_and_benchmarks_are_not():
 def test_missing_inei_store_does_not_fail_the_panel(tmp_path, monkeypatch, capsys):
     if not (tgt.PROCESSED_DIR / "monthly_panel_spec3.parquet").exists():
         pytest.skip("private data layer absent (public clone)")
-    import sources.inei as inei
+    import data.sources.inei as inei
 
     monkeypatch.setattr(inei, "DEFAULT_CACHE_DIR", tmp_path / "no_inei_store")
     monthly, quarterly, panel = tgt.load_panel()
@@ -43,7 +43,7 @@ def test_missing_inei_store_does_not_fail_the_panel(tmp_path, monkeypatch, capsy
     assert "INEI flash block unavailable" in capsys.readouterr().out
 
     from MIDAS.realtime import RealtimeEngine
-    from pipeline.lib import modelset
+    from pipeline.lib import models as modelset
 
     models = modelset.build({k: metadata.MODELS["peru_gdp"][k]
                              for k in ("M-AR", SECTORAL)})
@@ -70,7 +70,7 @@ def test_sectoral_challenger_present_by_default_and_finite():
     if not (tgt.PROCESSED_DIR / "monthly_panel_spec3.parquet").exists():
         pytest.skip("private data layer absent (public clone)")
     from MIDAS.realtime import RealtimeEngine
-    from pipeline.lib import modelset
+    from pipeline.lib import models as modelset
 
     _, _, panel = tgt.load_panel()
     mod = modelset.build({SECTORAL: metadata.MODELS["peru_gdp"][SECTORAL]})[SECTORAL]
@@ -85,7 +85,7 @@ def test_missing_sector_levels_give_nan_and_a_warning(monkeypatch, capsys):
     if not (tgt.PROCESSED_DIR / "monthly_panel_spec3.parquet").exists():
         pytest.skip("private data layer absent (public clone)")
     from MIDAS.realtime import RealtimeEngine
-    from pipeline.lib import modelset
+    from pipeline.lib import models as modelset
 
     real = tgt.load_processed
 

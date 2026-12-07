@@ -70,7 +70,7 @@ def test_anchor_pool_matches_the_nowcast_pool():
 
 
 def test_tpn_anchors_reproduce_the_published_density_on_the_kept_draws():
-    from scenario.browser import tpn_quantile
+    from forecast.scenario import tpn_quantile
     mode, sl, sr = 3.01, 1.0, 0.93
     a = vf.tpn_anchors(mode, sl, sr, D=10000, thin=10, seed=1)
     kept = a[::10]

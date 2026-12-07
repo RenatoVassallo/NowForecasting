@@ -17,9 +17,9 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from pipeline.lib import release_calendar as rc
-from pipeline.lib.data_availability import build_availability
-from pipeline.lib.preflight import evaluate
+from pipeline.lib import availability as rc
+from pipeline.lib.availability import build_availability
+from pipeline.lib.availability import evaluate
 
 
 def _registry_rows():

@@ -16,7 +16,7 @@ REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from sources import inei as di  # noqa: E402
+from data.sources import inei as di  # noqa: E402
 
 
 # --------------------------------------------------------------------------------------

@@ -1,8 +1,8 @@
 # NowForecasting CI: the public contract surface.
 #
-# A public clone carries the framework, the pipeline, the tracked registry and
-# the calibration manifest; the private data layer (sources/, input/, output/,
-# notebooks/, calibration binaries) stays local. Tests that need private data
+# A public clone carries the framework, the pipeline, the data-retrieval code
+# (data/sources/), the tracked registry and the calibration manifest; the data
+# itself (input/, output/, notebooks/, calibration binaries) stays local. Tests that need private data
 # skip themselves with an explicit reason, so this workflow is the executable
 # definition of the public/private reproducibility boundary.
 

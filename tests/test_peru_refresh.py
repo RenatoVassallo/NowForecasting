@@ -20,7 +20,7 @@ if not (Path(__file__).resolve().parents[1] / "input").exists():
     pytest.skip("private data layer absent (public clone)",
                 allow_module_level=True)
 
-import targets.peru_gdp as pg
+import data.targets.peru_gdp as pg
 
 
 def test_due_rule_boundaries():
@@ -38,9 +38,9 @@ def test_due_rule_boundaries():
 
 
 def _mute_inei(monkeypatch):
-    fake = types.ModuleType("sources.inei")
+    fake = types.ModuleType("data.sources.inei")
     fake.update_inei_latest = lambda: {"new_reports": []}
-    monkeypatch.setitem(sys.modules, "sources.inei", fake)
+    monkeypatch.setitem(sys.modules, "data.sources.inei", fake)
 
 
 def test_refresh_raises_when_due_but_unbuildable(monkeypatch):

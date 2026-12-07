@@ -5,7 +5,7 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from pipeline.lib.preflight import BLOCKING, evaluate
+from pipeline.lib.availability import BLOCKING, evaluate
 
 
 def _registry(required, optional=()):

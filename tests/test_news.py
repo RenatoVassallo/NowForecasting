@@ -86,8 +86,8 @@ def test_bvar_compute_equals_evaluate_at_its_own_state(monkeypatch):
 
 def test_every_member_input_has_a_release_unit():
     from pipeline.config import metadata
-    from pipeline.lib import modelset
-    from targets import peru_gdp as tgt
+    from pipeline.lib import models as modelset
+    from data.targets import peru_gdp as tgt
 
     members = metadata.ADAPTIVE_MEMBERS["peru_gdp"]
     specs = {m: metadata.MODELS["peru_gdp"][m] for m in members}

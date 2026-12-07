@@ -138,8 +138,8 @@ class RunStore:
         could read must be declared and hashed). The failure path uses
         ``strict=False`` so a broken run can still record what it produced.
         """
-        from pipeline.lib.inputs import registry_sha
-        from pipeline.lib.provenance import calibration_inputs, declared_seeds
+        from pipeline.lib.run import registry_sha
+        from pipeline.lib.run import calibration_inputs, declared_seeds
 
         man = self._manifest
         man["environment"] = _environment()
@@ -149,7 +149,7 @@ class RunStore:
         try:
             # per-file inventory behind the +dirty digest: lets two differing
             # code fingerprints be diagnosed path by path
-            from pipeline.lib.context import dirty_inventory
+            from pipeline.lib.run import dirty_inventory
             man["code_inventory"] = dirty_inventory()
         except Exception:
             man["code_inventory"] = "unavailable"

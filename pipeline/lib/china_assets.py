@@ -51,8 +51,8 @@ def build_ladder(n_jobs: int = 8) -> pd.DataFrame:
     """The China release-cycle nowcast ladder on the corrected panel."""
     from nowcast import release_cycle
     from pipeline.config import metadata
-    from pipeline.lib import modelset
-    from targets import china as tgt
+    from pipeline.lib import models as modelset
+    from data.targets import china as tgt
 
     _, _, panel = tgt.load_panel()
     models = modelset.build(metadata.MODELS["china"])
@@ -67,7 +67,7 @@ def build_horizon(ladder: pd.DataFrame) -> pd.DataFrame:
     import forecast
     from pipeline.blocks import _china_model as cm
     from pipeline.config import metadata
-    from targets import china as tgt
+    from data.targets import china as tgt
 
     _, _, panel = cm.load_panel_with_us()
     ladder_hist = ladder[ladder.y_true.notna()]
@@ -97,8 +97,8 @@ def build_tilt(ladder: pd.DataFrame, horizon_bt: pd.DataFrame,
     from forecast import tilt as ftilt
     from pipeline.blocks import _china_model as cm
     from pipeline.config import metadata
-    from sources import imf
-    from targets import china as tgt
+    from data.sources import imf
+    from data.targets import china as tgt
 
     as_of = pd.Timestamp(as_of).normalize()
     _, quarterly, panel = cm.load_panel_with_us()
@@ -233,8 +233,8 @@ def main(argv=None):
 
     if args.freeze:
         from pipeline.blocks._china_model import MEMBERS
-        from pipeline.lib.calibration_assets import freeze_asset
-        from pipeline.lib.context import _code_version
+        from pipeline.lib.run import freeze_asset
+        from pipeline.lib.run import _code_version
 
         extra = {"panel_rule": PANEL_RULE,
                  "generated_on": str(as_of.date()),

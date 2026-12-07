@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[1]
-PRODUCTION = ("pipeline", "forecast", "core", "targets", "nowcast")
+PRODUCTION = ("pipeline", "data", "core", "nowcast", "forecast", "cycle", "publish")
 
 
 def _non_docstring_strings(tree: ast.AST):
@@ -53,8 +53,24 @@ def test_production_code_never_references_notebooks():
         "production references notebook paths:\n" + "\n".join(offenders)
 
 
+def test_production_code_never_imports_research():
+    """research/ is the notebooks' toolbox: a stage that needs a module moves it in."""
+    offenders = []
+    for pkg in PRODUCTION:
+        for f in sorted((REPO / pkg).rglob("*.py")):
+            if "__pycache__" in f.parts:
+                continue
+            for node in ast.walk(ast.parse(f.read_text())):
+                mods = ([a.name for a in node.names] if isinstance(node, ast.Import) else
+                        [node.module or ""] if isinstance(node, ast.ImportFrom)
+                        and not node.level else [])
+                offenders += [f"{f.relative_to(REPO)}: {m}" for m in mods
+                              if m == "research" or m.startswith("research.")]
+    assert not offenders, "production imports research code:\n" + "\n".join(offenders)
+
+
 def test_asset_loader_verifies_the_frozen_hash(tmp_path):
-    from pipeline.lib.calibration_assets import ASSETS, asset_path
+    from pipeline.lib.run import ASSETS, asset_path
 
     name, fname = next(iter(ASSETS.items()))
     (tmp_path / fname).write_bytes(b"frozen bytes")
@@ -74,7 +90,7 @@ def test_asset_loader_verifies_the_frozen_hash(tmp_path):
 
 
 def test_every_declared_asset_is_frozen_and_intact():
-    from pipeline.lib.calibration_assets import ASSETS, ROOT, asset_path
+    from pipeline.lib.run import ASSETS, ROOT, asset_path
 
     present = [f for f in ASSETS.values() if (ROOT / f).exists()]
     if not (ROOT / "MANIFEST.json").exists() or not present:

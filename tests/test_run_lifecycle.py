@@ -13,7 +13,7 @@ import json
 import pandas as pd
 import pytest
 
-from pipeline.lib.context import RunContext
+from pipeline.lib.run import RunContext
 from pipeline.lib.store import RunStore
 
 

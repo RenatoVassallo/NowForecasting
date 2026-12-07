@@ -6,7 +6,7 @@ Inputs, in order of authority:
 
 1. the EXISTING registry entries (the production-critical set is hand-curated;
    the builder never rewrites them, it only injects newly required fields);
-2. `sources/catalog.csv` active rows (provider, codes, units, lags, transforms);
+2. `data/sources/catalog.csv` active rows (provider, codes, units, lags, transforms);
 3. the target modules' ``DELAYS`` dictionaries, which hold the publication lags
    the models ACTUALLY use (they fill the catalog's missing NBS lags and are
    cross-checked against the catalog everywhere both exist);
@@ -28,7 +28,7 @@ import pandas as pd
 
 REPO = Path(__file__).resolve().parents[2]
 REGISTRY = REPO / "pipeline" / "config" / "data_registry.json"
-CATALOG = REPO / "sources" / "catalog.csv"
+CATALOG = REPO / "data" / "sources" / "catalog.csv"
 RECON = REPO / "docs" / "registry_reconciliation.md"
 
 SOURCE_URLS = {
@@ -59,9 +59,9 @@ LAG_OVERRIDES: dict[str, tuple[int, str]] = {}
 
 
 def _delay_maps():
-    import targets.china as cn
-    import targets.commodities as cmd
-    import targets.usa as us
+    import data.targets.china as cn
+    import data.targets.commodities as cmd
+    import data.targets.usa as us
 
     return {"china": dict(cn.DELAYS), "commodities": dict(cmd.DELAYS),
             "usa": dict(us.DELAYS)}
@@ -69,8 +69,8 @@ def _delay_maps():
 
 def _panels():
     """(name -> monthly frame) for column mapping; loaded once, offline."""
-    import targets
-    from targets import commodities as cmd
+    from data import targets
+    from data.targets import commodities as cmd
 
     out = {}
     for name in ("peru_gdp", "china", "usa"):
@@ -185,7 +185,7 @@ def build() -> dict:
             "geographic_coverage": str(r["country"]),
             "start_date": start,
             "release_calendar": {"rule": "period_end_plus_lag",
-                                 "source": "sources/catalog.csv reconciled with "
+                                 "source": "data/sources/catalog.csv reconciled with "
                                            "target-module DELAYS"},
             "publication_lag_days": lag,
             "revision_policy": "latest-revised snapshot; no source-vintage archive",
@@ -195,7 +195,7 @@ def build() -> dict:
                                           "A": "annual", "D": "daily"}.get(
                                               str(r["frequency"]), "unknown"),
             "current_availability_status": None,
-            "ingestion_script": f"sources/{provider}.py",
+            "ingestion_script": f"data/sources/{provider}.py",
             "downstream_models": (PANEL_MODELS[pname] if pname else ["catalog only"]),
             "fallback_source": None,
             "validation_rules": {"unique_periods": True, "monotonic_periods": True,
@@ -209,7 +209,7 @@ def build() -> dict:
 
     out = dict(existing)
     out["schema_version"] = "0.2.0"
-    out["scope"] = ("Every active series in sources/catalog.csv plus the hand-curated "
+    out["scope"] = ("Every active series in data/sources/catalog.csv plus the hand-curated "
                     "production-critical set. Static economic metadata only; refresh "
                     "outcomes live in the append-only event log "
                     "(output/data_quality/refresh_events.jsonl).")
@@ -219,7 +219,7 @@ def build() -> dict:
 
 def write_reconciliation(conflicts: list[dict]):
     lines = ["# Registry reconciliation", "",
-             "Publication-lag conflicts between `sources/catalog.csv` and the",
+             "Publication-lag conflicts between `data/sources/catalog.csv` and the",
              "target modules' `DELAYS` dictionaries, and how each was resolved.",
              "Rule: where both declare a value and disagree, the LARGER lag wins,",
              "because claiming a release earlier than it happens is the direction",

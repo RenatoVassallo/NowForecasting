@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "frozen_on": "2026-08-04",
-  "policy": "Production reads these artifacts ONLY through pipeline.lib.calibration_assets.asset_path, which verifies the sha256 below. Refreshing an artifact is a deliberate act: replace the file, update this manifest, commit both together. A lab rerun that rewrites notebook outputs cannot change production.",
+  "policy": "Production reads these artifacts ONLY through pipeline.lib.run.asset_path, which verifies the sha256 below. Refreshing an artifact is a deliberate act: replace the file, update this manifest, commit both together. A lab rerun that rewrites notebook outputs cannot change production.",
   "assets": {
     "china_ladder_full.parquet": {
       "sha256": "8e611fe38b0c135566a68f5adb641f74551ca0f06564931929724909ae5cdcba",

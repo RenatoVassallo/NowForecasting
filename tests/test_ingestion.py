@@ -17,7 +17,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 
-if not (REPO / "sources").exists():
+if not (REPO / "data" / "sources").exists():
     pytest.skip("private data layer absent (public clone)",
                 allow_module_level=True)
 
@@ -38,7 +38,7 @@ def test_bcrp_call_matches_macropy_signature():
 
 
 def test_bcrp_provider_uses_named_arguments_only():
-    src = (REPO / "sources" / "bcrp.py").read_text()
+    src = (REPO / "data" / "sources" / "bcrp.py").read_text()
     assert "get_bcrp_data(list(mapping), **kw_call)" in src
     assert "list(mapping), list(mapping.values())" not in src
 
@@ -47,7 +47,7 @@ def test_bcrp_provider_uses_named_arguments_only():
 # atomic writes and validation
 # --------------------------------------------------------------------------- #
 def test_atomic_write_replaces_only_on_success(tmp_path):
-    from sources.base import atomic_write_parquet
+    from data.sources.base import atomic_write_parquet
 
     p = tmp_path / "cache.parquet"
     atomic_write_parquet(pd.DataFrame({"a": [1.0]}), p)
@@ -63,7 +63,7 @@ def test_atomic_write_replaces_only_on_success(tmp_path):
 
 
 def test_validate_cache_blocks_degraded_frames():
-    from sources.base import validate_cache
+    from data.sources.base import validate_cache
 
     prior = pd.DataFrame({"p_copper": [1.0], "pe_tot": [2.0]})
     fresh_ok = pd.DataFrame({"p_copper": [1.1], "pe_tot": [2.1]})
@@ -83,7 +83,7 @@ def test_validate_cache_blocks_degraded_frames():
 # --------------------------------------------------------------------------- #
 @pytest.fixture()
 def _commodities(tmp_path, monkeypatch):
-    cmod = pytest.importorskip("sources.commodities")
+    cmod = pytest.importorskip("data.sources.commodities")
     monkeypatch.setattr(cmod, "CACHE_DIR", tmp_path)
     idx = pd.date_range("2024-01-01", periods=6, freq="MS")
     full = pd.DataFrame({c: 1.0 for c in cmod.REQUIRED_COLUMNS}, index=idx)
@@ -138,13 +138,13 @@ def test_successful_refresh_is_written_atomically(_commodities, monkeypatch):
 # NBS refresh path
 # --------------------------------------------------------------------------- #
 def test_china_refresh_bypasses_response_caches():
-    src = (REPO / "targets" / "china.py").read_text()
+    src = (REPO / "data" / "targets" / "china.py").read_text()
     assert '_fetch_nbs("M", refresh=True)' in src
     assert '_fetch_nbs("Q", refresh=True)' in src
 
 
 def test_nbs_client_supports_age_invalidation():
-    import sources.nbs as nbs
+    import data.sources.nbs as nbs
 
     sig = inspect.signature(nbs.get_nbs_data)
     assert "max_age_days" in sig.parameters
@@ -161,8 +161,8 @@ def test_commodity_panel_keeps_faster_series_current():
     import sys
 
     sys.path.insert(0, str(REPO))
-    import targets
-    from targets import commodities as cmd
+    from data import targets
+    from data.targets import commodities as cmd
 
     us_m, _, _ = targets.get("usa").load_panel()
     pm, _, _ = cmd.SPECS["pe_tot"].load_panel()

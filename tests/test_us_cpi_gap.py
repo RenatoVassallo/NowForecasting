@@ -9,7 +9,7 @@ later (October 2026 is published); otherwise the availability preflight sees
 import numpy as np
 import pandas as pd
 
-from targets.usa import bridge_skipped_months
+from data.targets.usa import bridge_skipped_months
 
 
 def _cpi():

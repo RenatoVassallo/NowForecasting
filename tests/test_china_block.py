@@ -33,7 +33,7 @@ def test_missing_required_input_raises_instead_of_restamping(tmp_path):
     """
     import json
 
-    from pipeline.lib.calibration_assets import asset_path
+    from pipeline.lib.run import asset_path
 
     with pytest.raises(RuntimeError, match="manifest missing"):
         asset_path("china_ladder_full", root=tmp_path)

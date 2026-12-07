@@ -1,4 +1,4 @@
-"""scenario/browser.py and its JavaScript twin products/web/scenario_engine.js."""
+"""forecast/scenario.py and its JavaScript twin publish/web/scenario_engine.js."""
 
 import json
 import shutil
@@ -10,10 +10,10 @@ import pytest
 from scipy import stats
 
 from forecast import conditional as fc
-from scenario import browser as sb
+from forecast import scenario as sb
 
 REPO = Path(__file__).resolve().parents[1]
-JS = REPO / "products" / "web" / "scenario_engine.js"
+JS = REPO / "publish" / "web" / "scenario_engine.js"
 
 
 def _system(D=40, H=5, n=3, p=2, seed=1):

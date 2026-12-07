@@ -25,7 +25,7 @@ figure averaged only Bridge and P-MIDAS. The rule now:
 
 The artifact is one CSV row written INSIDE the run directory (the staged run
 is the only information surface; the website edition is built from the
-promoted run by ``products/site_export.py``). Consumers pass the run-local path
+promoted run by ``publish/site_export.py``). Consumers pass the run-local path
 explicitly and must check ``as_of`` against their run context; a mismatch
 means the stages were run on different information sets and publication must
 stop.
