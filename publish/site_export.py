@@ -28,6 +28,7 @@ pipeline's own release-delay rules.
 from __future__ import annotations
 
 import argparse
+import csv
 import shutil
 import json
 import sys
@@ -102,7 +103,7 @@ TEXT = {
         "tip_before": "{q} · {date} · {n} days before GDP",
         "tip_out": "{q} · {date} · GDP out",
         "prev_band": "{q}: {p}% band",
-        "ensemble_q": "{q} ensemble",
+        "ensemble_q": "{q} model average",
         "prev_out": "{q} out {v}",
         "vline_out": "{q} release", "vline_today": "{date}",
         "band": "{p}% band",
@@ -139,9 +140,9 @@ TEXT = {
         "b_change": "In all, the nowcast moved {x} pp. The table shows how much each model added.",
         "b_norelease": "No new data arrived; the change comes from re-estimating the models.",
         "b_outlook_h": "Outlook",
-        "b_annual": "GDP would grow {a}% in {y} and {b}% in {y2} (model projection).",
+        "b_annual": "GDP would grow {a}% in {y} and {b}% in {y2} (model forecast).",
         "b_annual_band": "GDP would grow {a}% in {y} and {b}% in {y2}. The {y2} figure is a model "
-                         "projection, with a 60% band of {lo} to {hi}.",
+                         "forecast, with a 60% band of {lo} to {hi}.",
         "b_fc_item": "{which} ({q}): {v}%, with a 60% band of {lo} to {hi}.",
         "b_fc_next": "Next quarter", "b_fc_four": "Four quarters ahead",
         "b_gap_h": "Output gap",
@@ -176,7 +177,7 @@ TEXT = {
         "tip_before": "{q} · {date} · {n} días antes del PBI",
         "tip_out": "{q} · {date} · publicación del PBI",
         "prev_band": "{q}: banda al {p}%",
-        "ensemble_q": "Combinación {q}",
+        "ensemble_q": "Promedio de modelos {q}",
         "prev_out": "{q} observado {v}",
         "vline_out": "Publicación {q}", "vline_today": "{date}",
         "band": "Banda al {p}%",
@@ -216,9 +217,9 @@ TEXT = {
         "b_norelease": "No llegó ningún dato nuevo; el cambio se debe a que los modelos se volvieron "
                        "a estimar.",
         "b_outlook_h": "Perspectivas",
-        "b_annual": "El PBI crecería {a}% en {y} y {b}% en {y2} (proyección del modelo).",
-        "b_annual_band": "El PBI crecería {a}% en {y} y {b}% en {y2}. La cifra de {y2} es una "
-                         "proyección del modelo, con banda al 60% de {lo} a {hi}.",
+        "b_annual": "El PBI crecería {a}% en {y} y {b}% en {y2} (pronóstico del modelo).",
+        "b_annual_band": "El PBI crecería {a}% en {y} y {b}% en {y2}. La cifra de {y2} es un "
+                         "pronóstico del modelo, con banda al 60% de {lo} a {hi}.",
         "b_fc_item": "{which} ({q}): {v}%, con banda al 60% de {lo} a {hi}.",
         "b_fc_next": "Próximo trimestre", "b_fc_four": "Dentro de cuatro trimestres",
         "b_gap_h": "Brecha del producto",
@@ -312,13 +313,13 @@ MODEL_INFO = {
 }
 # display names; every model with a description has one in every language
 DISPLAY = {
-    "en": {"Adaptive-IC": "Adaptive ensemble", "Ensemble": "Ensemble",
+    "en": {"Adaptive-IC": "Adaptive ensemble", "Ensemble": "Model average",
            "Bridge(leaders)": "Bridge (leaders)", "P-MIDAS(leaders)": "P-MIDAS (leaders)",
            "Q-AR": "AR(1), quarterly", "RW": "Random walk", "M-AR": "AR, monthly GDP",
            "Bridge (INEI flash, sectoral)": "Bridge (INEI flash, sectoral)",
            "Bridge (INEI flash)": "Bridge (INEI flash)", "DFM (m/m)": "DFM (m/m)",
            "BVAR (monthly)": "BVAR (monthly)", "Level carry": "Level carry"},
-    "es": {"Adaptive-IC": "Combinación adaptativa", "Ensemble": "Combinación",
+    "es": {"Adaptive-IC": "Combinación adaptativa", "Ensemble": "Promedio de modelos",
            "Bridge(leaders)": "Bridge (adelantados)", "P-MIDAS(leaders)": "P-MIDAS (adelantados)",
            "Q-AR": "AR(1), trimestral", "RW": "Caminata aleatoria", "M-AR": "AR, PBI mensual",
            "Bridge (INEI flash, sectoral)": "Bridge (flash INEI, sectorial)",
@@ -672,10 +673,10 @@ def information_clock(quarter: pd.Period, as_of, delays, lang: str = "en") -> di
             r = released_on(m, d)
             if r > as_of:
                 upcoming.append({"date": str(r.date()), "label": SHORT[lang].get(col, col),
-                                 "period": fdate(m, lang, "month")})
+                                 "period": fdate(m, lang, "month"), "group": col})
     pub = quarter.to_timestamp(how="end").normalize() + pd.Timedelta(days=GDP_DELAY_DAYS)
     upcoming.append({"date": str(pub.date()), "label": tx(lang, "gdp_quarterly"),
-                     "period": str(quarter)})
+                     "period": str(quarter), "group": "g_pbiq"})
     upcoming = sorted(upcoming, key=lambda x: x["date"])[:6]
     return {"months": [fdate(m, lang, "mon") for m in months], "rows": rows,
             "upcoming": upcoming}
@@ -816,7 +817,7 @@ def news_parts(news: pd.DataFrame | None, p0: dict, p1: dict, lang: str = "en") 
         if abs(r.value) < 1e-9:
             continue
         rel = r.unit not in special
-        rows.append({"kind": "release" if rel else "model", "unit": r.unit,
+        rows.append({"kind": "release" if rel else "model", "unit": r.unit, "group": r.group,
                      "key": STRIP_OF.get(r.group, "reest"),
                      "label": UNIT[lang].get(r.unit, r.unit) if rel else tx(lang, special[r.unit]),
                      "period": fdate(r.period, lang, "month") if rel and pd.notna(r.period) else None,
@@ -889,26 +890,65 @@ def accuracy_by_day(nc: pd.DataFrame, as_of, models) -> list[dict]:
     return sorted(out, key=lambda r: -r["days_to_publication"])
 
 
-def live_record(gdp: pd.Series) -> list[dict]:
-    """Every nowcast actually published by a promoted run, against today's data."""
+EDITIONS = REPO / "output" / "editions"   # publish/edition.py: the archive of what was published
+
+
+def live_editions(root: Path = EDITIONS) -> set[str]:
+    """The as-of dates the public site served: editions with a ``live`` event."""
+    f = Path(root) / "ledger.csv"
+    if not f.exists():
+        return set()
+    with open(f, newline="") as fh:
+        return {r["as_of"] for r in csv.DictReader(fh) if r.get("event") == "live"}
+
+
+def first_releases(root: Path = EDITIONS) -> dict[str, float]:
+    f = Path(root) / "outcomes.csv"
+    if not f.exists():
+        return {}
+    with open(f, newline="") as fh:
+        return {r["quarter"]: float(r["first_release"]) for r in csv.DictReader(fh)}
+
+
+def edition_record(current: dict, gdp: pd.Series, root: Path = EDITIONS) -> list[dict]:
+    """Every published edition's nowcast against its quarter's FIRST release.
+
+    Published: the archived editions with a ``live`` event, plus the edition being
+    exported (``current``: as_of, quarter, days_to_publication, nowcast). The outcome is
+    the quarter's first release (output/editions/outcomes.csv); a quarter this run is
+    the first to see (newer than the archive's last_published_quarter.txt, i.e. not yet
+    logged because the archive runs after the export) takes this run's value, which is
+    that first release. Never today's revised figure of an older release."""
+    root = Path(root)
+    live = live_editions(root)
     rows = []
-    for p in sorted(RUNS.glob("20*/peru_nowcast_official.csv")):
-        man = p.parent / "manifest.json"
-        if not man.exists() or json.loads(man.read_text()).get("status") != "success":
+    for man in sorted(root.glob("20*/manifest.json")):
+        m = json.loads(man.read_text())
+        a = m["as_of"]
+        if a == current["as_of"]:
             continue
-        r = pd.read_csv(p).iloc[0]
-        q = pd.Period(str(r["quarter"]), freq="Q")
-        ix = q.asfreq("M", "e").to_timestamp()
-        out = float(gdp.loc[ix]) if ix in gdp.index else None
-        rows.append({"run": p.parent.name, "as_of": str(r["as_of"])[:10], "quarter": str(q),
-                     "days_to_publication": int(-r["days_to_publication"]),
-                     "nowcast": _r(r["value"]), "outcome": _r(out),
-                     "error": _r(None if out is None else out - float(r["value"]))})  # outcome - nowcast
-    # one row per quarter: the last nowcast published before the outcome (runs sort by id)
-    last = {}
-    for row in rows:
-        last[row["quarter"]] = row
-    return sorted(last.values(), key=lambda x: x["quarter"])
+        if a not in live:
+            print(f"  [warn] edition {a} was committed but has no live record: left out of "
+                  "the track record (python -m publish.edition --live, once it is served)")
+            continue
+        h = m.get("headline") or {}
+        page = man.parent / "data" / "nowcast" / data_name(LANGS[0])
+        n = (json.loads(page.read_text()).get("nowcast") or {}) if page.exists() else {}
+        rows.append({"run": m["run_id"], "as_of": a, "quarter": h.get("quarter"),
+                     "days_to_publication": n.get("days_to_publication"),
+                     "nowcast": h.get("value")})
+    rows.append(current)
+    first = first_releases(root)
+    state = root / "last_published_quarter.txt"
+    seen = state.read_text().strip() if state.exists() else None
+    for r in rows:
+        y = first.get(r["quarter"])
+        if y is None and seen is not None and r["quarter"] > seen:
+            ix = pd.Period(r["quarter"], freq="Q").asfreq("M", "e").to_timestamp()
+            y = float(gdp.loc[ix]) if ix in gdp.index else None
+        r["outcome"] = _r(y)
+        r["error"] = _r(None if y is None else y - float(r["nowcast"]))   # outcome - nowcast
+    return sorted(rows, key=lambda x: x["as_of"])
 
 
 # ----------------------------------------------------------------------------------
@@ -1275,7 +1315,9 @@ def build(run: Path, uc_path: Path | None, window_days: int,
 
     order = sorted(ids, key=lambda m: (ROLE_ORDER[role(m)], ids.index(m)))
     accuracy = accuracy_by_day(nc, as_of, order)
-    record = live_record(gdp)
+    record = edition_record({"run": run.name, "as_of": as_of, "quarter": str(quarter),
+                             "days_to_publication": int(-off["days_to_publication"]),
+                             "nowcast": _r(off["value"], 2)}, gdp)
     hist = gdp[gdp.index >= gdp.index.max() - pd.DateOffset(years=5)]
     history = [{"quarter": q_label(ix), "gdp_yoy": _r(v, 2)} for ix, v in hist.items()]
     gap = json.loads(Path(uc_path).read_text()) if uc_path is not None else None
@@ -1288,6 +1330,11 @@ def build(run: Path, uc_path: Path | None, window_days: int,
             band = annual_band(SCENARIO, an["year"])
             if band is not None:
                 an["band"] = band
+
+    # the reference projections of the page's two years (publish/references.py)
+    from publish import references
+    years = tuple(a["year"] for a in (annual, annual_next) if a is not None)
+    refs = references.build(as_of, years, langs) if years else {}
 
     def localized(lang: str) -> dict:
         """The page data in one language: same numbers, the language's strings."""
@@ -1327,12 +1374,16 @@ def build(run: Path, uc_path: Path | None, window_days: int,
             "models": models,
             "accuracy": accuracy,
             "record": record,
+            # the record holds every published edition against its quarter's first release
+            "record_basis": "first_release",
             "history": history,
         }
         if annual is not None:
             out["annual"] = annual
         if annual_next is not None:
             out["annual_next"] = annual_next
+        if refs.get(lang):
+            out["references"] = refs[lang]
         if gap is not None:
             out["gap"] = gap
         if vfan is not None:
@@ -1547,6 +1598,7 @@ def write_bulletin(data: dict, site: Path, lang: str = "en") -> Path:
     """A snapshot post for the media: numbers frozen in front matter (headline, annual
     growth, the forecast table, the gap, the frozen forecast chart, the share card),
     prose generated from them."""
+    from publish import messages
     n, c = data["nowcast"], data["change"]
     if abs(c["delta"] or 0) < 0.005:
         verb = tx(lang, "b_unchanged")
@@ -1625,6 +1677,8 @@ def write_bulletin(data: dict, site: Path, lang: str = "en") -> Path:
                  **{k: g["gap"].get(k) for k in ("median", L, U)},
                  "potential_yoy": g["potential_yoy"]["median"],
                  "potential_2y": g.get("potential_2y", {}).get("median")} if g else None),
+        # up to three key messages, above their relevance thresholds (publish/messages.py)
+        "messages": messages.compose(data, lang),
         "sections": sections,
         "next_update": data.get("next_update"),
         "parts": c["parts"], "releases": c["releases"], "run_id": data["run_id"],

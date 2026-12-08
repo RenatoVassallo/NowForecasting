@@ -33,7 +33,7 @@ from publish.brand import FC, INK, NOW, RULE, SERIF, _serif, _wrap, explainer, s
 from publish.site_export import gap_level  # noqa: E402
 
 GREY = "#8C8C8C"
-MEMBERS = [("Ensemble", {"es": "Combinación", "en": "Combination"}),
+MEMBERS = [("Ensemble", {"es": "Promedio de modelos", "en": "Model average"}),
            ("DFM (m/m)", {"es": "DFM (factores dinámicos)", "en": "DFM (dynamic factors)"}),
            ("BVAR (monthly)", {"es": "BVAR mensual", "en": "Monthly BVAR"}),
            ("Bridge (INEI flash, sectoral)", {"es": "Bridge (avance INEI)", "en": "Bridge (INEI flash)"}),
@@ -263,7 +263,7 @@ def p_bridge(out, data, lang):
                 f"Lejos de la publicación, sin avance disponible, es el peor miembro ({f(b[120])} p.p.).",
                 f"Cuando llega el avance del INEI, alcanza a los demás ({f(b[15])} p.p. a 15 días) y su "
                 "lectura es directa: si fue la electricidad o el cemento."],
-        note="Notas: pseudo tiempo real, últimos diez años sin 2020 y 2021. En rojo, el Bridge; en azul, la combinación."),
+        note="Notas: pseudo tiempo real, últimos diez años sin 2020 y 2021. En rojo, el Bridge; en azul, el promedio de modelos."),
         "en": dict(
         title="The bridge equation: the simplest model in the ensemble",
         chart="Nowcast error by days to the GDP release (back-test, RMSE)",
@@ -287,7 +287,7 @@ def p_dfm(out, data, lang):
         points=["Resume trece indicadores mensuales en un factor global y uno por bloque (datos duros, encuestas).",
                 "El filtro de Kalman maneja el borde irregular: cada serie entra cuando llega.",
                 f"Es el mejor miembro lejos de la publicación ({f(d[120])} p.p. a 120 días)."],
-        note="Notas: pseudo tiempo real, últimos diez años sin 2020 y 2021. En rojo, el DFM; en azul, la combinación."),
+        note="Notas: pseudo tiempo real, últimos diez años sin 2020 y 2021. En rojo, el DFM; en azul, el promedio de modelos."),
         "en": dict(
         title="The dynamic factor model: many series, few common forces",
         chart="Nowcast error by days to the GDP release (back-test, RMSE)",
@@ -310,7 +310,7 @@ def p_bvar(out, data, lang):
                 "encoge hacia caminatas aleatorias.",
                 "La fuerza del prior se elige con los datos, maximizando la verosimilitud marginal.",
                 f"Los meses faltantes son su esperanza condicional: {f(v[60])} p.p. a 60 días de la publicación."],
-        note="Notas: pseudo tiempo real, últimos diez años sin 2020 y 2021. En rojo, el BVAR; en azul, la combinación."),
+        note="Notas: pseudo tiempo real, últimos diez años sin 2020 y 2021. En rojo, el BVAR; en azul, el promedio de modelos."),
         "en": dict(
         title="The monthly Bayesian VAR: statistical discipline for many parameters",
         chart="Nowcast error by days to the GDP release (back-test, RMSE)",
@@ -517,7 +517,7 @@ def draw_ensemble_error(ax, data: dict, lang: str = "es"):
     ax.plot(xs, [r["RW"] for r in acc], color="#B5B5B5", lw=1.4, ls=(0, (3, 2)),
             label={"es": "Referencia: caminata aleatoria", "en": "Benchmark: random walk"}[lang])
     ax.plot(xs, [r["Ensemble"] for r in acc], color=NOW["light"], lw=2.8, marker="o", ms=6,
-            label={"es": "NowForecasting (combinación)", "en": "NowForecasting (combination)"}[lang])
+            label={"es": "NowForecasting (promedio de modelos)", "en": "NowForecasting (model average)"}[lang])
     ax.legend(loc="upper right", frameon=False, prop={"family": SERIF, "size": 16})
     ax.set_xlim(xs[0] + 3, xs[-1] - 3)
     ax.set_ylim(0, max(max(r["RW"], r["Ensemble"]) for r in acc) * 1.12)

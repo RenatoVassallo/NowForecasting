@@ -1,8 +1,12 @@
-\section{Forecast and conditional scenarios}\label{sec:forecast}
+\section{Forecast and conditional projections}\label{sec:forecast}
 
-The forecast extends the nowcast seven quarters and is designed for
-conditional analysis: the reader fixes paths for external and confidence
-variables and obtains the implied distribution of Peru's GDP growth.
+We keep two words apart. A \emph{forecast} extrapolates the history known at
+$t$; a \emph{projection} conditions on paths of other variables, taken as
+observed exogenous values or as assumptions. The published path is a
+forecast: it extends the nowcast seven quarters from the data available at
+each date. The scenario tool turns it into projections: the reader fixes
+paths for external and confidence variables and obtains the implied
+distribution of Peru's GDP growth.
 
 \subsection{Model}
 
@@ -59,7 +63,8 @@ at values $c$, $Y\mid Y_C=c$ is Gaussian with
   \Var^{(d)}(Y_r)=\Omega^{(d)}_{rr}-\Omega^{(d)}_{rC}K^{-1}\Omega^{(d)}_{Cr},
   \qquad K=\Omega^{(d)}_{CC},
 \end{equation}
-the conditional forecast of \citet{waggoner1999} and its shock uncertainty.
+the conditional forecast of \citet{waggoner1999} (a projection in the sense
+above) and its shock uncertainty.
 The predictive of cell $r$ is the mixture
 $F_r(v)=D^{-1}\sum_d\Phi\{(v-\mu^{(d)}_r)/\omega^{(d)}_r\}$, with
 $\omega^{(d)2}_r=\Var^{(d)}(Y_r)$, and published quantiles solve

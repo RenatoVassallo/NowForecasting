@@ -227,6 +227,23 @@ late: both preflight stops so far (g_invq_m, us_cpi_yoy) were project defects.
   `output/social/<as_of>/` (`docs/comms/linkedin.md`). Card and post carry the nowcast
   and what moved it, never the forecast. Share images are drawn as
   working-paper figures (Times-like STIX serif, booktabs table), not dashboards.
+- **Forecast vs projection (owner's teaching convention, 2026-12-08).** A
+  *forecast* (pronóstico) extrapolates the history known at t; a *projection*
+  (proyección) conditions on paths of other variables, observed exogenous values or
+  assumptions. The published h>0 path is a forecast (it conditions only on data and
+  nowcasts at t); scenario outputs and the BCRP/MEF/IMF numbers are projections. Keep
+  this in site copy, bulletins, cards and the methodology note; "conditional forecast"
+  survives only as the name of Waggoner and Zha's method.
+- **Key messages, references, track record (2026-12-08).** Bulletins carry up to three
+  `messages` (`publish/messages.py`: thresholds, never filler). The page carries
+  `references` (`publish/references.py`): BCRP Inflation Report and MEF typed into
+  `input/references/peru_annual.csv` when a document comes out (each row with URL and
+  `next_due`; a passed `next_due` marks the row stale, never blocks), the IMF row from
+  the WEO cache mapped to a VERIFIED edition date (`WEO_EDITIONS`: add each new
+  edition, else the IMF row drops). No EEM consensus: BCRPData has no fixed-year
+  series (only the rolling 12-month PD38048AM) and the XLSX is bot-protected. The
+  `record` is every LIVE edition against its quarter's first release
+  (`record_basis = "first_release"`): run `--live` after every promotion.
 - **Pseudo real time, not real time, for errors, bands and tests.** Back-tests replay
   data availability on today's REVISED data (no vintages), so their errors, the bands
   calibrated on them and the combination tests are "pseudo real time" ("evaluación

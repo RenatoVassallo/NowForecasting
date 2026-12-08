@@ -108,9 +108,27 @@ def check_local(site: Path, as_of: str | None = None, run_id: str | None = None,
         v = (d.get("nowcast") or {}).get("value")
         if v is None or not math.isfinite(float(v)):
             bad.append(f"{tag}: nowcast value missing")
+    # annual references (publish/references.py): the page's years, one value per row
+    years = {a["year"] for a in (en.get("annual"), en.get("annual_next")) if a}
+    for lang, d in datas.items():
+        for r in d.get("references") or []:
+            if r.get("year") not in years:
+                bad.append(f"{data_name(lang)}: reference {r.get('source')} {r.get('year')} "
+                           f"is not one of the page's years {sorted(years)}")
+            if not str(r.get("url", "")).startswith("https://"):
+                bad.append(f"{data_name(lang)}: reference {r.get('source')} has no absolute url")
+        if d.get("record_basis") == "first_release":
+            if not any(x.get("as_of") == as_of for x in d.get("record") or []):
+                bad.append(f"{data_name(lang)}: the track record lacks this edition")
     for lang, d in datas.items():
         if lang == LANGS[0]:
             continue
+        ref0 = [(r["published"], r["year"], r["value"], r["stale"]) for r in en.get("references") or []]
+        ref1 = [(r["published"], r["year"], r["value"], r["stale"]) for r in d.get("references") or []]
+        if ref0 != ref1:
+            bad.append(f"{data_name(lang)}: references differ from {data_name(LANGS[0])}")
+        if (en.get("record") or []) != (d.get("record") or []):
+            bad.append(f"{data_name(lang)}: track record differs from {data_name(LANGS[0])}")
         for k in HEADLINE:
             if not _close((en.get("nowcast") or {}).get(k), (d.get("nowcast") or {}).get(k), 1e-9):
                 bad.append(f"{data_name(lang)}: nowcast {k} differs from {data_name(LANGS[0])}")
@@ -142,6 +160,7 @@ def check_local(site: Path, as_of: str | None = None, run_id: str | None = None,
         bad.append(f"scenario.json is from {json.loads(sc.read_text()).get('origin')}, not {as_of}")
 
     # bulletins and share cards
+    msgs: dict[str, list[str]] = {}
     for lang in LANGS:
         b = site / "content" / "nowcast" / "bulletins" / bulletin_name(as_of, lang)
         if not b.exists():
@@ -155,6 +174,16 @@ def check_local(site: Path, as_of: str | None = None, run_id: str | None = None,
         img = fm.get("image")
         if not img or not (site / "static" / img).exists():
             bad.append(f"{b.name}: share card {img} missing")
+        msgs[lang] = fm.get("messages") or []
+        if len(msgs[lang]) > 3:
+            bad.append(f"{b.name}: {len(msgs[lang])} key messages (at most 3)")
+    # the key messages carry the same figures in every language
+    from publish.messages import numbers
+    if len(msgs) == len(LANGS):
+        n0 = [sorted(numbers(m)) for m in msgs[LANGS[0]]]
+        for lang in LANGS[1:]:
+            if [sorted(numbers(m)) for m in msgs[lang]] != n0:
+                bad.append(f"key messages of {lang} differ in their figures from {LANGS[0]}")
     return bad
 
 

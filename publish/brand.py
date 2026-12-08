@@ -235,7 +235,7 @@ def _date(iso: str, lang: str, year=True, short=False) -> str:
 def card_annual(data: dict) -> dict | None:
     """The year's growth when it rests on published quarters and the nowcast only (no
     forecast quarter): what the card and the post may quote. A year that needs the
-    forecast is the model's projection and stays on the site, with its band."""
+    forecast stays on the site, with its band."""
     a = data.get("annual")
     return a if a and not a.get("forecast") and a.get("published") else None
 
