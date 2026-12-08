@@ -8,6 +8,7 @@ transforms the data according to the chosen preprocessing specification.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
 from pathlib import Path
 from typing import Any, Sequence
 import warnings
@@ -341,6 +342,11 @@ def download_raw_inputs(
 
     monthly_bcrp = get_bcrp_data(m_bcrp, frequency="M", start_period=start_period)
     monthly = _date_index(monthly_bcrp)
+    # figures the BCRP already published in a document but not yet on BCRPData:
+    # fill-only, reported in provisional.json beside the cache (data/sources/bcrp.py)
+    from data.sources.bcrp import provisional_fill
+    monthly, provisional = provisional_fill(monthly, m_bcrp)
+    (cache / "provisional.json").write_text(json.dumps(provisional, indent=1, ensure_ascii=False))
     if m_fred:
         api_key = _load_fred_key()
         fred_codes = list(m_fred.keys())

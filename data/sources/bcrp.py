@@ -233,3 +233,54 @@ def refresh_private_investment(path: str | Path | None = None, *, start: str = "
             "last_period": str(pd.Period(last, freq="Q")),
             "last_value": float(frame["g_invq"].iloc[-1]),
             "max_revision_pp": revision}
+
+
+# ----------------------------------------------------------------------------------
+# provisional values: published by the BCRP in a document before BCRPData has them
+# ----------------------------------------------------------------------------------
+# ``input/overrides/bcrp_provisional.csv`` (code, period YYYY-MM, value, source, url,
+# published): figures typed from an official BCRP publication (e.g. the business
+# expectations table of the monthly Nota de Estudios) while BCRPData still lacks the
+# month. They FILL ONLY MISSING cells: a value BCRPData serves always wins, so a row
+# goes inert the day the portal catches up (and the portal's extra decimals replace
+# the document's rounding). Every cell filled is reported (provisional_report).
+PROVISIONAL_CSV = "input/overrides/bcrp_provisional.csv"
+
+
+def read_provisional(path: str | Path | None = None) -> pd.DataFrame:
+    p = Path(path) if path else Path(__file__).resolve().parents[2] / PROVISIONAL_CSV
+    cols = ["code", "period", "value", "source", "url", "published"]
+    if not p.exists():
+        return pd.DataFrame(columns=cols)
+    df = pd.read_csv(p, dtype={"code": str, "period": str})
+    miss = [c for c in cols if c not in df.columns]
+    if miss:
+        raise SourceError(f"{p}: missing columns {miss}")
+    bad = df[df.duplicated(["code", "period"], keep=False)]
+    if not bad.empty:
+        raise SourceError(f"{p}: duplicate code/period rows {bad[['code', 'period']].values.tolist()}")
+    if not df["url"].astype(str).str.startswith("https://").all():
+        raise SourceError(f"{p}: every row needs the https URL of its source document")
+    return df
+
+
+def provisional_fill(monthly: pd.DataFrame, code_to_var: dict[str, str],
+                     path: str | Path | None = None) -> tuple[pd.DataFrame, list[dict]]:
+    """``monthly`` (DatetimeIndex at month starts, raw variable columns) with the
+    provisional rows filled where the cell is missing; and the list of cells filled."""
+    rows = read_provisional(path)
+    out, applied = monthly.copy(), []
+    for r in rows.itertuples():
+        var = code_to_var.get(r.code)
+        if var is None or var not in out.columns:
+            continue
+        ix = pd.Period(r.period, freq="M").to_timestamp()
+        if ix in out.index and pd.notna(out.at[ix, var]):
+            continue                                   # the portal has it: inert
+        if ix not in out.index:
+            out = out.reindex(out.index.union([ix]))
+        out.at[ix, var] = float(r.value)
+        applied.append({"code": r.code, "variable": var, "period": r.period,
+                        "value": float(r.value), "source": r.source, "url": r.url,
+                        "published": r.published})
+    return out, applied

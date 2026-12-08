@@ -329,7 +329,14 @@ def rebuild_panel(*, refresh_downloads: bool = True) -> list[str]:
         spec="spec3", refresh_downloads=refresh_downloads, refresh_sa=True)
     preprocess.export_processed_snapshot(art, output_dir=PROCESSED_DIR)
     m_last = art.panel.monthly.dropna(how="all").index.max()
-    return [f"spec3 panel REBUILT (X13 + transforms): monthly through {m_last:%Y-%m}"]
+    msgs = [f"spec3 panel REBUILT (X13 + transforms): monthly through {m_last:%Y-%m}"]
+    prov = preprocess.CACHE_DIR / "provisional.json"
+    if refresh_downloads and prov.exists():
+        import json
+        for a in json.loads(prov.read_text()):
+            msgs.append(f"PROVISIONAL (not yet on BCRPData): {a['variable']} {a['period']} = "
+                        f"{a['value']} from {a['source']} ({a['published']})")
+    return msgs
 
 
 def refresh(as_of=None, *, pending_upstream: list[str] | None = None) -> list[str]:
