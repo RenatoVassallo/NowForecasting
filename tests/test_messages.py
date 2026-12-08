@@ -76,3 +76,20 @@ def test_no_words_that_age():
     for lang in msg.TEXT:
         for s in msg.TEXT[lang].values():
             assert not any(w in s.lower() for w in ("today", "hoy", "this week", "esta semana"))
+
+
+def test_a_late_release_is_neither_in_hand_nor_a_mover(monkeypatch):
+    """The calendar says November's surveys are out on 7 December; the data end in
+    October: the bulletin must not list them as moving the nowcast, nor the clock as in."""
+    import pandas as pd
+    monkeypatch.setattr(se, "THROUGH", {"surveys": pd.Period("2026-10", "M")})
+    delays = {"surveys": 7}
+    rel = se.releases_between("2026-11-22", "2026-12-08", delays, "es")
+    assert rel == []
+    clock = se.information_clock(pd.Period("2026Q4", "Q"), "2026-12-08", delays, "es")
+    cells = {c["month"]: c["in"] for c in clock["rows"][0]["cells"]}
+    assert cells == {"oct": True, "nov": False, "dic": False}
+    late = [u for u in clock["upcoming"] if u.get("late")]
+    assert len(late) == 1 and late[0]["period"] == "nov 2026"
+    monkeypatch.setattr(se, "THROUGH", {})
+    assert len(se.releases_between("2026-11-22", "2026-12-08", delays, "es")) == 1

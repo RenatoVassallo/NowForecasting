@@ -170,7 +170,8 @@ def information(data: dict, lang: str):
             per.setdefault(k, []).append(abs(v))
     nxt = {}
     for u in data["clock"]["upcoming"]:
-        nxt.setdefault(u.get("group"), u)
+        if not u.get("late"):                     # a late release has no date to give
+            nxt.setdefault(u.get("group"), u)
     cands = [(sum(v) / len(v), k) for k, v in per.items() if k in nxt]
     if not cands:
         return None

@@ -153,6 +153,7 @@ TEXT = {
         "b_pot": "Its potential growth is estimated at {pot}% ({pot2}% on average over the last two years).",
         "b_next_h": "Next data",
         "b_next_item": "{label} for {period}: {date}.",
+        "b_next_late": "{label} for {period}: late (usually out ~{date}), not yet in the data.",
         "b_description": "{q} nowcast {v}%, {verb}.",
     },
     "es": {
@@ -230,6 +231,7 @@ TEXT = {
         "b_pot": "Su crecimiento potencial se estima en {pot}% ({pot2}% en promedio en los últimos dos años).",
         "b_next_h": "Próximos datos",
         "b_next_item": "{label} de {period}: {date}.",
+        "b_next_late": "{label} de {period}: con retraso (suele salir ~{date}); aún no está en los datos.",
         "b_description": "Nowcast de {q}: {v}%, {verb}.",
     },
 }
@@ -632,6 +634,36 @@ def leader_delays(members: list[str]) -> dict:
     return out
 
 
+# {series group: last month the run's panel holds for EVERY member column of the group},
+# set per run by build(): a release the calendar rule says is out but the data does
+# not hold yet (a late source) is neither "in hand" nor something that moved the
+# nowcast. Empty: the calendar rule alone (tests, older runs).
+THROUGH: dict[str, pd.Period] = {}
+
+
+def data_through(run: Path, members: list[str]) -> dict[str, pd.Period]:
+    f = run / "data" / "peru_gdp" / "monthly.parquet"
+    if not f.exists():
+        return {}
+    m = pd.read_parquet(f)
+    m.index = pd.to_datetime(m.index)
+    cols = member_inputs(members) & set(m.columns)
+    where = {c: g for g, cs in SERIES_GROUPS.items() for c in cs}
+    out: dict[str, pd.Period] = {}
+    for c in cols:
+        s = m[c].dropna()
+        if s.empty or c not in where:
+            continue
+        last = s.index.max().to_period("M")
+        g = where[c]
+        out[g] = min(out.get(g, last), last)
+    return out
+
+
+def in_data(group: str, month: pd.Period) -> bool:
+    return group not in THROUGH or month <= THROUGH[group]
+
+
 def released_on(month: pd.Period, delay: int) -> pd.Timestamp:
     return month.to_timestamp(how="end").normalize() + pd.Timedelta(days=delay)
 
@@ -643,7 +675,7 @@ def releases_between(t0, t1, delays, lang: str = "en") -> list[dict]:
     for col, d in delays.items():
         for m in pd.period_range(t0 - pd.DateOffset(months=4), t1, freq="M"):
             r = released_on(m, d)
-            if t0 < r <= t1:
+            if t0 < r <= t1 and in_data(col, m):
                 out.append({"series": col, "label": SHORT[lang].get(col, col),
                             "period": fdate(m, lang, "month"), "date": str(r.date())})
     for q in pd.period_range(t0 - pd.DateOffset(months=6), t1, freq="Q"):
@@ -663,7 +695,7 @@ def information_clock(quarter: pd.Period, as_of, delays, lang: str = "en") -> di
         cells = []
         for m in months:
             r = released_on(m, d)
-            cells.append({"month": fdate(m, lang, "mon"), "in": bool(r <= as_of),
+            cells.append({"month": fdate(m, lang, "mon"), "in": bool(r <= as_of and in_data(col, m)),
                           "date": str(r.date())})
         rows.append({"series": col, "label": SHORT[lang].get(col, col), "delay_days": d,
                      "cells": cells, "n_in": sum(c["in"] for c in cells)})
@@ -671,9 +703,10 @@ def information_clock(quarter: pd.Period, as_of, delays, lang: str = "en") -> di
     for col, d in delays.items():
         for m in pd.period_range(as_of.to_period("M") - 3, as_of.to_period("M") + 4, freq="M"):
             r = released_on(m, d)
-            if r > as_of:
+            if r > as_of or not in_data(col, m):      # due, or due and late
                 upcoming.append({"date": str(r.date()), "label": SHORT[lang].get(col, col),
-                                 "period": fdate(m, lang, "month"), "group": col})
+                                 "period": fdate(m, lang, "month"), "group": col,
+                                 "late": bool(r <= as_of)})
     pub = quarter.to_timestamp(how="end").normalize() + pd.Timedelta(days=GDP_DELAY_DAYS)
     upcoming.append({"date": str(pub.date()), "label": tx(lang, "gdp_quarterly"),
                      "period": str(quarter), "group": "g_pbiq"})
@@ -1280,6 +1313,8 @@ def build(run: Path, uc_path: Path | None, window_days: int,
     SCENARIO = load_scenario(run, vfan)
     members = [m.strip() for m in str(off["members"]).split("+")]
     delays = leader_delays(members)
+    global THROUGH
+    THROUGH = data_through(run, members)
     quarter = pd.Period(str(off["quarter"]), freq="Q")
     as_of = str(off["as_of"])[:10]
     lo, hi = headline_band(off["mode"], off["sigma_left"], off["sigma_right"])
@@ -1651,8 +1686,10 @@ def write_bulletin(data: dict, site: Path, lang: str = "en") -> Path:
                tx(lang, "b_pot", q=n["quarter"], pot=m1(g["potential_yoy"]["median"]),
                   pot2=m1(g.get("potential_2y", g["potential_yoy"])["median"]))]
         sections.append({"id": "gap", "h": tx(lang, "b_gap_h"), "items": gap})
-    nxt = [tx(lang, "b_next_item", label=r["label"], period=r["period"],
-              date="~" + fdate(r["date"], lang, "day_long")) for r in data["clock"]["upcoming"][:3]]
+    nxt = [tx(lang, "b_next_late" if r.get("late") else "b_next_item", label=r["label"],
+              period=r["period"],
+              date=("" if r.get("late") else "~") + fdate(r["date"], lang, "day_long"))
+           for r in data["clock"]["upcoming"][:3]]
     # no date for the next bulletin: the site promises a rhythm, not a day (owner, 2026-12-05)
     if nxt:
         sections.append({"id": "next", "h": tx(lang, "b_next_h"), "items": nxt})
