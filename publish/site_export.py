@@ -94,9 +94,9 @@ TEXT = {
         "news_other": "Other inputs",
         "news_membership": "Members entering or leaving",
         "news_smaller": "Smaller effects ({n})",
-        "strip_label": "Weekly change, by release (pp)",
+        "strip_label": "Change between readings, by release (pp)",
         "news_total": "Change in the nowcast",
-        "aria_news": "Each weekly change of the {q} nowcast, in percentage points, split "
+        "aria_news": "Each change of the {q} nowcast between readings, in percentage points, split "
                      "into the data releases that caused it and the re-estimation of the "
                      "models, by day before publication.",
         # charts
@@ -170,9 +170,9 @@ TEXT = {
         "news_other": "Otros insumos",
         "news_membership": "Modelos que entran o salen",
         "news_smaller": "Efectos menores ({n})",
-        "strip_label": "Cambio semanal, por publicación (p.p.)",
+        "strip_label": "Cambio entre lecturas, por publicación (p.p.)",
         "news_total": "Cambio del nowcast",
-        "aria_news": "Cada cambio semanal del nowcast de {q}, en puntos porcentuales, "
+        "aria_news": "Cada cambio del nowcast de {q} entre lecturas, en puntos porcentuales, "
                      "descompuesto en las publicaciones de datos que lo causaron y la "
                      "reestimación de los modelos, por día antes de la publicación.",
         "tip_before": "{q} · {date} · {n} días antes del PBI",

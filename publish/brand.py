@@ -200,18 +200,18 @@ CARD_TEXT = {
                sub="Real GDP, year-on-year % change, seasonally adjusted",
                nc="Nowcast {q}", band="{p}% band", to=" to ", chg="Change since {d}",
                gdp="GDP growth {y}", info="Information in hand", pub="Official release",
-               top="Nowcast at each reading", bottom="Weekly change, by release (pp)",
-               note="Notes: top, the nowcast with its 30, 60 and 90% bands; bottom, what moved it each "
-                    "week{yn}.",
+               top="Nowcast at each reading", bottom="Change between readings, by release (pp)",
+               note="Notes: top, the nowcast with its 30, 60 and 90% bands; bottom, what moved it between "
+                    "readings{yn}.",
                yn="; {y}: published quarters and the nowcast",
                src="Sources: BCRP, INEI; NowForecasting estimates."),
     "es": dict(title="Perú: nowcast del PBI de {q}",
                sub="PBI real, variación % interanual, desestacionalizado",
                nc="Nowcast {q}", band="Banda al {p}%", to=" a ", chg="Cambio desde el {d}",
                gdp="Crecimiento del PBI {y}", info="Información disponible", pub="Publicación oficial",
-               top="Nowcast en cada lectura", bottom="Cambio semanal, por publicación (p.p.)",
-               note="Notas: arriba, el nowcast con bandas al 30, 60 y 90%; abajo, qué lo movió cada "
-                    "semana{yn}.",
+               top="Nowcast en cada lectura", bottom="Cambio entre lecturas, por publicación (p.p.)",
+               note="Notas: arriba, el nowcast con bandas al 30, 60 y 90%; abajo, qué lo movió entre "
+                    "lecturas{yn}.",
                yn="; {y}: trimestres publicados y el nowcast",
                src="Fuentes: BCRP, INEI; estimaciones de NowForecasting."),
 }
@@ -243,7 +243,7 @@ def card_annual(data: dict) -> dict | None:
 def write_card(out: Path, data: dict, lang: str = "en", name: str | None = None) -> Path:
     """The bulletin's share card, drawn as a working-paper figure. It carries the nowcast
     and what moved it, not the forecast: top, the current quarter's nowcast at each
-    reading with its bands; bottom, each week's change split by release group; right, a
+    reading with its bands; bottom, each change between readings split by release group; right, a
     booktabs table (nowcast and band, the change, the year's growth when it needs no
     forecast, the information in hand and the release date)."""
     from datetime import date
