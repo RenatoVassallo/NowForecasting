@@ -1,36 +1,59 @@
 \documentclass[11pt,a4paper]{article}
-% Academic layout: Times text and math (newtx), as in Wiley's Journal of
-% Applied Econometrics; one accent colour reserved for the NowForecasting mark.
-\usepackage[T1]{fontenc}
-\usepackage[utf8]{inputenc}
-\usepackage{amsmath,amssymb}
-\usepackage{newtxtext}
-\usepackage[varvw]{newtxmath}
-\usepackage{bm}
-\usepackage[a4paper,left=2.8cm,right=2.8cm,top=3cm,bottom=3cm,headsep=1cm]{geometry}
+% Compile with LuaLaTeX (latexmk -lualatex). The visual system of the website
+% ("Instrument", tokens in assets/css/tokens.css of renatovassallo.github.io):
+% IBM Plex Serif text, IBM Plex Sans titles and captions, IBM Plex Mono code and
+% tabular figures, STIX Two Math; fonts (SIL OFL 1.1) in fonts/.
+\usepackage{amsmath}
+\usepackage{fontspec}
+\usepackage[bold-style=ISO]{unicode-math}
+\defaultfontfeatures{Path=fonts/,Extension=.ttf}
+\setmainfont{IBMPlexSerif}[UprightFont=*-Regular,ItalicFont=*-Italic,
+  BoldFont=*-SemiBold,BoldItalicFont=*-SemiBoldItalic]
+\setsansfont{IBMPlexSans}[UprightFont=*-Regular,ItalicFont=*-Italic,
+  BoldFont=*-SemiBold,BoldItalicFont=*-SemiBoldItalic]
+\setmonofont{IBMPlexMono}[UprightFont=*-Regular,ItalicFont=*-Italic,
+  BoldFont=*-SemiBold,Scale=0.88]
+\setmathfont{STIXTwoMath-Regular}[Path=fonts/,Extension=.otf]
+% the label voice of the site: small sans, medium weight, open tracking
+\newfontfamily\nflabelface{IBMPlexSans}[UprightFont=*-Medium,LetterSpace=5,HyphenChar=None]
+\newfontfamily\nftitleface{IBMPlexSans}[UprightFont=*-SemiBold,LetterSpace=-2,HyphenChar=None]
+\newcommand{\bm}[1]{\symbf{#1}}
+% Plex Serif sets wider than Times: an 11pt text on this measure carries about
+% 80 characters a line; its tall x-height wants a little more leading.
+\usepackage[a4paper,left=2.8cm,right=2.8cm,top=3cm,bottom=3cm,headsep=1cm,headheight=14pt]{geometry}
 \usepackage{microtype}
-\usepackage{setspace}\setstretch{1.12}
+\usepackage{setspace}\setstretch{1.16}
 \usepackage{xcolor}
-\definecolor{nfred}{HTML}{8C1D2B}
-\definecolor{nfgrey}{HTML}{555555}
-\usepackage{booktabs,threeparttable,tabularx}
+% colours: the site's tokens only. Blue is the nowcast, red the forecast.
+\definecolor{ink}{HTML}{0A0A0A}
+\definecolor{muted}{HTML}{5A5A5A}
+\definecolor{rule}{HTML}{D0D0D0}
+\definecolor{rulestrong}{HTML}{858585}
+\definecolor{accent}{HTML}{C8102E}
+\definecolor{accentink}{HTML}{990F2B}
+\definecolor{support}{HTML}{1F5FA8}
+\definecolor{supportink}{HTML}{1B5499}
+\color{ink}
+\usepackage{colortbl}
+\usepackage{booktabs,threeparttable,tabularx,array}
 \usepackage{enumitem}
 \usepackage[authoryear,round]{natbib}
-\usepackage[font=small,labelfont=bf,labelsep=period]{caption}
+\usepackage[font={small,sf,stretch=1.04},labelfont={sf,bf},labelsep=period]{caption}
 \usepackage{titlesec}
 \usepackage{fancyhdr}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,calc}
 \usepackage[hidelinks]{hyperref}
-\hypersetup{colorlinks,linkcolor=nfred,citecolor=nfred,urlcolor=nfred,
+\hypersetup{colorlinks,linkcolor=ink,citecolor=accentink,urlcolor=accentink,
   pdftitle={NowForecasting: methodology},pdfauthor={Renato Vassallo}}
 
-% headings in the plain style of an econometrics working paper
-\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.8em}{}
-\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{0.8em}{}
+% headings in Plex Sans; a thin rule above each section, as the site's h2
+\titleformat{\section}[block]{{\color{rule}\titlerule[0.4pt]}\nobreak\vspace{5pt}\nobreak%
+  \sffamily\bfseries\fontsize{13}{16}\selectfont}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\sffamily\bfseries\fontsize{11}{14}\selectfont}{\thesubsection}{0.8em}{}
 \titleformat{\paragraph}[runin]{\normalfont\normalsize\itshape}{}{0pt}{}[.]
-\titlespacing*{\section}{0pt}{3.2ex plus 1ex minus .2ex}{1.6ex plus .2ex}
-\titlespacing*{\subsection}{0pt}{2.6ex plus 1ex minus .2ex}{1.2ex plus .2ex}
+\titlespacing*{\section}{0pt}{3.2ex plus 1ex minus .2ex}{1.4ex plus .2ex}
+\titlespacing*{\subsection}{0pt}{2.6ex plus 1ex minus .2ex}{1.1ex plus .2ex}
 \titlespacing*{\paragraph}{\parindent}{1.2ex plus .5ex}{0.5em}
 
 % display maths gets room
@@ -38,22 +61,28 @@
 \setlength{\belowdisplayskip}{10pt plus 3pt minus 3pt}
 \setlength{\jot}{6pt}
 \setlist{itemsep=2pt,topsep=4pt,leftmargin=1.8em}
-\renewcommand{\arraystretch}{1.15}
+\renewcommand{\arraystretch}{1.18}
 
-% the NowForecasting mark: a short data line that opens into a fan
-\newcommand{\nfglyph}{%
-  \begin{tikzpicture}[baseline=-0.15ex,x=1em,y=1em]
-    \fill[nfred!25] (0.62,0.36) -- (1.05,0.72) -- (1.05,0.08) -- cycle;
-    \draw[nfred,line width=0.7pt,line join=round]
-      (0,0.12) -- (0.18,0.30) -- (0.34,0.18) -- (0.50,0.42) -- (0.62,0.36);
-    \draw[nfred,line width=0.5pt] (0.62,0.36) -- (1.05,0.40);
-  \end{tikzpicture}}
-\newcommand{\NF}{\textsc{NowForecasting}}
+% tables: booktabs on fine rules, headers in the label voice, figures in mono
+\setlength{\heavyrulewidth}{0.6pt}
+\setlength{\lightrulewidth}{0.4pt}
+\setlength{\cmidrulewidth}{0.4pt}
+\arrayrulecolor{rulestrong}
+\newcommand{\nfth}[1]{{\leavevmode\nflabelface\fontsize{8}{10}\selectfont\color{muted}#1}}
+\newcolumntype{N}{>{\ttfamily}c}
+\newcolumntype{M}{>{\ttfamily\footnotesize}l}
+\newcolumntype{R}{>{\ttfamily}r}
+
+\newcommand{\NF}{NowForecasting}
+\renewcommand{\abstractname}{\normalfont\color{muted}\nflabel{Abstract}}
+\newcommand{\nflabel}[1]{{\nflabelface\fontsize{7.5}{9.5}\selectfont\MakeUppercase{#1}}}
 
 \pagestyle{fancy}\fancyhf{}
-\renewcommand{\headrulewidth}{0.4pt}
-\fancyhead[L]{\small\nfglyph\ \NF: methodology}
-\fancyhead[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\fancyhead[L]{\color{muted}\nflabel{\NF\ \textperiodcentered\ Methodology}}
+\fancyhead[R]{\ttfamily\small\thepage}
+\fancypagestyle{nftitle}{\fancyhf{}%
+  \fancyhead[L]{\color{muted}\nflabel{\NF\ \textperiodcentered\ Methodology note}}}
 
 \newcommand{\E}{\mathbb{E}}
 \newcommand{\Var}{\operatorname{Var}}
@@ -64,51 +93,55 @@
 
 \begin{document}
 
-% title page
-\thispagestyle{empty}
-\vspace*{-2.2em}
-\begin{center}
-  {\small\nfglyph\ \NF\ \textperiodcentered\ Methodology note}\par
-  \vspace{1.6em}
-  {\LARGE\bfseries Real-Time Nowcasts, Forecasts, Conditional Projections\\[0.3em]
-   and the Output Gap for Peru}\par
-  \vspace{1.4em}
-  {\large Renato Vassallo}\footnote{Institute for Economic Analysis (IAE-CSIC),
+% title block: sober, the site's short accent bar above the title
+\thispagestyle{nftitle}
+\vspace*{-3.2em}
+\noindent{\color{accent}\rule{2.4em}{3pt}}\par
+\vspace{0.6em}
+{\raggedright\nftitleface\fontsize{20}{24}\selectfont Real-Time Nowcasts, Forecasts,
+  Conditional Projections and the Output Gap for Peru\par}
+\vspace{0.9em}
+\noindent{\sffamily\large Renato Vassallo}\footnote{Institute for Economic Analysis (IAE-CSIC),
   Universitat Aut\`onoma de Barcelona and Barcelona School of Economics.
   Comments, errors and omissions: \href{mailto:renato.vassallo@bse.eu}{renato.vassallo@bse.eu}.
   The computations rely on the author's open-source packages
   \href{https://github.com/RenatoVassallo/MacroPy}{MacroPy} and
   \href{https://github.com/RenatoVassallo/MIDAS}{MIDAS} (Section~\ref{sec:software}).}\par
-  \vspace{0.6em}
-  {\normalsize Version of 8 December 2026}
-\end{center}
+\vspace{0.3em}
+\noindent{\sffamily\small\color{muted}Version of 8 December 2026\ \textperiodcentered\
+  \href{https://renatovassallo.github.io/nowcast/}{\color{accentink}renatovassallo.github.io/nowcast}}\par
+\vspace{0.6em}
+\noindent{\color{rule}\rule{\textwidth}{0.4pt}}\par
 \vspace{0.4em}
 
 \input{sec_intro}
 
-\vspace{0.4em}
+\vspace{0.6em}
 \begin{center}
-\begin{tikzpicture}[scale=0.84,transform shape,
-    box/.style={draw=black!75,line width=0.4pt,rectangle,minimum height=1.45cm,
-      text width=4.1cm,align=center,inner sep=4pt},
-    outbox/.style={box,draw=nfred,line width=0.8pt},
-    flow/.style={-{Stealth[length=5pt,width=4pt]},line width=0.45pt,black!75},
+\begin{tikzpicture}[scale=0.74,transform shape,
+    font=\sffamily, execute at begin node=\setstretch{1},
+    box/.style={draw=rulestrong,line width=0.4pt,rectangle,minimum height=1.45cm,
+      text width=4.5cm,align=center,inner sep=4pt},
+    nowbox/.style={box,draw=support,line width=0.9pt},
+    fcbox/.style={box,draw=accent,line width=0.9pt},
+    outbox/.style={box,draw=ink,line width=0.9pt},
+    flow/.style={-{Stealth[length=5pt,width=4pt]},line width=0.45pt,ink},
     node distance=0.9cm and 1.15cm]
-  \newcommand{\bx}[3]{{\small #1}\\[1pt]{\footnotesize\itshape\color{nfgrey}#2}\\[-1pt]{\scriptsize\color{nfgrey}#3}}
+  \newcommand{\bx}[3]{{\small #1}\\[1pt]{\footnotesize\color{muted}#2}\\[-1pt]{\scriptsize\color{muted}#3}}
   \node[box] (data) {\bx{Data flow}{BCRP, INEI, FRED, NBS;\\publication lags, release calendar}{Section~\ref{sec:data}}};
   \node[box,right=of data] (now) {\bx{Nowcasting models}{factor model, monthly BVAR,\\sectoral flash bridge}{Section~\ref{sec:nowcast}}};
-  \node[box,right=of now] (comb) {\bx{Forecast combination}{equal weights; two-piece\\normal bands; news}{Section~\ref{sec:nowcast}}};
+  \node[nowbox,right=of now] (comb) {\bx{Forecast combination}{equal weights; two-piece\\normal bands; news}{Section~\ref{sec:nowcast}}};
   \node[box,below=of now] (sat) {\bx{Satellite models}{China's GDP: nowcast\\and forecast distribution}{Appendix~\ref{app:china}}};
-  \node[box,below=of comb] (fc) {\bx{GDP forecast with uncertainty}{quarterly BVAR, $h=1,\dots,7$;\\conditional scenarios}{Section~\ref{sec:forecast}}};
+  \node[fcbox,below=of comb] (fc) {\bx{GDP forecast with uncertainty}{quarterly BVAR, $h=1,\dots,7$;\\conditional scenarios}{Section~\ref{sec:forecast}}};
   \node[box,below=of fc] (uc) {\bx{Unobserved components}{UC-SV[c]-COVID on GDP\\extended by the forecast}{Section~\ref{sec:gap}}};
   \node[outbox,left=of uc] (gap) {\bx{Output gap and potential GDP}{posterior medians and\\60\% credible bands}{Section~\ref{sec:gap}}};
   \node[box,dashed,left=of gap] (eval) {\bx{Pseudo-real-time evaluation}{back-tests at matched\\information states}{Section~\ref{sec:eval}}};
   \draw[flow] (data) -- (now);
   \draw[flow] (now) -- (comb);
   \draw[flow] (data.south) |- (sat.west);
-  \draw[flow] (comb) -- node[right,font=\scriptsize\itshape,color=nfgrey,align=left]{nowcast\\density} (fc);
-  \draw[flow] (sat) -- node[above,font=\scriptsize\itshape,color=nfgrey]{anchor} (fc);
-  \draw[flow] (fc) -- node[right,font=\scriptsize\itshape,color=nfgrey,align=left]{forecast\\paths} (uc);
+  \draw[flow] (comb) -- node[right,font=\sffamily\scriptsize,color=muted,align=left]{nowcast\\density} (fc);
+  \draw[flow] (sat) -- node[above,font=\sffamily\scriptsize,color=muted]{anchor} (fc);
+  \draw[flow] (fc) -- node[right,font=\sffamily\scriptsize,color=muted,align=left]{forecast\\paths} (uc);
   \draw[flow] (uc) -- (gap);
   \draw[flow,dashed] (eval.north) -- (data.south -| eval.north) ;
 \end{tikzpicture}
