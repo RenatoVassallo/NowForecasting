@@ -259,6 +259,11 @@ late: both preflight stops so far (g_invq_m, us_cpi_yoy) were project defects.
   edition as live). Every committed edition is archived in `output/editions/`
   (copies, manifest with hashes and commits, `ledger.csv`, first GDP releases in
   `outcomes.csv`): the long-run real-time track record starts there, so never skip it.
+  The RECORD is versioned in git (`.gitignore` exceptions: `ledger.csv`,
+  `outcomes.csv`, `last_published_quarter.txt`, `<as_of>/manifest.json`; the edition
+  copies stay local and in the backup), kept out of the code identity (`+dirty`)
+  and committed by `--live` (`edition.commit_records`, pushed only when it is the
+  branch's single unpushed commit).
   `publish_site` then copies `output/editions/` and `output/runs/` off the machine to
   `NF_BACKUP_DIR` (repo `.env`; a Dropbox folder on the owner's Mac) with
   `publish.edition.backup`: additive, never deletes there; `--live` and `--backup`

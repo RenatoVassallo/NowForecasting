@@ -238,7 +238,7 @@ def check_live(as_of: str, run_id: str, base: str = SITE_URL, get=_get) -> list[
 
 
 REPO = Path(__file__).resolve().parents[1]
-EDITIONS = REPO / "output" / "editions"            # git-ignored, like the runs
+EDITIONS = REPO / "output" / "editions"            # copies local; the record versioned (.gitignore)
 RUNS = REPO / "output" / "runs"
 LEDGER_COLS = ["as_of", "run_id", "event", "at", "code_sha", "site_sha", "quarter",
                "nowcast", "lo60", "hi60"]
@@ -324,7 +324,8 @@ def _git_head(repo: Path, ref: str = "HEAD") -> str:
     if p.returncode != 0:
         return ""
     sha = p.stdout.strip()
-    dirty = subprocess.run(["git", "-C", str(repo), "status", "--porcelain"],
+    dirty = subprocess.run(["git", "-C", str(repo), "status", "--porcelain", "--", ".",
+                            ":(exclude)output/editions"],
                            capture_output=True, text=True).stdout.strip()
     return sha + ("+dirty" if dirty and ref == "HEAD" else "")
 
@@ -419,6 +420,33 @@ def record_live(site: Path, as_of: str, run_id: str, *, root: Path = EDITIONS) -
                    "lo60": n.get("lo60"), "hi60": n.get("hi60")})
 
 
+def record_paths(root: Path = EDITIONS) -> list[Path]:
+    """The versioned record: ledger, first releases, archive state, one manifest per edition."""
+    fixed = [root / n for n in ("ledger.csv", "outcomes.csv", "last_published_quarter.txt")]
+    return [p for p in fixed + sorted(root.glob("20*/manifest.json")) if p.exists()]
+
+
+def commit_records(as_of: str, repo: Path = REPO, root: Path = EDITIONS, push: bool = True) -> str:
+    """Commit the record (and nothing else) after a live edition; push only when that
+    commit is the one thing the local branch has over its upstream."""
+    git = lambda *c: subprocess.run(["git", "-C", str(repo), *c], capture_output=True, text=True)  # noqa: E731
+    paths = [str(p.relative_to(repo)) for p in record_paths(root)]
+    git("add", "--", *paths)
+    if not git("diff", "--cached", "--name-only", "--", *paths).stdout.strip():
+        return "record: already committed"
+    c = git("commit", "-q", "-m", f"editions: record of {as_of} (live)", "--only", "--", *paths)
+    if c.returncode != 0:
+        return f"record NOT committed: {c.stderr.strip()}"
+    if not push:
+        return "record committed"
+    ahead = git("rev-list", "--count", "@{upstream}..HEAD").stdout.strip()
+    if ahead != "1":
+        return ("record committed; NOT pushed (the branch has other unpushed commits "
+                f"or no upstream: {ahead or 'none'}), push it yourself")
+    p = git("push", "-q")
+    return "record committed and pushed" if p.returncode == 0 else f"record committed; push FAILED: {p.stderr.strip()}"
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--site", required=True, type=Path)
@@ -451,6 +479,8 @@ def main(argv=None) -> int:
             print(f"archived in {archive(a.site, as_of, run_id)}")
     if a.backup or (a.live and not bad):        # a live record changes the ledger
         print(f"backed up {len(backup())} new or changed files to {backup_dir()}")
+    if a.live and not bad:
+        print(commit_records(as_of))
     return 1 if bad else 0
 
 

@@ -28,8 +28,21 @@ __pycache__/
 # is not (provider licensing). Caches and databases stay local.
 input/
 **/input/
-output/
-**/output/
+output/*
+**/output/*
+# ...except the RECORD of what was published (publish/edition.py): the ledger, the
+# first GDP releases, the archive's state and one small manifest per edition. The
+# site promises that every edition is kept and compared with the first official
+# figure; these files are that promise, so they live in git (no data, no secrets;
+# the edition copies themselves stay local and in the off-site backup).
+!/output/editions/
+/output/editions/*
+!/output/editions/ledger.csv
+!/output/editions/outcomes.csv
+!/output/editions/last_published_quarter.txt
+!/output/editions/20*/
+/output/editions/20*/*
+!/output/editions/20*/manifest.json
 *.parquet
 *.xlsx
 *.xls

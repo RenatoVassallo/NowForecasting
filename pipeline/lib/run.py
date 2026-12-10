@@ -45,6 +45,11 @@ def _sha(path: Path) -> str:
 #   context is supplied (ad-hoc interactive calls). ``tests/test_run_context.py``
 #   scans the blocks and stages to keep it that way.
 # --------------------------------------------------------------------------- #
+# the published record (output/editions: ledger, outcomes, manifests) is versioned
+# but is not code: archiving an edition must not mark the next run "+dirty"
+RECORDS = "output/editions"
+
+
 def dirty_inventory(repo_root: Path = REPO) -> dict[str, str]:
     """Relative path -> content sha256 for every deviation from HEAD.
 
@@ -56,7 +61,8 @@ def dirty_inventory(repo_root: Path = REPO) -> dict[str, str]:
     difference; it does not reconstruct an uncommitted tree, so a clean
     commit remains the preferred operator state for an external release.
     """
-    out = subprocess.run(["git", "status", "--porcelain", "-uall"],
+    out = subprocess.run(["git", "status", "--porcelain", "-uall", "--", ".",
+                          f":(exclude){RECORDS}"],
                          cwd=repo_root, capture_output=True, text=True,
                          timeout=30, check=True).stdout
     inv: dict[str, str] = {}
