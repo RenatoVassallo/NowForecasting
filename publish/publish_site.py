@@ -2,14 +2,14 @@
 
     python -m publish.publish_site run --site <hugo repo>
         [--push] [--skip-pipeline] [--dry-run] [--force]
-    python -m publish.publish_site install --site ... [--push] [--lima-hour 10]
+    python -m publish.publish_site install --site ... [--push] [--lima-hour 8]
     python -m publish.publish_site uninstall
 
 Bulletins go out on the 8th and the 22nd (publish.site_export.PUBLICATION_DAYS).
 ``install`` writes a macOS LaunchAgent for those days at <lima-hour>:00 LIMA time (Peru
 has no daylight saving; this machine may): launchd only speaks local time, so the agent
-fires at every local hour that can be <lima-hour> in Lima over the year (16:00 and
-17:00 in Barcelona for 10:00) and ``run --not-before-lima`` lets through only the
+fires at every local hour that can be <lima-hour> in Lima over the year (14:00 and
+15:00 in Barcelona for 08:00) and ``run --not-before-lima`` lets through only the
 slots at or past that hour. In winter the second slot finds the cycle published and
 skips, or retries a first slot that stopped. launchd runs a missed slot when the
 machine wakes, so a run can land a day or two late. The
@@ -320,7 +320,7 @@ def main(argv=None) -> int:
     r.add_argument("--force", action="store_true", help="ignore the once-per-cycle guard")
     r.add_argument("--not-before-lima", type=int, default=None,
                    help="do nothing before this hour in Lima (set by install)")
-    sub.choices["install"].add_argument("--lima-hour", type=int, default=10,
+    sub.choices["install"].add_argument("--lima-hour", type=int, default=8,
                                         help="publication hour, Lima time")
     sub.add_parser("uninstall")
     a = p.parse_args(argv)
