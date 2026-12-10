@@ -2,12 +2,17 @@
 
     python -m publish.publish_site run --site <hugo repo>
         [--push] [--skip-pipeline] [--dry-run] [--force]
-    python -m publish.publish_site install --site ... [--push] [--hour 8]
+    python -m publish.publish_site install --site ... [--push] [--lima-hour 10]
     python -m publish.publish_site uninstall
 
 Bulletins go out on the 8th and the 22nd (publish.site_export.PUBLICATION_DAYS).
-``install`` writes a macOS LaunchAgent that fires at <hour>:00 on those days; launchd
-runs a missed slot when the machine wakes, so a run can land a day or two late. The
+``install`` writes a macOS LaunchAgent for those days at <lima-hour>:00 LIMA time (Peru
+has no daylight saving; this machine may): launchd only speaks local time, so the agent
+fires at every local hour that can be <lima-hour> in Lima over the year (16:00 and
+17:00 in Barcelona for 10:00) and ``run --not-before-lima`` lets through only the
+slots at or past that hour. In winter the second slot finds the cycle published and
+skips, or retries a first slot that stopped. launchd runs a missed slot when the
+machine wakes, so a run can land a day or two late. The
 cycle guard publishes at most once per cycle: it skips when a bulletin dated on or
 after the cycle's publication day already exists (``--force`` overrides it).
 
@@ -44,11 +49,13 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 REPO = Path(__file__).resolve().parents[1]
 RUNS = REPO / "output" / "runs"
 LOGS = REPO / "output" / "logs"
 LABEL = "local.nowforecasting.publish"
+LIMA = ZoneInfo("America/Lima")                  # UTC-5 all year
 PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
 GENERATED = ("data/nowcast", "static/data/nowcast", "content/nowcast/bulletins",
              "static/images/nowcast",           # the bulletin share cards
@@ -134,7 +141,24 @@ def site_guard(site: Path, log, fetch: bool) -> None:
 # --------------------------------------------------------------------------- #
 # run
 # --------------------------------------------------------------------------- #
+def lima_now() -> dt.datetime:
+    return dt.datetime.now(LIMA)
+
+
+def local_hours(lima_hour: int, year: int | None = None) -> list[int]:
+    """Every local hour of this machine that is ``lima_hour`` in Lima on some day of the year."""
+    year = year or dt.date.today().year
+    out = set()
+    for d in range(0, 366, 7):
+        t = dt.datetime(year, 1, 1, lima_hour, tzinfo=LIMA) + dt.timedelta(days=d)
+        out.add(t.astimezone().hour)
+    return sorted(out)
+
+
 def run(a) -> int:
+    if a.not_before_lima is not None and lima_now().hour < a.not_before_lima:
+        print(f"{lima_now():%H:%M} in Lima, before {a.not_before_lima:02d}:00: not yet")
+        return 0
     LOGS.mkdir(parents=True, exist_ok=True)
     today = dt.date.today()
     stamp = dt.datetime.now().strftime("%Y-%m-%d_%H%M%S")
@@ -247,14 +271,15 @@ def install(a) -> int:
     from publish.site_export import PUBLICATION_DAYS
 
     args = [sys.executable, "-m", "publish.publish_site", "run",
-            "--site", str(Path(a.site).expanduser().resolve())] + \
-        (["--push"] if a.push else [])
+            "--site", str(Path(a.site).expanduser().resolve()),
+            "--not-before-lima", str(a.lima_hour)] + (["--push"] if a.push else [])
+    hours = local_hours(a.lima_hour)
     plist = {
         "Label": LABEL,
         "ProgramArguments": args,
         "WorkingDirectory": str(REPO),
-        "StartCalendarInterval": [{"Day": d, "Hour": a.hour, "Minute": 0}
-                                  for d in PUBLICATION_DAYS],
+        "StartCalendarInterval": [{"Day": d, "Hour": h, "Minute": 0}
+                                  for d in PUBLICATION_DAYS for h in hours],
         "EnvironmentVariables": {"PATH": PATH},
         "StandardOutPath": str(LOGS / "launchd.out.log"),
         "StandardErrorPath": str(LOGS / "launchd.err.log"),
@@ -266,7 +291,8 @@ def install(a) -> int:
     with open(PLIST, "wb") as f:
         plistlib.dump(plist, f)
     subprocess.run(["launchctl", "load", str(PLIST)], check=True)
-    print(f"installed {PLIST}: days {PUBLICATION_DAYS} at {a.hour:02d}:00, "
+    print(f"installed {PLIST}: days {PUBLICATION_DAYS} at {a.lima_hour:02d}:00 Lima "
+          f"(local slots {', '.join(f'{h:02d}:00' for h in hours)}), "
           f"{'push' if a.push else 'commit only'} on {BRANCH}")
     print(json.dumps(plist, indent=1))
     return 0
@@ -292,7 +318,10 @@ def main(argv=None) -> int:
                    help="publish the latest promoted run instead of running the pipeline")
     r.add_argument("--dry-run", action="store_true", help="everything but commit and push")
     r.add_argument("--force", action="store_true", help="ignore the once-per-cycle guard")
-    sub.choices["install"].add_argument("--hour", type=int, default=8)
+    r.add_argument("--not-before-lima", type=int, default=None,
+                   help="do nothing before this hour in Lima (set by install)")
+    sub.choices["install"].add_argument("--lima-hour", type=int, default=10,
+                                        help="publication hour, Lima time")
     sub.add_parser("uninstall")
     a = p.parse_args(argv)
     return {"run": run, "install": install, "uninstall": uninstall}[a.cmd](a)

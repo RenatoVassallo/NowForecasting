@@ -203,7 +203,8 @@ late: both preflight stops so far (g_invq_m, us_cpi_yoy) were project defects.
     `publish/publish_site.py run` chains
     pipeline, export, Hugo build and a commit of the generated paths on
     the website's `develop` (fail closed, never touches `main`); `install`
-    registers a macOS LaunchAgent for the 8th and 22nd. Logs in output/logs/.
+    registers a macOS LaunchAgent for the 8th and 22nd at 10:00 Lima time
+    (local slots 16:00 and 17:00 in Barcelona, `--not-before-lima`). Logs in output/logs/.
   Verify notebooks by executing their code cells as a script; **do not run the
   .ipynb files** (edit and let the user run them).
 - Never commit `.env` (FRED key). **Publish policy (the repo is a public
