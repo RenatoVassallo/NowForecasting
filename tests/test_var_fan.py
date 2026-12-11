@@ -138,7 +138,11 @@ def test_spread_factors_recover_the_overdispersion_and_interpolate_in_the_lead()
     assert abs(f["by_lead"][-90]["h1-3"]["k"] - 0.6) <= 0.1
     assert abs(f["by_lead"][-45]["h4-7"]["k"] - 0.9) <= 0.1
     assert f["k"]["h1-3"] == f["by_lead"][-90]["h1-3"]["k"]      # at a record lead: its own
-    assert f["path"][1:4] == [f["k"]["h1-3"]] * 3 and f["path"][4:] == [f["k"]["h4-7"]] * 4
+    # over the steps: 1 at h0, each group's factor at its centre, linear between
+    k1, k2 = f["k"]["h1-3"], f["k"]["h4-7"]
+    assert f["path"] == pytest.approx(np.interp(range(8), [0, 2, 5.5], [1, k1, k2]), abs=1e-4)
+    assert f["path"][2] == pytest.approx(k1) and f["path"][6] == f["path"][7] == pytest.approx(k2)
+    assert f["path"][1] == pytest.approx((1 + k1) / 2, abs=1e-4)
     mid = vf.spread_factors(rec, pub + pd.Timedelta(days=-60), h0, 51, CFG)
     lo, hi = (mid["by_lead"][x]["h1-3"]["k"] for x in (-90, -45))
     assert mid["k"]["h1-3"] == pytest.approx(lo + (hi - lo) * 30 / 45, abs=1e-3)
@@ -181,6 +185,7 @@ def test_production_spec_declares_the_level_and_the_spread_record():
     assert m["target_level"] is True and m["spread"]["asset"] in ASSETS
     hs = sorted(h for g in m["spread"]["groups"].values() for h in g)
     assert hs == list(range(1, m["horizon"]))                    # every step after h0, once
+    assert m["spread"]["knots"] == {g: float(np.mean(h)) for g, h in m["spread"]["groups"].items()}
 
 
 def test_the_frozen_record_is_well_formed_and_gives_factors():

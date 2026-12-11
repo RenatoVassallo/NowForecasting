@@ -123,6 +123,14 @@ growth diagnosed in phase 2. It was the same in every lab run, so the scores
 stand. A level BVAR without that truncation is a variant nobody has tested; it
 needs an option in MacroPy.
 
+### Amended the same day (phase 3)
+
+The factor per step is no longer a step: it is interpolated between 1 at h0,
+the first group's factor at h = 2 and the second's at h = 5.5
+(`2026-12-11_forecast_phase3.md`). The table above shows the step version;
+the bands of the interpolated one are in that note. The page's fan chart
+draws 20 quarters of history, never before 2022Q1 (it drew 12).
+
 ### Not done here
 
 - The 8 December edition is not rewritten.

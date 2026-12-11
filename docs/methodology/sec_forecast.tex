@@ -100,22 +100,29 @@ In the back-test the model's intervals were too wide: its 30\%, 60\% and
 90\% bands covered 43\%, 78\% and 99\% of outcomes. The published
 distribution of GDP growth at step $h\ge1$ is that of
 \begin{equation}\label{eq:spread}
-  y'_h=\mathrm{med}_h+k_{g(h)}\,(y_h-\mathrm{med}_h),
+  y'_h=\mathrm{med}_h+k_h\,(y_h-\mathrm{med}_h),
 \end{equation}
 with $\mathrm{med}_h$ the predictive median of $y_h$ under the conditions in
-force and one factor for each group of steps, $h=1$ to 3 and $h=4$ to 7. The
+force. Two factors are estimated, $\kappa_1$ for the steps $h=1$ to 3 and
+$\kappa_2$ for $h=4$ to 7, and $k_h$ interpolates linearly between 1 at $h=0$
+(the nowcast density is not rescaled), $\kappa_1$ at $h=2$ and $\kappa_2$ at
+$h=5.5$, the centres of the two groups, and equals $\kappa_2$ beyond. Applying
+$\kappa_1$ and $\kappa_2$ to their groups directly scores the same, but the
+band then narrows where the first group ends (at 56\% of the back-test
+origins, against 19\%). The
 median does not move; each draw's conditional Gaussian has mean
 $\mathrm{med}_h+k(\mu^{(d)}_h-\mathrm{med}_h)$ and standard deviation
 $k\,\omega^{(d)}_h$, and a linear combination $a'y'$ (calendar-year growth)
-has the standard deviation of $(a\circ k)'y$. The factor is the value on the
+has the standard deviation of $(a\circ k)'y$. Each of $\kappa_1$ and
+$\kappa_2$ is the value on the
 grid $0.40,0.45,\dots,1.20$ that minimises the mean CRPS of the model's own
-earlier forecasts whose target had been published by the origin, 2020 and
-2021 excluded, and is one with fewer than 30 such forecasts. The record is
+earlier forecasts of its group whose target had been published by the origin,
+2020 and 2021 excluded, and is one with fewer than 30 such forecasts. The record is
 the back-test of Section~\ref{sec:eval}, frozen with the code and refreshed
 once a year; it holds origins 90 and 45 days before the release of the
-quarter being nowcast, and the factor of an origin is interpolated linearly
-in its own distance to that release. In the back-test the factors settle near
-0.85 (90 days) and 0.75 (45 days) at $h=1$ to 3 and 0.65 at $h=4$ to 7. Under
+quarter being nowcast, and the factors of an origin are interpolated linearly
+in its own distance to that release. In the back-test $\kappa_1$ settles near
+0.85 (90 days) and 0.75 (45 days) and $\kappa_2$ near 0.65. Under
 a scenario the same factors apply around the scenario's median, an
 assumption the back-test does not cover.
 

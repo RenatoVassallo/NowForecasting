@@ -167,5 +167,6 @@ VAR_FAN = {"peru_gdp": {
     "target_level": True,
     "spread": {"asset": "peru_fan_level_backtest",
                "groups": {"h1-3": (1, 2, 3), "h4-7": (4, 5, 6, 7)},
+               "knots": {"h1-3": 2.0, "h4-7": 5.5},     # group centres; 1 at h0 (phase 3)
                "grid": (0.40, 1.20, 0.05), "min_cells": 30},
 }}

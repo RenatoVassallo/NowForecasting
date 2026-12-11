@@ -806,6 +806,8 @@ from forecast.annual import ANNUAL_Q, RAW_Q, annual_band, annual_growth  # noqa:
 
 
 SCENARIO = None                                  # set by build(): the scenario payload
+FAN_HISTORY = 20                                 # published quarters drawn before the fan,
+FAN_SINCE = "2022Q1"                             # never 2020-2021 (their scale flattens the fan)
 SCENARIO_ENGINE = Path(__file__).resolve().parent / "web" / "scenario_engine.js"
 
 
@@ -1178,7 +1180,7 @@ def charts(data: dict, lang: str = "en") -> dict:
     #     BVAR's median (forecast colour). The 30/60/90 bands start closed at the
     #     last outcome, hold the nowcast's bands at h0 and open with the horizon.
     if "forecast" in data:
-        hist = data["history"][-12:]
+        hist = [h for h in data["history"][-FAN_HISTORY:] if h["quarter"] >= FAN_SINCE]
         rows = data["forecast"]["rows"]
         k, last = len(hist), hist[-1]["gdp_yoy"]
         xs = [h["quarter"] for h in hist] + [r["quarter"] for r in rows]

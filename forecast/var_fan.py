@@ -11,8 +11,9 @@ recalibrated spread), as back-tested there:
   LEVEL (``level``); its YoY growth is recovered by identity, ``level(h) -
   level(h-4)``, a linear and time-invariant map of the path, so the payload
   stays in YoY % (:func:`to_yoy`);
-- the target's spread around the median is multiplied by a factor per horizon
-  group, the one that minimised the CRPS of the model's own past forecasts
+- the target's spread around the median is multiplied by a factor that falls
+  with the step, interpolated between 1 at h0 and one factor per horizon group,
+  the one that minimised the CRPS of the model's own past forecasts
   (:func:`spread_factors`; the model in levels overstates its dispersion);
 - the h0 quarter is pinned per draw to stratified quantiles of the PUBLISHED
   nowcast density (the official two-piece normal: fitted mode, sigma_left,
@@ -159,6 +160,12 @@ def spread_factors(record: pd.DataFrame, origin, h0, delay_days: int, cfg: dict,
     interpolated linearly in its own lead between the record's leads and held
     constant outside them.
 
+    Over the steps the factor has no jump: it is interpolated linearly between
+    1 at h0 (the nowcast density is not rescaled) and each group's factor at the
+    group's centre (``cfg["knots"]``, default the mean of its steps), constant
+    after the last knot. Two factors per step group, as scored, would make the
+    band narrow where one group ends (phase 3 of the lab).
+
     Returns {"lead", "by_lead": {lead: {group: {"k", "n"}}}, "k": {group: k},
     "path": [k per step 0..H-1]} (1 at h0).
     """
@@ -188,11 +195,11 @@ def spread_factors(record: pd.DataFrame, origin, h0, delay_days: int, cfg: dict,
     k = {g: round(float(np.interp(lead, leads, [by_lead[x][g]["k"] for x in leads])), 3)
          for g in cfg["groups"]}
     H = 1 + max(h for hs in cfg["groups"].values() for h in hs)
-    path = [1.0] * H
-    for g, hs in cfg["groups"].items():
-        for h in hs:
-            path[h] = k[g]
-    return {"lead": lead, "by_lead": by_lead, "k": k, "path": path}
+    knots = cfg.get("knots") or {g: float(np.mean(hs)) for g, hs in cfg["groups"].items()}
+    order = sorted(cfg["groups"], key=lambda g: knots[g])
+    path = np.interp(np.arange(H), [0.0] + [knots[g] for g in order],
+                     [1.0] + [k[g] for g in order])
+    return {"lead": lead, "by_lead": by_lead, "k": k, "path": [round(float(x), 4) for x in path]}
 
 
 def fan(hist: pd.DataFrame, known: list, anchors: dict, model: dict,

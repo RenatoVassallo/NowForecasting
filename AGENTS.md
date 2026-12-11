@@ -129,7 +129,8 @@ with -13pp errors (this was the "huge lower band" bug).
   multiplied by a factor per horizon group (h1-3, h4-7), the CRPS-minimising one
   on the model's own past forecasts (`spread_factors`), read from the frozen
   record `calibration/peru_fan_level_backtest.parquet` and interpolated in the
-  origin's lead; the payload carries it (`spread`) and both engines apply it,
+  origin's lead; over the steps it is interpolated too (1 at h0, the group
+  factors at h=2 and h=5.5: applied as a step the band narrowed at h=4, phase 3); the payload carries it (`spread`) and both engines apply it,
   scenarios included (untested there). Pseudo real time, 602 cells: CRPS 0.80
   against 0.97 for GDP in YoY, coverage 33/66/94. REJECTED with evidence, do not
   retry without a new idea: an ensemble (every pool worse than the model alone),
