@@ -1,6 +1,10 @@
 # Research: Peru forecast fan, phase 1 (candidate members and a sharper level fan), 2026-12-11
 
-**Status: PRE-REGISTERED 2026-12-11, not yet run.** No phase-1 forecast or score
+**Status: RUN 2026-12-11. Outcome: the recalibrated level fan (C1) replaces A4
+(CRPS 0.802 vs 0.834, coverage 0.33 / 0.66 / 0.94); NO candidate enters the
+pool, so the data do not support an ensemble for the forecast. The object for
+production review is C1 alone. Production unchanged.** Pre-registered
+2026-12-11 (commit 33a639b), before the run. No phase-1 forecast or score
 had been computed when this was written. The only data looked at: the BCRP
 12-month GDP expectation `exp_pbi12m` exists monthly from 2006-12 to 2026-10
 with no gaps, in % (annual means 7.1 in 2008, 3.4 in 2017, 2.1 in 2023).
@@ -117,6 +121,90 @@ higher than A4's with DM p < 0.10. **Calibration distance**: |cov30 - 0.30| +
   12-pair floor is its guard.
 - C4's discount (0.95) and C3's window (40) are fixed here, not tuned.
 
-## Results
+## Results (computed after the pre-registration above; nothing in it was changed)
 
-(to be written after the run)
+Driver `run_backtest_p1.py`, scoring `score_p1.py`, outputs in `output/bt_p1/`
+and `output/p1/`. 106 origins, 9.1 min wall on 7 workers.
+
+### Scoreboard (602 cells per model; "vs A4" and DM against A4)
+
+| model | CRPS | vs A4 | DM p | vetoed h | cov30 | cov60 | cov90 | width90 | cal. distance |
+|:-|:-|:-|:-|:-|:-|:-|:-|:-|:-|
+| A4 level (reference) | 0.834 | | | | 0.43 | 0.78 | 0.99 | 6.95 | 0.40 |
+| **C1 A4-cal** | **0.802** | **-3.8%** | 0.02 | none | 0.33 | 0.66 | 0.94 | 5.59 | 0.13 |
+| C2 A7 level + block | 0.860 | +3.1% | 0.15 | 7 | 0.42 | 0.76 | 0.99 | 6.90 | 0.37 |
+| C3 A4-roll | 0.941 | +12.8% | 0.44 | none | 0.36 | 0.66 | 0.99 | 7.01 | 0.21 |
+| C4 Glide | 1.472 | +76.5% | 0.001 | all | 0.26 | 0.50 | 0.96 | 9.07 | 0.20 |
+| C5 Survey glide | 1.223 | +46.6% | 0.02 | all | 0.35 | 0.71 | 0.96 | 8.54 | 0.21 |
+| A2 YoY + block | 0.948 | +13.6% | 0.06 | 1, 6, 7 | 0.32 | 0.65 | 0.96 | 6.53 | 0.13 |
+| POOL A4 + A7 | 0.845 | +1.3% | 0.23 | none | 0.43 | 0.78 | 0.99 | 6.95 | |
+| POOL A4 + roll | 0.859 | +2.9% | 0.67 | none | 0.40 | 0.78 | 0.99 | 7.17 | |
+| POOL A4 + Glide | 1.056 | +26.6% | 0.004 | all | 0.39 | 0.75 | 0.99 | 8.40 | |
+| POOL A4 + Survey | 0.955 | +14.4% | 0.07 | 1 to 5 | 0.41 | 0.81 | 0.99 | 8.17 | |
+| POOL A4 + A2 | 0.868 | +4.0% | 0.12 | 1, 7 | 0.39 | 0.75 | 0.98 | 6.88 | |
+| RW | 1.286 | | | | 0.35 | 0.69 | 0.98 | 11.31 | |
+
+CRPS by horizon: A4 0.641 0.733 0.870 0.850 0.917 0.936 0.923; C1 0.639 0.722
+0.854 0.801 0.869 0.885 0.870 (DM p against A4: 0.73 0.20 0.09 0.00 0.04 0.04
+0.01). By base period (pre-2020 / 2022 / 2023+): A4 0.887 / 0.976 / 0.647; C1
+0.862 / 0.992 / 0.580; A4-roll 0.809 / 0.988 / 1.260.
+
+The recalibration factor, mean by base year (k = 1 until 30 past cells exist):
+h = 1..3: 1.00 through 2013, then 0.81, 0.87, 0.82, 0.79, 0.81, 0.82 (2014 to
+2019) and 0.77 to 0.81 from 2022; h = 4..7: 1.00 through 2013, 0.84, 0.81,
+0.70, then 0.64 to 0.68 every year from 2017. C1's PIT counts: 63 81 64 77 67
+67 62 63 48 10 (A4: 30 74 78 89 81 85 76 65 20 4).
+
+### Rules applied
+
+1. **C1 replaces A4.** Not worse (3.8% better), no vetoed horizon, calibration
+   distance 0.13 against 0.40. The 90% band is 20% narrower (5.59 against 6.95
+   pp) and covers 94%.
+2. **C2 does not replace A4** (3.1% worse, h = 7 vetoed). Phase 0's open
+   question is answered: block exogeneity is what hurts the level model at
+   long horizons.
+3. **No candidate enters the pool.** Every POOL(A4, X) has a higher CRPS than
+   A4 alone.
+4. **So the ensemble is not supported by these data.** Phase 2 as planned
+   (an equal-weight mixture) has nothing to mix: the forecast object is the
+   level BVAR with a recalibrated spread, alone.
+
+### Reading
+
+- **The plan's premise failed, and the reason is visible.** Pooling helps
+  when members are of similar accuracy and err differently. Here one model is
+  13 to 75% better than each candidate, so every pool is pulled toward the
+  worse member. The two non-VAR candidates were mine and they are poor: the
+  discounted mean behind the Glide lags the slowdown badly (5.8 in 2013, 4.5
+  in 2017; pre-2020 bias of -3 pp at h = 5..7), and the survey regression
+  extrapolates (slopes of 1.5 at h = 4..7) and over-predicts by 1.2 to 1.9 pp
+  before 2020. This rejects THESE members, not combination in general; but no
+  member of a different mechanism is on the table that comes within 10% of
+  the level model.
+- **The rolling window is the one instructive failure.** A4-roll is the best
+  model before 2020 (0.809, long-horizon bias about -0.1 pp) and the worst
+  after 2023 (1.260, bias +2.6 pp): its 40 quarters then hold 2020-2021. A
+  short memory fixes the old bias and breaks on COVID.
+- **The over-dispersion is structural and stable.** The factor settles at
+  about 0.80 for h = 1..3 and 0.65 for h = 4..7 from 2017 on, through COVID and
+  after. A stable factor is what makes a real-time recalibration safe; it also
+  says the level model's own predictive variance is about 1.5 to 2.4 times too
+  large at long horizons, which a model-based fix could address later.
+- **Remaining weakness of the level model.** Its median under-predicts from
+  2023 at long horizons (+0.45 to +0.86 pp at h = 4..7) and over-predicted on
+  the 2022 bases (-1.6 to -1.8 at h = 4..5). C1 inherits both: recalibration
+  moves the spread, not the centre.
+- **Against the published fan.** C1 0.802 against v1 0.969: 17% lower CRPS,
+  90% band 15% narrower (5.59 against 6.57 pp), coverage 0.33 / 0.66 / 0.94
+  against 0.32 / 0.65 / 0.96.
+
+### What is left before production (a decision for the owner)
+
+- A production implementation of the level model in `forecast/var_fan.py`
+  (the conditions are linear in the level, so the Rao-Blackwellised fan and
+  the scenario engine apply; the browser payload and `forecast/annual.py` read
+  YoY paths) and of the recalibration (the factor needs A4's back-test record:
+  a frozen calibration asset, refreshed on a schedule).
+- A pre-registered check that production reproduces the lab at the lab's
+  origins, as was done for v1.
+- The scenario tool: whether it moves to the level model with the forecast.
