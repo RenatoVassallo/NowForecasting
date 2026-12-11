@@ -1,6 +1,9 @@
 # Research: Peru forecast fan, phase 4 (MacroPy 0.3.4: no stationarity filter, SOC on GDP only), 2026-12-11
 
-**Status: PRE-REGISTERED 2026-12-11, before the run.** No phase-4 forecast or
+**Status: RUN 2026-12-11. Outcome: no candidate qualifies; C1 stays and
+production keeps MacroPy 0.3.3. Dropping the stationarity filter costs 3.9% in
+CRPS (my expectation of "within 1%" was wrong); SOC on GDP alone costs 14.8%.**
+Pre-registered 2026-12-11 (commit 1625827), before the run. No phase-4 forecast or
 score had been computed when this was written. What was looked at is listed
 under "Diagnosis". Results go in a separate section; nothing above it changes
 after seeing them.
@@ -98,3 +101,61 @@ C1's CRPS. Vetoed horizon: CRPS above C1's with DM p < 0.10.
   offers (`ss_mean`). It is the option that addresses the cause found in the
   diagnosis, but it needs GDP in quarterly growth and a real-time anchor for
   mean growth, a design choice for the owner. A later phase.
+
+## Results (computed after the pre-registration above; nothing in it was changed)
+
+Driver `run_backtest_p4.py`, scoring `score_p4.py`, outputs in `output/bt_p4/`
+and `output/p4/`, environment `.venv-mp034` (MacroPy 0.3.4). 106 origins, 2.6
+min wall on 7 workers. GDP at h0 against the anchor draws: max abs 5.3e-13.
+
+| model | CRPS | vs C1 | DM p | vetoed h | cov30 | cov60 | cov90 | width90 | bias score |
+|:-|:-|:-|:-|:-|:-|:-|:-|:-|:-|
+| **C1 (A4-cal)** | **0.802** | | | | 0.33 | 0.66 | 0.94 | 5.59 | **0.86** |
+| N1-cal (no filter) | 0.834 | +3.9% | 0.32 | none | 0.33 | 0.65 | 0.93 | 5.57 | 0.98 |
+| N2-cal (no filter, SOC gdp) | 0.921 | +14.8% | 0.006 | 4 to 7 | 0.34 | 0.63 | 0.94 | 6.06 | 0.93 |
+
+CRPS by horizon: C1 0.639 0.722 0.854 0.801 0.869 0.885 0.870; N1-cal 0.644
+0.734 0.880 0.829 0.903 0.933 0.941; N2-cal 0.634 0.715 0.865 0.879 1.023
+1.148 1.247. By base period (pre-2020 / 2022 / 2023+): C1 0.862 / 0.992 /
+0.580; N1-cal 0.911 / 0.996 / 0.578; N2-cal 1.017 / 1.097 / 0.611.
+
+Mean error of the median at h = 4..7 (pre-2020 / 2022 / 2023+): C1 -0.64 /
+-1.24 / +0.70; N1 -0.98 / -1.25 / +0.70; N2 -1.54 / -1.02 / +0.25.
+
+Share of proposals inside the unit circle, mean over origins: 0.76 for bases
+to 2015, 0.97 for 2016 to 2019, 0.997 from 2020. N2: 37 to 48% of kept draws
+with a root above 1, the largest 1.19.
+
+### Rules applied
+
+1. No candidate replaces C1. N1-cal is materially worse (3.9% > 2%) with a
+   higher bias score; N2-cal is 14.8% worse with h = 4 to 7 vetoed.
+3. Does not apply as written: N1 is not within 2% of C1, so the filter is NOT
+   immaterial over the whole record. The note and `AGENTS.md` are corrected on
+   the cause of the decay all the same, with this result stated.
+4. Production unchanged; the MacroPy pin stays at 0.3.3.
+
+### Reading
+
+- **My expectation for N1 was wrong, and the diagnosis explains why.** I
+  looked at four origins, three of them from 2019 on, where the filter does
+  nothing. Up to 2015 it rejects a quarter of the proposals, and there it
+  HELPS: the whole loss of N1 is on bases before 2020 (0.911 against 0.862;
+  error at h = 4 to 7 of -0.98 against -0.64), nothing after (2022 and 2023+
+  equal to the second decimal). On a short sample from the boom years the
+  filter acts as an extra prior against persistent high growth, which was the
+  right side to err on while growth was slowing. A favourable accident of
+  that period, not a general property; the DM test does not reject equality
+  (p = 0.32).
+- **The filter is not the cause of the decay today.** From 2019 the
+  forecasts with and without it coincide. The declared limitation stands, with
+  its cause restated: the posterior of a Minnesota VAR in levels with a
+  constant sits at a root of about 0.985.
+- **N2 confirms phase 2.** Restricting SOC to GDP changes little against SOC
+  on all variables (0.921 against 0.939): the cost comes from holding growth at
+  the sample's drift, 5% in 2015. It halves the bias on bases from 2023 (+0.25
+  against +0.70) and more than doubles it before 2020 (-1.54 against -0.64).
+- **What is left.** Both views of the long run have now been tested twice. The
+  remaining idea is a prior on mean growth itself (Villani 2009), which needs a
+  real-time anchor that is right in both regimes; none tried so far is (the
+  IMF's was too low after 2022, the sample's drift too high before 2020).

@@ -49,12 +49,17 @@ The Gibbs sampler alternates $\beta\mid\Sigma$ and $\Sigma\mid\beta$ on the
 scale-weighted data and keeps only stationary draws (companion eigenvalues
 inside the unit circle); 20{,}000 sweeps, half
 discarded, every tenth kept ($D=1{,}000$). The prior is centred on a unit
-root in $\ell_t$, which the stationarity restriction rules out: the largest root of the
+root in $\ell_t$, but the posterior settles just inside it: the largest root of the
 posterior mean is about 0.985, so the log level reverts slowly to a finite
 mean and the growth the model implies declines with the horizon (from the
 2026Q1 origin, 2.6\% at $h=7$ and 1.9\% at $h=20$ with no shocks). Within the
 published horizon the effect is small; it is the model's main declared
-limitation (Section~\ref{sec:limits}).
+limitation (Section~\ref{sec:limits}). The stationarity restriction is not
+its cause: since 2019 it discards fewer than 1\% of the proposals, and
+without it the root and the growth path are unchanged. It binds on short
+samples (a quarter of the proposals up to 2015), where dropping it made the
+forecasts worse (continuous ranked probability score 4\% higher over the
+back-test of Section~\ref{sec:eval}, the loss falling on bases before 2020).
 
 \subsection{Conditional predictive distribution}
 
