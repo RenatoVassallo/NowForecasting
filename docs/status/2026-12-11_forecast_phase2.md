@@ -1,6 +1,9 @@
 # Research: Peru forecast fan, phase 2 (the level model's long-run growth), 2026-12-11
 
-**Status: PRE-REGISTERED 2026-12-11, not yet run.** No phase-2 forecast or score
+**Status: RUN 2026-12-11. Outcome: no candidate qualifies; C1 stays. The
+long-run priors cost 6 to 17% in CRPS and RAISE the bias score. The decay of
+C1's growth beyond the fan's horizon is a declared limitation. Production
+unchanged.** Pre-registered 2026-12-11 (commit 2980067), before the run. No phase-2 forecast or score
 had been computed when this was written. What was looked at is listed under
 "Diagnosis" (errors of models already scored, and an in-sample property of the
 fitted models at four origins). Results go in a separate section; nothing above
@@ -105,6 +108,66 @@ Material: 2% of C1's CRPS. Vetoed horizon: CRPS above C1's with DM p < 0.10.
   does not offer, and variant 3 found the IMF anchor too pessimistic after
   2022.
 
-## Results
+## Results (computed after the pre-registration above; nothing in it was changed)
 
-(to be written after the run)
+Driver `run_backtest_p2.py`, scoring `score_p2.py`, outputs in `output/bt_p2/`
+and `output/p2/`. 106 origins, 4.8 min wall on 7 workers. GDP at h0 against the
+anchor draws: max abs 5.0e-13.
+
+| model | CRPS | vs C1 | DM p | vetoed h | cov30 | cov60 | cov90 | width90 | bias score |
+|:-|:-|:-|:-|:-|:-|:-|:-|:-|:-|
+| **C1 (A4-cal)** | **0.802** | | | | 0.33 | 0.66 | 0.94 | 5.59 | **0.86** |
+| L1-cal (SOC) | 0.939 | +17.1% | 0.005 | 3 to 7 | 0.34 | 0.64 | 0.92 | 5.98 | 1.02 |
+| L2-cal (SOC + DIO) | 0.905 | +12.8% | 0.008 | 4 to 7 | 0.33 | 0.63 | 0.92 | 5.87 | 0.97 |
+| LMIX-cal (A4 + L1) | 0.854 | +6.4% | 0.05 | 3, 4, 7 | 0.34 | 0.65 | 0.93 | 5.68 | 0.96 |
+
+CRPS by horizon: C1 0.639 0.722 0.854 0.801 0.869 0.885 0.870; L1-cal 0.643
+0.743 0.914 0.939 1.053 1.139 1.204; LMIX-cal 0.640 0.731 0.881 0.857 0.935
+0.975 0.994. By base period (pre-2020 / 2022 / 2023+): C1 0.862 / 0.992 /
+0.580; L1-cal 1.039 / 1.146 / 0.611; LMIX-cal 0.933 / 1.073 / 0.572.
+
+Mean error of the median at h = 4..7 (pre-2020 / 2022 / 2023+): C1 -0.64 /
+-1.24 / +0.70; L1 -1.56 / -1.46 / +0.03; L2 -1.40 / -1.43 / +0.08; LMIX -1.11
+/ -1.38 / +0.37.
+
+### Rules applied
+
+1. No candidate replaces C1: all three are materially worse (6 to 17%), all
+   have vetoed horizons, and all have a HIGHER bias score.
+3. **C1 stays.** The decay of its growth beyond the fan's horizon goes into
+   the methodology note as a declared limitation.
+
+### Reading
+
+- **The sum-of-coefficients prior does exactly what the diagnosis said, and
+  it is a bad trade.** It removes the under-prediction from 2023 (+0.70 to
+  +0.03 at h = 4..7) and brings back the pre-2020 over-prediction (-0.64 to
+  -1.56), on 392 cells against 154. Even on the bases from 2023, where its
+  centre is right, its CRPS is not better (0.611 against 0.580).
+- **Averaging the two views does not rescue it** (0.854): it sits between its
+  members, as every pool did in phase 1.
+- **What this says about the long run.** Over 2013 to 2026 a model whose
+  growth drifts down beat a model whose growth holds at the sample's average,
+  because Peru's growth was in fact falling for most of the window. That is
+  evidence about the sample, not a law: if trend growth has stabilised near
+  3%, C1 will under-predict at h = 5..7 by something like the +0.7 pp seen
+  from 2023. The back-test cannot tell these apart with three post-2022 years.
+- **How much of the published product is exposed.** The fan ends at h = 7.
+  The page's annual numbers are this year and the next: with the 8 December
+  data both models give 2.3% for 2027. The difference is in the last three
+  quarters of the chart (2028: 1.8 to 1.9% against 2.2 to 2.6%).
+
+### State after phases 0 to 2
+
+- Candidate for production: **C1**, the BVAR with GDP in log levels (v1's
+  prior, conditions and COVID treatment) and a spread recalibrated in real
+  time. CRPS 0.802 against the published v1's 0.969; coverage 0.33 / 0.66 /
+  0.94; 90% band 15% narrower.
+- Rejected with evidence: an ensemble (phase 1), block exogeneity in levels,
+  a rolling window, long-run priors (this phase), a stationary prior mean and
+  dropping the partial-quarter conditions (phase 0).
+- Declared limitations of C1: growth decays slowly with the horizon (largest
+  root about 0.985); under-prediction of 0.5 to 0.9 pp at h = 4..7 on bases
+  from 2023, most of it one recovery episode; the 2022 bases over-predicted.
+- Untested idea on record: GDP in quarterly growth with a steady-state prior
+  on an external anchor (needs a per-variable Minnesota mean in MacroPy).
