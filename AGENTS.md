@@ -141,8 +141,10 @@ with -13pp errors (this was the "huge lower band" bug).
   and the model's growth DECAYS with the horizon (2.6% at h=7, 1.9% at h=20
   from 2026Q1); it under-predicted 0.5 to 0.9 pp at h4-7 on bases from 2023.
   The filter is NOT the cause (it rejects under 1% of proposals since 2019; it
-  binds, and helps, on samples ending before 2016). Untested remedy: a
-  steady-state prior (Villani 2009; `ss_mean` in MacroPy 0.3.4, pin still 0.3.3). Refresh the record once a year
+  binds, and helps, on samples ending before 2016). A steady-state prior on
+  GDP growth (Villani 2009; `ss_mean` in MacroPy 0.3.4, pin still 0.3.3) with
+  the WEO five-year anchor or its average with a discounted mean was 9 to 11%
+  worse (phase 5): the long-run question is CLOSED for h <= 7. Refresh the record once a year
   (`notebooks/peru/forecast_var/run_backtest_p0.py`, then `freeze_record.py`).
 - **The Peru nowcast density is ANCHORED at the point** (since 2026-12-04):
   `pipeline/lib/nowcast_artifact.py` fits the two-piece normal to
