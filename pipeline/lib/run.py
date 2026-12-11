@@ -274,6 +274,7 @@ ASSETS = {
     "china_ladder_full": "china_ladder_full.parquet",
     "china_horizon_2012floor": "china_horizon_2012floor.parquet",
     "china_tilt_weo": "china_tilt_weo.parquet",
+    "peru_fan_level_backtest": "peru_fan_level_backtest.parquet",
 }
 
 

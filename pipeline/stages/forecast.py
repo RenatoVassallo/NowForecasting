@@ -89,14 +89,37 @@ def var_fan_seed(origin) -> int:
     return int(pd.Timestamp(origin).strftime("%Y%m%d"))
 
 
-def var_fan(root, origin=None, china_path=None):
+SA_LEVELS = Path(__file__).resolve().parents[2] / "input" / "peru" / "quarterly_sa_spec3.parquet"
+
+
+def sa_log_level(g: pd.Series, sa: Path = SA_LEVELS, column: str = "pbiq") -> pd.Series:
+    """100 log of the target's seasonally adjusted level, checked to be the vintage
+    of the run's YoY series ``g`` (its four-quarter difference is ``g``, to the
+    last quarter): the run pins the file, this ties it to the snapshot."""
+    import numpy as np
+
+    lv = pd.read_parquet(sa)[column].dropna().astype(float)
+    lv.index = pd.DatetimeIndex(lv.index)
+    lv = 100.0 * np.log(lv)
+    yy = (lv - lv.shift(4)).dropna()
+    g = g.dropna()
+    common = yy.index.intersection(g.index)
+    if len(common) == 0 or yy.index[-1] != g.index[-1] \
+            or float((yy[common] - g[common]).abs().max()) > 1e-6:
+        raise ValueError(f"{Path(sa).name} is not the vintage of the run's GDP series")
+    return lv
+
+
+def var_fan(root, origin=None, china_path=None, sa=SA_LEVELS):
     """The h = 0..7 BVAR fan (forecast/var_fan.py) from a run directory's artifacts.
 
     Reads data/<target>/{quarterly,monthly}.parquet, peru_nowcast_official.csv and
     domestic/peru_gdp/bands.parquet under ``root``; the origin defaults to the
     official artifact's as_of. ``china_path``: the China satellite's path file
     (default: the run's blocks/china_path_uncertainty.csv). Seeded by the origin
-    date, so a run reproduces.
+    date, so a run reproduces. GDP enters the BVAR as 100 log of its SA level
+    (``sa``, checked against the run's snapshot) and the fan's spread takes the
+    factor of the frozen back-test record (``metadata.VAR_FAN[...]["spread"]``).
     Returns the quantile table (h, quarter, lo90 ... hi90) and the browser
     scenario payload (forecast/scenario.py).
     """
@@ -144,12 +167,28 @@ def var_fan(root, origin=None, china_path=None):
         anchors["china"] = (float(r["mode"]), float(r["sigma_left"]), float(r["sigma_right"]))
         china_h0 = "china_satellite"
     seed = var_fan_seed(origin)
-    table, payload = vf.fan(hist, known, anchors, model, spec, h0, seed)
+    level, factors = None, None
+    if model.get("target_level"):
+        level = sa_log_level(q[spec["target"]], sa)
+    if model.get("spread"):
+        from pipeline.lib.run import asset_path
+
+        factors = vf.spread_factors(
+            pd.read_parquet(asset_path(model["spread"]["asset"])), origin, h0,
+            spec["delay_q"][spec["target"]], model["spread"],
+            exclude_years=model["exclude_years"])
+        if len(factors["path"]) != model["horizon"]:
+            raise ValueError("the spread groups do not cover the fan's horizon")
+    table, payload = vf.fan(hist, known, anchors, model, spec, h0, seed, level=level,
+                            spread=factors["path"] if factors else None)
     table.insert(0, "origin", str(origin.date()))
     table["model"] = "BVAR"
     table["n_obs"] = len(hist)
     payload.update(origin=str(origin.date()), model="BVAR", n_obs=len(hist),
                    china_h0=china_h0)
+    if factors:
+        payload["spread_factors"] = {"lead_days": factors["lead"], "k": factors["k"],
+                                     "by_lead": {str(a): b for a, b in factors["by_lead"].items()}}
     # China's presets are its own model's forecast (the China satellite), not the BVAR's
     payload["preset_source"] = {v: "bvar" for v in payload["user_vars"]}
     if sat is not None:
@@ -186,4 +225,9 @@ def bvar_fan(store, params) -> list[str]:
     if hasattr(store, "record_seed"):
         store.record_seed("peru.var_fan.seed", int(payload["seed"]))
     med = " | ".join(f"{r.quarter}: {r.median:.2f}" for r in t.itertuples() if r.h >= 1)
-    return [f"- BVAR fan written ({VAR_FAN_FILE}); medians h >= 1: {med}"]
+    out = [f"- BVAR fan written ({VAR_FAN_FILE}); medians h >= 1: {med}"]
+    if payload.get("spread_factors"):
+        k = ", ".join(f"{g} {v:.2f}" for g, v in payload["spread_factors"]["k"].items())
+        out.append(f"  - GDP in log levels; spread factors {k} "
+                   f"(lead {payload['spread_factors']['lead_days']} days)")
+    return out

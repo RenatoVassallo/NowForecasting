@@ -1,7 +1,8 @@
 # Peru forecast fan: the recalibrated level BVAR in production, 2026-12-11
 
-**Status: ACCEPTANCE CRITERIA WRITTEN 2026-12-11, before the production code
-existed.** Owner decision 2026-12-11: implement C1 of the forecast lab
+**Status: IMPLEMENTED 2026-12-11; criteria A to F met. The next scheduled run
+(22 December 2026) publishes the new fan.** Acceptance criteria written and
+committed (775b0cc) before the production code existed. Owner decision 2026-12-11: implement C1 of the forecast lab
 (`2026-12-11_forecast_phase0.md` to `phase2.md`) as the published fan. The
 results go in a section at the end; nothing above it changes afterwards.
 
@@ -71,6 +72,61 @@ F. The full test suite passes.
 The published edition of 8 December is not rewritten: the new fan goes out
 with the next scheduled run (22 December 2026).
 
-## Results
+## Results (after the criteria above; nothing in them was changed)
 
-(to be written after the implementation)
+Code: `forecast/var_fan.py` (`to_yoy`, `spread_factors`, `fan(level=, spread=)`),
+`forecast/scenario.py` and `publish/web/scenario_engine.js` (payload `spread`,
+version 4), `pipeline/stages/forecast.py` (`sa_log_level`, the asset),
+`pipeline/config/metadata.py:VAR_FAN` (`target_level`, `spread`). Asset frozen by
+`notebooks/peru/forecast_var/freeze_record.py` (700 rows, 840 KB, manifest updated).
+
+| criterion | result |
+|:-|:-|
+| A. asset fidelity | factors equal the lab's at 104 of 106 origins in both groups (2 differ, one grid step); cell counts identical |
+| B. the model replicated (run 2026-12-08__124024, before recalibration) | medians within 0.045 pp, 90% edges within 0.083 pp of the lab's simulated fan |
+| C. change of units | block Toeplitz check passes on the real payload; hand-differenced simulated level paths equal the YoY path (test, exact) |
+| D. one engine | JavaScript against Python on the real payload: 1.5e-14 on the fan, 1.1e-14 on a scenario; tests with and without the factor |
+| E. nothing else moves | with the level and the factor off the stage returns the published v1 fan of that run to 4e-16; h0 row identical to the published one |
+| F. tests | 406 passed |
+
+Downstream, on a copy of that run with the new fan and payload: the output gap
+stage runs (gap +0.29, 60% -0.58 to +1.13, against +0.25; potential growth 2.76
+against 2.80); the full site export and `publish.edition.check_local` pass with
+no problem; calendar-year growth 2026 unchanged (3.19), 2027 at 2.30 (band
+0.63 to 3.99) against 2.34 (0.32 to 4.35).
+
+### The fan the new code gives on the data of 8 December (not published)
+
+Factors at that origin (lead -74 days): 0.764 at h = 1..3, 0.618 at h = 4..7.
+
+| quarter | published (YoY BVAR): median [90%] | new: median [90%] |
+|:-|:-|:-|
+| 2026Q4 | 3.00 [1.29, 4.47] | 3.00 [1.29, 4.47] |
+| 2027Q1 | 2.73 [0.48, 4.98] | 2.66 [1.09, 4.19] |
+| 2027Q2 | 2.38 [-0.14, 4.89] | 2.67 [0.80, 4.54] |
+| 2027Q3 | 2.13 [-0.61, 4.84] | 2.00 [-0.21, 4.22] |
+| 2027Q4 | 2.06 [-0.92, 5.00] | 1.82 [-0.13, 3.78] |
+| 2028Q1 | 2.15 [-1.10, 5.35] | 1.74 [-0.32, 3.80] |
+| 2028Q2 | 2.32 [-1.19, 5.76] | 1.80 [-0.35, 3.93] |
+| 2028Q3 | 2.51 [-1.22, 6.15] | 1.86 [-0.33, 4.04] |
+
+Scenario medians at h = 7 with the page's presets on the three variables: base
+2.08, optimistic (+1 sd) 3.70, pessimistic (-1 sd) 0.46; the three are ordered
+at every horizon.
+
+### Found while implementing (not a change of the model)
+
+MacroPy's `BayesianVAR` keeps only stationary draws (companion roots below 1,
+hard-coded). With GDP in levels the Minnesota prior is centred on a unit root
+that the sampler then excludes: this is the mechanism behind the decaying
+growth diagnosed in phase 2. It was the same in every lab run, so the scores
+stand. A level BVAR without that truncation is a variant nobody has tested; it
+needs an option in MacroPy.
+
+### Not done here
+
+- The 8 December edition is not rewritten.
+- The record's yearly refresh is a manual act (due December 2027).
+- The methodology note (sections 4, 6 and 7, the seven-origins figure) is
+  rebuilt; its PDF and the page's one-paragraph description go to the site's
+  `develop` and reach the public site with the 22 December edition.

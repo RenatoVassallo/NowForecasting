@@ -23,3 +23,4 @@ Rules, enforced by `pipeline/lib/run.py` and
 | `china_ladder_full.parquet` | China nowcast ladder; Adaptive-IC weights |
 | `china_horizon_2012floor.parquet` | China horse race; Combo weights (past bases only) + TPN calibration |
 | `china_tilt_weo.parquet` | WEO-tilted China path backtest; published blend weight ALPHA |
+| `peru_fan_level_backtest.parquet` | Peru level-BVAR forecast back-test (106 origins, 199 quantiles per forecast, the outcome); spread factors of the published fan. Refresh once a year |

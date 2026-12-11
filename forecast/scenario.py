@@ -37,6 +37,13 @@ typical (wiggly) draw, so chi2(q) calls a 2 sd stress on all three variables
 "p = 0.37". The page reports instead ``z = sqrt(median d2)`` in sd and
 ``Phi(-z)``, the model's probability of an outcome at least that far out along
 the scenario's own direction ``K^{-1} r`` (exact for each Gaussian draw).
+
+Spread factor (payload ``spread``, one number per step, 1 at h0): the target's
+path is published as ``y' = med + k (y - med)`` per step, ``med`` the predictive
+median of that step under the conditions in force (``forecast.var_fan``: the
+factor comes from the model's own past forecasts). Per draw the conditional
+Gaussian keeps its shape: mean ``med + k (mu - med)``, sd ``k sd``; the median
+does not move. A linear combination ``a . y'`` has the sd of ``(a k) . y``.
 """
 
 from __future__ import annotations
@@ -45,7 +52,7 @@ import math
 
 import numpy as np
 
-VERSION = 3
+VERSION = 4
 DECIMALS = 3
 PRESET_Q = {"q02": 0.02275, "q16": 0.15866, "median": 0.5, "q84": 0.84134, "q98": 0.97725}
 
@@ -139,6 +146,7 @@ def payload(m: np.ndarray, M: np.ndarray, anchor: np.ndarray, *, order: list[str
     fixed: [{h, v, value, months}] the observed cells, conditioned for every draw
     (the page shows them as data, not as editable scenario cells). ``seed`` is
     provenance (it drew the anchors); the engine itself is deterministic.
+    ``meta`` may carry ``spread``: the target's factor per step (module docstring).
     """
     D, H, n = m.shape
     keep = np.arange(0, D, every)
@@ -172,6 +180,11 @@ class Engine:
         self.M = build_M(np.asarray(p["theta"], dtype=float).reshape(D, H, n, n))
         self.S = self.M @ np.transpose(self.M, (0, 2, 1))           # Sigma per draw
         self.anchor = np.asarray(p["anchor"], dtype=float)
+        self.spread = np.asarray(p.get("spread") or np.ones(H), dtype=float)
+        if self.spread.shape != (H,) or self.spread[0] != 1.0 or (self.spread <= 0).any():
+            raise ValueError("spread: one positive factor per step, 1 at h0")
+        self.kvec = np.ones(H * n)                                  # factor per flat cell
+        self.kvec[[self.cell(h, p["target"]) for h in range(H)]] = self.spread
 
     def cell(self, h: int, v: str) -> int:
         return h * self.n + self.ix[v]
@@ -217,16 +230,26 @@ class Engine:
         var = np.einsum("dnn->dn", self.S) - np.einsum("dqn,dqn->dn", V, V)
         sd = np.sqrt(np.clip(var, 0.0, None))
         mu[:, C], sd[:, C] = vals, 0.0                              # conditioned: exact
+        for c in self._scaled(cells):
+            med = mix_quantile(mu[:, c], sd[:, c], 0.5)
+            mu[:, c] = med + self.kvec[c] * (mu[:, c] - med)
+            sd[:, c] = self.kvec[c] * sd[:, c]
         d2 = np.einsum("dq,dq->d", y0[:, k0:, 0], y0[:, k0:, 0])
         return mu, sd, d2
+
+    def _scaled(self, cells) -> list[int]:
+        """The target's free cells whose spread factor is not 1."""
+        return [c for c in np.flatnonzero(self.kvec != 1.0) if c not in cells]
 
     def combination_sd(self, a: np.ndarray, user: dict | None = None) -> np.ndarray:
         """Per-draw conditional sd of the linear combination ``a . y`` of the cells,
         ``a`` (D, H*n) (its weights may differ by draw): sqrt(a'Sa - b'K^-1 b), with
         K the conditioned cells' covariance and b = S[C, :] a. The conditional mean
-        is ``(a * mu).sum(1)`` with ``mu`` from :meth:`moments`."""
+        is ``(a * mu).sum(1)`` with ``mu`` from :meth:`moments`. With a spread
+        factor the combination is of the published path: the weights are scaled."""
         cells, _, _ = self._conditions(user)
         C = np.asarray(cells)
+        a = a * self.kvec
         Sa = np.einsum("dij,dj->di", self.S, a)
         L = np.linalg.cholesky(self.S[:, C][:, :, C])
         y = np.linalg.solve(L, Sa[:, C][..., None])[..., 0]
@@ -251,7 +274,10 @@ class Engine:
         K = self.S[:, C][:, :, C]
         xs = np.linalg.solve(K, (vals - self.m[:, C] - w[:, C])[..., None])[..., 0]
         Y = self.m + w + np.einsum("diq,dq->di", self.S[:, :, C], xs)
-        _, _, d2 = self.moments(user)
+        mu, sd, d2 = self.moments(user)
+        for c in self._scaled(cells):                               # the median is the scaled one's
+            med = mix_quantile(mu[:, c], sd[:, c], 0.5)
+            Y[:, c] = med + self.kvec[c] * (Y[:, c] - med)
         return Y.reshape(self.D, self.H, self.n), d2
 
 

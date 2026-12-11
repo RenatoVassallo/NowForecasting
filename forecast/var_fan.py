@@ -1,12 +1,19 @@
 """Draw-based fan for h = 0..H-1 from a quarterly BVAR anchored on the nowcast.
 
-The model of the closed forecast lab (``docs/status/2026-12-04_forecast_var.md``,
-"BVAR v1, recentred anchor"), as back-tested there:
+The model of the forecast lab (``docs/status/2026-12-04_forecast_var.md`` and
+``2026-12-11_forecast_phase0.md`` to ``phase2.md``: C1, the level BVAR with a
+recalibrated spread), as back-tested there:
 
 - a quarterly VAR in a fixed recursive order (externals first, the target last),
-  all in YoY %, estimated by MacroPy ``BayesianVAR`` (``prior_type=2``, Minnesota
-  moments at MacroPy defaults; Lenza-Primiceri scaling once the sample reaches
-  2020Q1);
+  estimated by MacroPy ``BayesianVAR`` (``prior_type=2``, Minnesota moments at
+  MacroPy defaults; Lenza-Primiceri scaling once the sample reaches 2020Q1);
+- the externals in YoY %, the target as 100 log of its seasonally adjusted
+  LEVEL (``level``); its YoY growth is recovered by identity, ``level(h) -
+  level(h-4)``, a linear and time-invariant map of the path, so the payload
+  stays in YoY % (:func:`to_yoy`);
+- the target's spread around the median is multiplied by a factor per horizon
+  group, the one that minimised the CRPS of the model's own past forecasts
+  (:func:`spread_factors`; the model in levels overstates its dispersion);
 - the h0 quarter is pinned per draw to stratified quantiles of the PUBLISHED
   nowcast density (the official two-piece normal: fitted mode, sigma_left,
   sigma_right), so the fan starts exactly where the published nowcast bands
@@ -115,13 +122,93 @@ def fit_bvar(hist: pd.DataFrame, model: dict, seed: int):
     return m
 
 
+def to_yoy(mm: np.ndarray, M: np.ndarray, past: np.ndarray, j: int):
+    """The stacked path with variable ``j`` in levels, rewritten with ``j`` as its
+    four-step difference: ``y_h - y_{h-4}``, the earlier level read from ``past``
+    (the four values before the window, oldest first) when ``h < 4``.
+
+    mm (D, H, n) no-shock paths, M (D, Hn, Hn) their shock loadings. The map is
+    linear and time-invariant, so the result is still ``m + M eta`` with ``M``
+    block lower Toeplitz (blocks ``Theta_k - e e' Theta_{k-4}``): the scenario
+    engine reads it unchanged, and a condition on the difference is the same
+    condition on the level.
+    """
+    D, H, n = mm.shape
+    m2, M2 = mm.copy(), M.copy()
+    for h in range(H):
+        if h >= 4:
+            m2[:, h, j] = mm[:, h, j] - mm[:, h - 4, j]
+            M2[:, h * n + j, :] = M[:, h * n + j, :] - M[:, (h - 4) * n + j, :]
+        else:
+            m2[:, h, j] = mm[:, h, j] - past[h]
+    return m2, M2
+
+
+def spread_factors(record: pd.DataFrame, origin, h0, delay_days: int, cfg: dict,
+                   exclude_years=(2020, 2021)) -> dict:
+    """The target's spread factor per horizon group, from the model's own record.
+
+    ``record``: the frozen back-test of the model (one row per base quarter, lead
+    and step h: ``base``, ``lead``, ``h``, ``target``, ``y`` the outcome, and the
+    forecast as quantile columns ``q000`` ...). For each of the record's leads
+    (days from the origin to the publication of the h0 quarter) and each group of
+    ``cfg["groups"]``, the factor on ``cfg["grid"]`` that minimises the mean CRPS
+    of ``med + k (x - med)`` over the forecasts of that lead made before ``h0``
+    whose target was published by ``origin`` (``exclude_years`` out at both
+    ends); 1 when fewer than ``cfg["min_cells"]``. The factor of this origin is
+    interpolated linearly in its own lead between the record's leads and held
+    constant outside them.
+
+    Returns {"lead", "by_lead": {lead: {group: {"k", "n"}}}, "k": {group: k},
+    "path": [k per step 0..H-1]} (1 at h0).
+    """
+    origin, h0 = pd.Timestamp(origin), pd.Timestamp(h0)
+    lo, hi, step = cfg["grid"]
+    grid = np.round(np.arange(lo, hi + step / 2, step), 2)
+    qcols = [c for c in record.columns if c.startswith("q") and c[1:].isdigit()]
+    base, target = pd.to_datetime(record["base"]), pd.to_datetime(record["target"])
+    pub = pd.DatetimeIndex([q_end(t) for t in target]) + pd.Timedelta(days=delay_days)
+    ok = ((base < h0).to_numpy() & (pub <= origin)
+          & ~base.dt.year.isin(exclude_years).to_numpy()
+          & ~target.dt.year.isin(exclude_years).to_numpy())
+    by_lead = {}
+    for lead in sorted(int(x) for x in record["lead"].unique()):
+        by_lead[lead] = {}
+        for g, hs in cfg["groups"].items():
+            r = record[ok & (record["lead"] == lead).to_numpy() & record["h"].isin(hs).to_numpy()]
+            k = 1.0
+            if len(r) >= cfg["min_cells"]:
+                X, y = r[qcols].to_numpy(dtype=float), r["y"].to_numpy(dtype=float)
+                med = np.median(X, axis=1, keepdims=True)
+                loss = [float(np.mean(fc.crps_draws(med + kk * (X - med), y))) for kk in grid]
+                k = float(grid[int(np.argmin(loss))])
+            by_lead[lead][g] = {"k": k, "n": int(len(r))}
+    lead = int((origin - (q_end(h0) + pd.Timedelta(days=delay_days))).days)
+    leads = sorted(by_lead)
+    k = {g: round(float(np.interp(lead, leads, [by_lead[x][g]["k"] for x in leads])), 3)
+         for g in cfg["groups"]}
+    H = 1 + max(h for hs in cfg["groups"].values() for h in hs)
+    path = [1.0] * H
+    for g, hs in cfg["groups"].items():
+        for h in hs:
+            path[h] = k[g]
+    return {"lead": lead, "by_lead": by_lead, "k": k, "path": path}
+
+
 def fan(hist: pd.DataFrame, known: list, anchors: dict, model: dict,
-        spec: dict, h0, seed: int) -> tuple[pd.DataFrame, dict]:
+        spec: dict, h0, seed: int, level: pd.Series | None = None,
+        spread: list | None = None) -> tuple[pd.DataFrame, dict]:
     """Quantiles of the target at h = 0..H-1 and the browser scenario payload.
 
     ``anchors``: {variable: (mode, sigma_left, sigma_right)}, the two-piece
     normal each h0 cell is pinned to per draw; the target is required, and a
     variable already observed at h0 (in ``known``) cannot be anchored.
+
+    ``hist`` carries the target in YoY %. ``level``: 100 log of its level, on
+    ``hist``'s index (its four-quarter difference must be ``hist``'s target);
+    when given, the VAR is estimated with the level and the path is mapped back
+    to YoY (:func:`to_yoy`), so everything returned is in YoY %. ``spread``: the
+    target's factor per step (:func:`spread_factors`), carried by the payload.
 
     The published fan is computed by the scenario engine (``forecast.scenario``)
     from the very payload the page receives (thinned, rounded), with only the
@@ -130,12 +217,21 @@ def fan(hist: pd.DataFrame, known: list, anchors: dict, model: dict,
     from forecast import scenario as browser
 
     order, H, P = spec["order"], model["horizon"], model["lags"]
-    m = fit_bvar(hist, model, seed)
-    system = fc.bvar_system(m.beta_draws, m.Sigma_draws, n_vars=len(order), n_lags=P,
-                            history=hist.to_numpy()[::-1][:P], horizon=H)
-    mm, M = fc.moving_average(system)
-    thin = model.get("thin", 10)
     tgt = spec["target"]
+    est = hist
+    if level is not None:
+        lv = level.reindex(hist.index)
+        gap = (lv - lv.shift(4) - hist[tgt]).iloc[4:]
+        if lv.isna().any() or float(gap.abs().max()) > 1e-6:
+            raise ValueError("the level is not the vintage of the target's YoY series")
+        est = hist.assign(**{tgt: lv.to_numpy()})
+    m = fit_bvar(est, model, seed)
+    system = fc.bvar_system(m.beta_draws, m.Sigma_draws, n_vars=len(order), n_lags=P,
+                            history=est.to_numpy()[::-1][:P], horizon=H)
+    mm, M = fc.moving_average(system)
+    if level is not None:
+        mm, M = to_yoy(mm, M, est[tgt].to_numpy()[-4:], order.index(tgt))
+    thin = model.get("thin", 10)
     if tgt not in anchors:
         raise ValueError("the target's h0 density is required")
     clash = {k["v"] for k in known if k["h"] == 0} & set(anchors)
@@ -147,7 +243,10 @@ def fan(hist: pd.DataFrame, known: list, anchors: dict, model: dict,
     pl = browser.payload(mm, M, draws[tgt], order=order, target=tgt,
                          quarters=quarters, fixed=known,
                          user_vars=[v for v in order if v != tgt], seed=seed, every=thin,
-                         anchor_cells={v: a for v, a in draws.items() if v != tgt})
+                         anchor_cells={v: a for v, a in draws.items() if v != tgt},
+                         meta={"target_units": "log_level" if level is not None else "yoy",
+                               **({"spread": [round(float(k), 3) for k in spread]}
+                                  if spread is not None else {})})
     pl["h0_density"] = {v: dict(zip(("mode", "sigma_left", "sigma_right"),
                                     map(float, anchors[v]))) for v in anchors}
     eng = browser.Engine(pl)
@@ -222,5 +321,5 @@ def anchor_pool(official: pd.DataFrame, bands: pd.DataFrame, headline: str,
     return anchor, pool, h0
 
 
-__all__ = ["vintage", "fit_bvar", "fan", "anchor_pool", "tpn_ppf", "tpn_anchors",
-           "official_density", "QUANTILES"]
+__all__ = ["vintage", "fit_bvar", "fan", "to_yoy", "spread_factors", "anchor_pool",
+           "tpn_ppf", "tpn_anchors", "official_density", "QUANTILES"]

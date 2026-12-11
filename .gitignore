@@ -69,3 +69,4 @@ figures/
 **/*.blg
 # the methodology PDF is built here and published on the website (static/pdf/)
 docs/methodology/*.pdf
+!docs/methodology/fig_*.pdf

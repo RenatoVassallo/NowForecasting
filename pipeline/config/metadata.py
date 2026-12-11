@@ -145,9 +145,14 @@ FORECAST_LOOKBACK_YEARS = 12     # backtest window feeding weights/fans
 FAN = {"level": 0.90, "lookback_years": 10, "exclude_years": (2020, 2021)}
 
 # Peru h = 0..7 draw-based fan (forecast/var_fan.py; data spec data.targets.peru_gdp.VAR_FAN):
-# BVAR v1 of the closed forecast lab (docs/status/2026-12-04_forecast_var.md),
-# published on the site as the model's own fan. Explanatory: a failure never
-# blocks the run. 20000 sweeps, half burn-in, every tenth kept: 1000 draws for
+# the BVAR of the forecast lab with GDP in log levels and a recalibrated spread
+# (C1 of docs/status/2026-12-11_forecast_phase0.md to phase2.md; in production
+# since docs/status/2026-12-11_forecast_production.md), published on the site as
+# the model's own fan. "target_level": the target enters as 100 log of its SA
+# level, YoY by identity. "spread": the factor on the target's dispersion per
+# horizon group, from the frozen back-test record (calibration asset
+# "peru_fan_level_backtest"), interpolated in the origin's lead. Explanatory: a
+# failure never blocks the run. 20000 sweeps, half burn-in, every tenth kept: 1000 draws for
 # the published fan and the browser scenario tool, whose quantiles are exact
 # mixtures of each draw's conditional Gaussian (forecast/scenario.py). Across
 # five independent chains the 90% band edges moved by up to 0.77 pp with the
@@ -159,4 +164,8 @@ VAR_FAN = {"peru_gdp": {
     "covid": {"covid_window": ("2020Q1", "2021Q4"), "covid_mode": "lenza-primiceri",
               "covid_n_free": 8},
     "exclude_years": (2020, 2021), "lookback_years": 10,
+    "target_level": True,
+    "spread": {"asset": "peru_fan_level_backtest",
+               "groups": {"h1-3": (1, 2, 3), "h4-7": (4, 5, 6, 7)},
+               "grid": (0.40, 1.20, 0.05), "min_cells": 30},
 }}

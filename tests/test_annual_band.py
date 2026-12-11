@@ -2,6 +2,7 @@
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from forecast import conditional as fc
 from publish import site_export as se
@@ -9,12 +10,13 @@ from forecast import scenario as sb
 from tests.test_scenario import _system
 
 
-def _setup(tmp_path, D=30, H=9):
+def _setup(tmp_path, D=30, H=9, spread=None):
     m, M = fc.moving_average(_system(D, H, 3))
     m = m + 2.5                                       # growth around 2.5% YoY
     qs = [str(pd.Period("2026Q4", freq="Q") + h) for h in range(H)]
     p = sb.payload(m, M, m[:, 0, 2] + 0.2, order=["a", "b", "y"], target="y", quarters=qs,
-                   fixed=[], user_vars=["a", "b"], seed=5, every=1)
+                   fixed=[], user_vars=["a", "b"], seed=5, every=1,
+                   meta={"spread": spread} if spread else None)
     idx = pd.period_range("2023Q1", "2026Q3", freq="Q")
     lv = pd.DataFrame({"pbiq": 100.0 * (1 + 0.03 * np.arange(len(idx)) / 4)
                        * (1 + 0.05 * np.tile([-1, 0, 1, 0], 4)[:len(idx)])},
@@ -40,8 +42,10 @@ def _simulated(p, lv, year, R=1500):
     return np.concatenate(out)
 
 
-def test_annual_band_matches_simulated_paths(tmp_path):
-    p, raw, lv = _setup(tmp_path)
+@pytest.mark.parametrize("spread", [None, [1.0, 0.8, 0.8, 0.8, 0.6, 0.6, 0.6, 0.6, 0.6]])
+def test_annual_band_matches_simulated_paths(tmp_path, spread):
+    """With a spread factor the band is that of the published (rescaled) paths."""
+    p, raw, lv = _setup(tmp_path, spread=spread)
     for year in (2026, 2027, 2028):        # h0 only; four free quarters; free bases too
         band = se.annual_band(p, year, raw=raw)
         x = _simulated(p, lv, year)

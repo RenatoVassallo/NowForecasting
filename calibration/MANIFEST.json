@@ -44,6 +44,22 @@
       "code_version": "c83b4cf+dirty.ef21bc20",
       "evaluation_regime": "pseudo_real_time_final_vintage",
       "seed": 7
+    },
+    "peru_fan_level_backtest.parquet": {
+      "sha256": "3bf82c5d5df6b2148f47b56b61ec9ac0aa072d5c186bc6fce177d8d167f62bf4",
+      "bytes": 840222,
+      "frozen_from": "/Users/rvs/GitRepos/Macroeconometrics/apps/NowForecasting/notebooks/peru/forecast_var/output/peru_fan_level_backtest.parquet",
+      "producer": "notebooks/peru/forecast_var/freeze_record.py",
+      "role": "Peru level-BVAR forecast back-test (before recalibration); the spread factor of the published fan (forecast.var_fan.spread_factors)",
+      "generated_on": "2026-12-11",
+      "evaluation_regime": "pseudo_real_time_final_vintage",
+      "record": "docs/status/2026-12-11_forecast_phase0.md (arm A4), 106 origins, leads -90 and -45",
+      "data_snapshot": "output/runs/2026-12-04__231130",
+      "rows": 700,
+      "quantiles": 199,
+      "last_base": "2026-06-01",
+      "last_target": "2026-09-01",
+      "refresh": "once a year: rerun run_backtest_p0.py on a new snapshot, then this script"
     }
   }
 }

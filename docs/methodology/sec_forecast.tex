@@ -10,11 +10,15 @@ distribution of Peru's GDP growth.
 
 \subsection{Model}
 
-Let $x_t=(y^{\ast}_t,q_t,b_t,y_t)'$ collect, in this order, China's real GDP
-growth, terms-of-trade growth, the BCRP economy-in-three-months expectation
-index (50 = neutral) and Peru's real GDP growth, all year on year (log
-differences, except China's NBS percent change); monthly series enter as
-quarterly means. On a sample from 2002Q2,
+Let $x_t=(y^{\ast}_t,q_t,b_t,\ell_t)'$ collect, in this order, China's real
+GDP growth and terms-of-trade growth, both year on year (log differences,
+except China's NBS percent change), the BCRP economy-in-three-months
+expectation index (50 = neutral) and $\ell_t$, one hundred times the log of
+Peru's seasonally adjusted real GDP; monthly series enter as quarterly means.
+Year-on-year growth is recovered by identity, $y_t=\ell_t-\ell_{t-4}$. GDP
+enters in levels because the model in growth rates returns to its sample mean,
+which includes the 2002 to 2013 boom, and over-predicted by 2.1 pp seven
+quarters ahead before 2020 (Section~\ref{sec:eval}). On a sample from 2002Q2,
 \begin{equation}
   x_t = a + \sum_{l=1}^{5} A_l x_{t-l} + u_t,\qquad u_t\sim\N(0,\, s_t^2\Sigma),
 \end{equation}
@@ -44,7 +48,13 @@ and $(\lambda_1,\lambda_2,\lambda_3,\lambda_4)=(0.2,0.5,1,10^5)$ are fixed.
 The Gibbs sampler alternates $\beta\mid\Sigma$ and $\Sigma\mid\beta$ on the
 scale-weighted data and keeps only stationary draws (companion eigenvalues
 inside the unit circle); 20{,}000 sweeps, half
-discarded, every tenth kept ($D=1{,}000$).
+discarded, every tenth kept ($D=1{,}000$). The prior is centred on a unit
+root in $\ell_t$, which the stationarity restriction rules out: the largest root of the
+posterior mean is about 0.985, so the log level reverts slowly to a finite
+mean and the growth the model implies declines with the horizon (from the
+2026Q1 origin, 2.6\% at $h=7$ and 1.9\% at $h=20$ with no shocks). Within the
+published horizon the effect is small; it is the model's main declared
+limitation (Section~\ref{sec:limits}).
 
 \subsection{Conditional predictive distribution}
 
@@ -75,6 +85,39 @@ rather than simulating one path per draw
 uncertainty to sampling: across five independent chains the published
 quantiles differ by at most 0.09 pp, against 0.22 pp when one path is
 simulated for each of 5{,}000 draws.
+
+\paragraph{Growth} The map from the path of $\ell$ to the path of $y$,
+$y_h=\ell_h-\ell_{h-4}$ (with $\ell_{h-4}$ observed for $h<4$), is linear and
+the same at every step, so $Y$ written with $y$ in place of $\ell$ keeps the
+form $m^{(d)}+M^{(d)}\eta$, with blocks $\Psi_jP-ee'\Psi_{j-4}P$ for $j\ge4$
+($e$ selects GDP), and a condition on growth is the same condition on the
+level. Everything below, and everything the browser receives, is in growth
+rates.
+
+\subsection{Spread recalibration}
+
+In the back-test the model's intervals were too wide: its 30\%, 60\% and
+90\% bands covered 43\%, 78\% and 99\% of outcomes. The published
+distribution of GDP growth at step $h\ge1$ is that of
+\begin{equation}\label{eq:spread}
+  y'_h=\mathrm{med}_h+k_{g(h)}\,(y_h-\mathrm{med}_h),
+\end{equation}
+with $\mathrm{med}_h$ the predictive median of $y_h$ under the conditions in
+force and one factor for each group of steps, $h=1$ to 3 and $h=4$ to 7. The
+median does not move; each draw's conditional Gaussian has mean
+$\mathrm{med}_h+k(\mu^{(d)}_h-\mathrm{med}_h)$ and standard deviation
+$k\,\omega^{(d)}_h$, and a linear combination $a'y'$ (calendar-year growth)
+has the standard deviation of $(a\circ k)'y$. The factor is the value on the
+grid $0.40,0.45,\dots,1.20$ that minimises the mean CRPS of the model's own
+earlier forecasts whose target had been published by the origin, 2020 and
+2021 excluded, and is one with fewer than 30 such forecasts. The record is
+the back-test of Section~\ref{sec:eval}, frozen with the code and refreshed
+once a year; it holds origins 90 and 45 days before the release of the
+quarter being nowcast, and the factor of an origin is interpolated linearly
+in its own distance to that release. In the back-test the factors settle near
+0.85 (90 days) and 0.75 (45 days) at $h=1$ to 3 and 0.65 at $h=4$ to 7. Under
+a scenario the same factors apply around the scenario's median, an
+assumption the back-test does not cover.
 
 \subsection{Conditions}
 
@@ -115,8 +158,8 @@ and it would rate $-2$ sd on every variable for seven quarters as plausible
 
 \subsection{Implementation}
 
-The browser receives $m^{(d)}$, $\Psi^{(d)}_jP^{(d)}$ ($j\le7$) and the
-anchors, rounded to three decimals (340 KB compressed), and evaluates
-\eqref{eq:cond} and the mixture quantiles in 5 to 20 ms per edit on a
-laptop. The published fan is computed from the same arrays by a reference
+The browser receives $m^{(d)}$ and the impulse blocks ($j\le7$) in growth
+rates, the anchors and the factors of \eqref{eq:spread}, rounded to three
+decimals (340 KB compressed), and evaluates \eqref{eq:cond}, \eqref{eq:spread}
+and the mixture quantiles in 5 to 20 ms per edit on a laptop. The published fan is computed from the same arrays by a reference
 implementation that the browser engine reproduces to $10^{-8}$ or better.

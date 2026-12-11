@@ -68,11 +68,11 @@ current vintage on the website.
 \subsection{Forecast}
 
 The design was pre-specified in an internal protocol before any
-out-of-sample forecast was computed. The back-test anchors $h=0$ on the
+out-of-sample forecast was computed, and each later variant was registered
+before it was run. The back-test anchors $h=0$ on the
 headline's error pool; the scores below recentre it on the nowcast, a choice
-made after the first results and the one the published density makes, while
-the uncentred pool, which carries the bias, scored 0.98 instead of 0.97 over
-all horizons. China at $h=0$ is left to the VAR. The quarter
+made after the first results and the one the published density makes. China
+at $h=0$ is left to the VAR. The quarter
 being nowcast runs from 2011Q2 to 2026Q2, skipping 2020 and 2021, with two
 origins each, 90 and 45 days before its release (106 origins). Targets run
 from 2013Q1 to 2026Q3 at $h=1,\dots,7$; a cell is dropped if its base or its
@@ -87,33 +87,60 @@ ranked probability score \citep[CRPS;][]{gneiting2007}.
 \toprule
 \nfth{$h$} & \nfth{1} & \nfth{2} & \nfth{3} & \nfth{4} & \nfth{5} & \nfth{6} & \nfth{7} & \nfth{All}\\
 \midrule
-BVAR & 0.80 & 0.78 & 0.85 & 0.87 & 1.05 & 1.17 & 1.31 & 0.97\\
+BVAR & 0.64 & 0.72 & 0.85 & 0.80 & 0.87 & 0.89 & 0.87 & 0.80\\
+BVAR, raw spread & 0.64 & 0.73 & 0.87 & 0.85 & 0.92 & 0.94 & 0.92 & 0.83\\
+BVAR in growth rates & 0.80 & 0.78 & 0.85 & 0.87 & 1.05 & 1.17 & 1.31 & 0.97\\
 Random walk & 0.83 & 1.01 & 1.27 & 1.43 & 1.48 & 1.55 & 1.51 & 1.29\\
 AR(5) & 1.56 & 1.57 & 1.81 & 1.92 & 1.94 & 1.65 & 1.47 & 1.70\\
 \midrule
-DM $p$, BVAR vs RW & 0.71 & 0.004 & 0.001 & $<$0.001 & 0.02 & 0.03 & 0.35 & \\
+DM $p$ vs RW & $<$0.001 & 0.001 & 0.001 & $<$0.001 & 0.001 & $<$0.001 & 0.001 & \\
+DM $p$ vs growth rates & 0.02 & 0.15 & 0.85 & 0.06 & 0.01 & 0.003 & $<$0.001 & 0.01\\
 \bottomrule
 \end{tabular}
 \begin{tablenotes}\footnotesize
-\item The back-tested BVAR uses a shorter chain than the published fan (4,000
-sweeps, one simulated path per kept draw). Benchmarks start from the same
-anchor draws; the random walk adds empirical $h$-step changes and the AR(5)
-bootstraps its residuals. DM: HLN-corrected test on per-target losses.
+\item BVAR: the published model; raw spread: before recalibration. DM: the
+published model against each alternative, HLN-corrected test on per-target
+losses. The back-tested BVARs use a shorter chain than the published fan (4,000
+sweeps, one simulated path per kept draw). The published model's spread
+factors use, at each origin, only forecasts whose outcome was known. The
+model in growth rates was the published one until December 2026. Benchmarks
+start from the same anchor draws; the random walk adds empirical $h$-step
+changes and the AR(5) bootstraps its residuals.
 \end{tablenotes}
 \end{threeparttable}
 \end{table}
 
-The 30\%, 60\% and 90\% intervals covered 32\%, 65\% and 96\% of outcomes,
-but the probability integral transform is not uniform: the median
-over-predicted by 0.3 pp at $h=1$ and 2.1 pp at $h=7$ for bases before 2020,
-as growth slowed, and erred by at most 0.3 pp in absolute value at every
-horizon for bases from 2022. On their common sample (from 2016), the
-pipeline's calibrated-error fan, a normal scaled by past errors at origins
-about 50 days before release, has lower CRPS (0.81 against 0.88; $p=0.37$),
-significantly so only at $h=7$ (0.84 against 1.26; $p=0.012$). Conditioning
-ex post on the realised paths of China, the terms of trade and confidence
-lowers the BVAR's CRPS from 0.97 to 0.89: it is worse at $h=1$ to 4 and
-better at $h=5$ to 7, where it mainly offsets the long-horizon bias. A
-variant with sum-of-coefficients and initial-observation priors scored 0.93
-($p=0.75$), with both dummy weights at their bounds at most origins, and was
-not adopted.
+The published model's 30\%, 60\% and 90\% intervals covered 33\%, 66\% and
+94\% of outcomes, with a 90\% band 20\% narrower than before recalibration.
+The probability integral transform is not uniform (mean 0.44): the median
+over-predicted by 0.4 pp at $h=1$ and 0.6 to 0.7 pp at $h=3$ to 7 for bases
+before 2020, as growth slowed (2.1 pp at $h=7$ with GDP in growth rates); it
+over-predicted by up to 1.8 pp for the four bases of 2022, ahead of the 2023
+recession, and under-predicted by 0.5 to 0.9 pp at $h=4$ to 7 for bases from
+2023, through the recovery. Figure~\ref{fig:origins} shows the forecasts of
+seven origins against the outcome.
+
+\begin{figure}[h]\centering
+\includegraphics[width=\textwidth]{fig_backtest_origins.pdf}
+\caption{The published model in pseudo real time: seven origins}\label{fig:origins}
+\vspace{2pt}
+\begin{minipage}{\textwidth}\footnotesize\sffamily
+Median and 30\%, 60\% and 90\% bands of the forecast made 45 days before the
+release of the first quarter of each year, with the spread factors known at
+that origin, and the outcome in today's revised data. The origins were set by
+the calendar; 2020 and 2021 are not evaluated.
+\end{minipage}
+\end{figure}
+
+Alternatives registered and rejected against the same cells: an equal-weight
+pool of the model with any of five others (block exogeneity of the external
+variables with GDP in levels or in growth rates, a ten-year estimation
+window, and two direct regressions toward a discounted mean or the BCRP
+survey's twelve-month expectation), each pool scoring worse than the model
+alone (0.85 to 1.06 against 0.83, all before recalibration); and
+sum-of-coefficients and initial-observation priors on the level model
+\citep{giannone2015}, which remove the decline of growth with the horizon
+and with it the under-prediction from 2023, but restore the over-prediction
+before 2020 (1.4 to 1.6 pp on average at $h=4$ to 7) and score 0.91 to 0.94
+after recalibration, against 0.80. An equal mixture of the two views of the
+long run scored 0.85.

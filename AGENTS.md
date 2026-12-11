@@ -118,6 +118,27 @@ with -13pp errors (this was the "huge lower band" bug).
   no number the site does not publish. `report.md` quotes the site's rules
   (`pipeline/stages/report.py`; a test pins it). The China satellite and the WEO
   tilt stay: the BVAR anchors China's unpublished quarter on that path.
+- **The Peru fan is the BVAR with GDP in LOG LEVELS and a recalibrated spread**
+  (since 2026-12-11; `docs/status/2026-12-11_forecast_phase0.md` to `phase2.md`
+  and `..._forecast_production.md`). Same variables, prior, COVID scaling and
+  conditions as before; GDP enters as 100 log of its SA level
+  (`pipeline/stages/forecast.py:sa_log_level`, checked against the run's
+  snapshot) and YoY comes back by identity, a linear time-invariant map, so the
+  payload, the browser engine, the annual bands and the output gap stay in YoY
+  (`forecast/var_fan.py:to_yoy`). The target's spread around the median is
+  multiplied by a factor per horizon group (h1-3, h4-7), the CRPS-minimising one
+  on the model's own past forecasts (`spread_factors`), read from the frozen
+  record `calibration/peru_fan_level_backtest.parquet` and interpolated in the
+  origin's lead; the payload carries it (`spread`) and both engines apply it,
+  scenarios included (untested there). Pseudo real time, 602 cells: CRPS 0.80
+  against 0.97 for GDP in YoY, coverage 33/66/94. REJECTED with evidence, do not
+  retry without a new idea: an ensemble (every pool worse than the model alone),
+  block exogeneity in levels, a rolling window, sum-of-coefficients and
+  initial-observation priors. Declared limitation: MacroPy keeps only stationary
+  draws, the largest root is about 0.985 and the model's growth DECAYS with the
+  horizon (2.6% at h=7, 1.9% at h=20 from 2026Q1); it under-predicted 0.5 to
+  0.9 pp at h4-7 on bases from 2023. Refresh the record once a year
+  (`notebooks/peru/forecast_var/run_backtest_p0.py`, then `freeze_record.py`).
 - **The Peru nowcast density is ANCHORED at the point** (since 2026-12-04):
   `pipeline/lib/nowcast_artifact.py` fits the two-piece normal to
   `value + pool` with `forecast.fan_mc.fit_tpn_anchored` (mode = value, closed-
