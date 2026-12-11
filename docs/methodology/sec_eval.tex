@@ -21,7 +21,7 @@ Table~\ref{tab:nowcast} reports RMSE on this common sample.
 \cmidrule(lr){2-6}
  & \nfth{120} & \nfth{90} & \nfth{60} & \nfth{30} & \nfth{1} & \nfth{origins} & \nfth{to RW}\\
 \midrule
-Ensemble (headline) & 1.16 & 1.10 & 0.76 & 0.45 & 0.34 & 0.82 & 0.54\\
+Headline (equal-weight mean) & 1.16 & 1.10 & 0.76 & 0.45 & 0.34 & 0.82 & 0.54\\
 Dynamic factor model & 1.16 & 1.14 & 0.87 & 0.44 & 0.41 & 0.88 & 0.58\\
 Monthly BVAR & 1.43 & 1.24 & 0.90 & 0.50 & 0.37 & 0.95 & 0.63\\
 Sectoral flash bridge & 1.78 & 1.42 & 0.95 & 0.52 & 0.37 & 1.11 & 0.74\\
@@ -32,7 +32,7 @@ Random walk (benchmark) & 2.04 & 1.32 & 1.32 & 1.32 & 1.32 & 1.51 & 1.00\\
 \begin{tablenotes}\footnotesize
 \item Research back-test with real-time seasonal adjustment for every model.
 The production run of 4 December 2026, in which the bridge and the
-benchmarks use final-vintage seasonal factors, gives 0.81 for the Ensemble
+benchmarks use final-vintage seasonal factors, gives 0.81 for the headline
 over all origins.
 \end{tablenotes}
 \end{threeparttable}
