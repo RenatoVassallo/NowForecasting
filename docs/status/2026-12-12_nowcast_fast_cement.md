@@ -127,3 +127,31 @@ one on order did not (SC15E5 is BELOW SCE15 in the main window).
   closes.
 - Not adopted, not rejected for good: the test to run before building
   anything is the three-member ensemble with both series early.
+
+## Source lags, verified 2026-12-12 (owner's request, before any further test)
+
+**Cement (ASOCEM, national dispatches).** Press dates of the first report of
+each month: April 2026 on 11 May (Gestión, 11 days), June on 8 July (Gestión,
+8 days), August on 12 September (Andina, 12 days; El Peruano the 13th). Lag 8
+to 12 days: the 15 days assumed in SCE15 are conservative. Three caveats:
+(i) the figure is an ESTIMATE that includes firms outside the association
+("estimado", Gestión's chart note), so it is revised; (ii) it is dispatches,
+not INEI's domestic consumption (dispatches plus imports); (iii)
+asocem.org.pe answers with a bot-protection challenge (HTTP 403), which the
+project will not work around: no automatic loader from the site, and no
+October or November 2026 press report was found. A press-typed monthly figure
+is the only feasible route seen so far.
+
+**Electricity (COES).** The portal's demand query
+(`coes.org.pe/Portal/portalinformacion/demanda`) returns half-hourly executed
+demand of the SEIN (MW), open, with no challenge: answered for 2004, 2012 and
+through midnight of the day before the query. Lag one day; a month is
+complete on the 1st of the next. COES's monthly production figure reaches the
+press at 12 days (October 2026 on 12 November, Gestión). Not verified: how
+closely monthly SEIN demand tracks INEI's electricity production index (the
+stand-in of the tests above), and the history before 2004.
+
+**What this changes.** The realistic pair is cement at about 10 days by hand
+and electricity at 1 to 5 days by loader, close to SC15E5 (2.6% in the main
+window, 0.8% WORSE since 2022) unless electricity is held back until cement
+is out (SCE15, 2.0%). Both readings are upper bounds.
