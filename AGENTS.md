@@ -209,6 +209,13 @@ Known permanent source gap: BLS never published the October 2025 CPI (2025
 shutdown; FRED CPIAUCSL is blank there). `data/targets/usa.py:bridge_skipped_months`
 fills that single interior month geometrically before the 12-month YoY, else
 `us_cpi_yoy` reads as stale every October (it blocked the 2026-12-04 run).
+The INEI flash printed "mining and hydrocarbons" until its September 2025
+bulletin and hydrocarbons alone since (`prod_mineria_hidrocarburos`,
+`prod_hidrocarburos`: two series, never spliced); fishing is on time in about
+70% of the bulletins, agriculture never. A sectoral bridge with primary GDP on
+fishing (`primary_flash`, off in production) cut the bridge's RMSE 2.8% and the
+ensemble's 1.4% (`docs/status/2026-12-12_nowcast_primary_flash.md`, proposed,
+not adopted); the larger signal is mining, which needs MINEM.
 When the preflight blocks, check the provider before concluding a release is
 late: both preflight stops so far (g_invq_m, us_cpi_yoy) were project defects.
 

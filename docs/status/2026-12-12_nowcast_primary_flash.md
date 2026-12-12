@@ -1,6 +1,10 @@
 # Research: Peru nowcast, primary GDP from the INEI flash's fishing index, 2026-12-12
 
-**Status: PRE-REGISTERED 2026-12-12, before the run.** No back-test of the
+**Status: RUN 2026-12-12. Outcome: the candidate qualifies by the rule (bridge
+RMSE -2.8%, ensemble -1.4%) and is PROPOSED to the owner; production is
+unchanged. It does not capture the current episode: on 8 December data it
+RAISES the bridge's 2026Q4 reading (3.98 against 3.86).** Pre-registered
+2026-12-12 (commit 8b0bdae), before the run. No back-test of the
 candidate had been computed when this was written. What was looked at is
 listed under "Diagnosis". Results go in a separate section; nothing above it
 changes after seeing them.
@@ -90,3 +94,57 @@ Windows: 2010-2026 without 2020-21 (main), 2010-2019, 2022-2026.
   would be MINEM's monthly production (not in the project): a separate step.
 - El Niño itself is not modelled: two warm episodes in the sample (2015,
   2023) do not identify its effect, and today's is larger than both.
+
+## Results (computed after the pre-registration above; nothing in it was changed)
+
+Script `notebooks/peru/nowcast/eval_primary_flash.py`, outputs in
+`output/primary_flash_2026-12-12/`, flash store re-parsed with the fixed
+parser in a scratch copy (the production store is untouched). The incumbent
+reproduces the 4 December back-test exactly (603 cells, max abs diff 0).
+
+All-leads RMSE (pp):
+
+| window | S (incumbent) | SF (fishing) | ratio | EW3 with S | EW3 with SF | ratio |
+|:-|:-|:-|:-|:-|:-|:-|
+| 2010-2026 without 2020-21 | 1.043 | 1.014 | 0.972 | 0.828 | 0.816 | 0.986 |
+| 2010-2019 | 1.041 | 1.000 | 0.960 | 0.902 | 0.889 | 0.986 |
+| 2022-2026 | 1.047 | 1.043 | 0.996 | 0.645 | 0.635 | 0.984 |
+
+By lead, main window (S / SF): -105 1.441 / 1.405; -75 1.188 / 1.087; -60
+0.904 / 0.895; -45 0.820 / 0.706; -15 and -1 0.407 / 0.394; equal at -120,
+-90 and -30. In 2022-2026 SF is WORSE at -60 (0.809 / 0.903) and at -15 and
+-1 (0.384 / 0.430) and better at -45 (0.725 / 0.611). The two differ in 55%
+of the cells, by 0.30 pp on average and 2.1 at most. By quarter the largest
+gains are 2015Q3 (0.26), 2017Q2 (0.21) and 2015Q1 (0.20), the largest losses
+2015Q2 (-0.22) and 2022Q1 (-0.15); 2026Q2 gains 0.12, 2026Q3 loses 0.02.
+
+### Rules applied
+
+1. **SF qualifies**: below S in the three windows, and EW3 with SF below EW3
+   with S in the main window.
+2. Proposed to the owner; production does not change in this note.
+
+### Reading
+
+- **The expectation for the bridge held (2.8%, inside 1 to 4%); for the
+  ensemble it was low (1.4%, I said under 1%).** The ensemble ratio is
+  steadier across windows than the bridge's because the other two members
+  dilute the losses as well as the gains.
+- **The evidence since 2022 is thin.** The bridge gains 0.4% there, with two
+  leads clearly worse. The rule is met, but on the strength of 2010-2019.
+  Add the declared overstatement (fishing is out on time about 70% of the
+  months) and the honest size of the gain is about 1% of the ensemble's RMSE.
+- **It does not answer the feedback that prompted it.** With October fishing
+  at -28.7%, SF's 2026Q4 reading is 3.98, ABOVE the incumbent's 3.86: the
+  autoregression was already projecting a weak primary sector from
+  September's -4.4%, and fishing alone says less. The outside estimate of
+  -9.8% for primary GDP in October rests on metal mining (-10.5%) and
+  agriculture (-9.7%), neither of which the flash prints on time.
+- **Where the signal is.** Mining and hydrocarbons, which the flash printed
+  until September 2025, cut the error of primary GDP by half in the
+  exploratory regressions (5.15 to 2.42). Recovering it needs MINEM's monthly
+  mining production. That is the step with the larger pay-off.
+- **Also found:** the stored member "Sectoral bridge" in
+  `combo_2026-12-04/combos.parquet` differs from the incumbent here by up to
+  0.45 pp, so the ensemble columns above use this back-test's S and SF with
+  the stored DFM and BVAR; EW3 comes out at 0.828 against the 0.82 on record.

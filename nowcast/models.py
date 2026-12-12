@@ -349,6 +349,7 @@ class SectoralFlashBridgeNowcaster(BaseNowcaster):
     nonprimary_level: str = "pbim_noprim_sa"
     weights: tuple[float, float] = PERU_SECTOR_WEIGHTS
     flash: Sequence[str] = ()
+    primary_flash: Sequence[str] = ()       # research option: bridge primary GDP too
     gdp_lags: int = 1
     pmax: int = 12
     exclude: tuple[str, str] | None = COVID_WINDOW
@@ -359,7 +360,7 @@ class SectoralFlashBridgeNowcaster(BaseNowcaster):
         m = info.monthly
         cols = {"_p_yoy": _log_yoy(m[self.primary_level]),
                 "_n_yoy": _log_yoy(m[self.nonprimary_level])}
-        for c in self.flash:
+        for c in [*self.flash, *self.primary_flash]:
             if c in m.columns:
                 cols[c] = m[c]
         return InformationSet(monthly=pd.DataFrame(cols, index=m.index),
@@ -372,8 +373,13 @@ class SectoralFlashBridgeNowcaster(BaseNowcaster):
         if any(c not in info.monthly.columns for c in (self.primary_level, self.nonprimary_level)):
             return self                       # nowcast reports NaN with the absent inputs
         ci = self._component_info(info)
-        self._prim = MonthlyYoYARNowcaster(monthly_gdp="_p_yoy", pmax=self.pmax,
-                                           exclude=self.exclude, min_obs=self.min_obs).fit(ci)
+        if self.primary_flash:
+            self._prim = FlashBridgeNowcaster(monthly_gdp="_p_yoy", flash=list(self.primary_flash),
+                                              gdp_lags=self.gdp_lags, pmax=self.pmax,
+                                              exclude=self.exclude, min_obs=self.min_obs).fit(ci)
+        else:
+            self._prim = MonthlyYoYARNowcaster(monthly_gdp="_p_yoy", pmax=self.pmax,
+                                               exclude=self.exclude, min_obs=self.min_obs).fit(ci)
         self._nonp = FlashBridgeNowcaster(monthly_gdp="_n_yoy", flash=list(self.flash),
                                           gdp_lags=self.gdp_lags, pmax=self.pmax,
                                           exclude=self.exclude, min_obs=self.min_obs).fit(ci)
@@ -382,8 +388,8 @@ class SectoralFlashBridgeNowcaster(BaseNowcaster):
     def nowcast(self, info: InformationSet) -> NowcastResult:
         months = quarter_months(info.target_period)
         nan = NowcastResult(mean=float("nan"), model=self.name)
-        absent = [c for c in [*self.flash, self.primary_level, self.nonprimary_level]
-                  if c not in info.monthly.columns]
+        absent = [c for c in [*self.flash, *self.primary_flash, self.primary_level,
+                              self.nonprimary_level] if c not in info.monthly.columns]
         if absent:
             return NowcastResult(mean=float("nan"), model=self.name,
                                  extra={"absent_inputs": absent})
@@ -407,7 +413,8 @@ class SectoralFlashBridgeNowcaster(BaseNowcaster):
             gp, gn = rp.extra["months"][t], rn.extra["months"][t]
             cp, cn = sh * (np.exp(gp / 100) - 1), (1 - sh) * (np.exp(gn / 100) - 1)
             vals.append(float(100 * np.log1p(cp + cn)))
-            src[t] = "nonprimary:" + rn.extra["source"].get(t, "actual") + "+primary:ar"
+            src[t] = ("nonprimary:" + rn.extra["source"].get(t, "actual") + "+primary:"
+                      + (rp.extra["source"].get(t, "actual") if self.primary_flash else "ar"))
             contrib[t] = (round(100 * cp, 3), round(100 * cn, 3))
         return NowcastResult(mean=float(np.mean(vals)), model=self.name,
                              extra={"months": dict(zip(months, vals)), "source": src,
