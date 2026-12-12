@@ -193,3 +193,38 @@ def test_live_list_reports(tmp_path):
     assert len(idx) > 250                                  # ~287 bulletins
     assert idx["pdf_url"].str.endswith(".pdf").all()
     assert idx["pub_date"].min().year <= 2004 and idx["pub_date"].max().year >= 2025
+
+
+def _words(rows):
+    """Synthetic ``pdftotext`` words: rows of (text, x0), ten points apart vertically."""
+    out = []
+    for i, row in enumerate(rows):
+        for text, x0 in row:
+            out.append({"text": text, "x0": float(x0), "x1": float(x0) + 5.0 * len(text),
+                        "top": 100.0 + 10 * i, "bottom": 108.0 + 10 * i})
+    return out
+
+
+def test_parse_report_reads_the_month_label_next_to_the_table(monkeypatch):
+    """The cover page prints a sidebar (credits, notes) on the same lines as the first
+    tables. The row label is the month name beside the year columns: a sidebar word in
+    front of it must not hide the row ("Subjefe de Estadistica  Oct."), a sidebar word
+    that merely starts like a month must not become one ("Martha" read as March), and
+    the next table's caption ("Base octubre 2010 = 100") is not a row."""
+    months = ["Ene.", "Feb.", "Mar.", "Abr.", "May.", "Jun.", "Jul.", "Ago.", "Set.", "Oct."]
+    side = {0: [("Martha", 20), ("Tello", 60)], 9: [("Subjefe", 20), ("de", 60), ("Estadística", 75)]}
+    rows = [[("ÍNDICE", 250), ("DEL", 290), ("VALOR", 310), ("BRUTO", 345), ("DE", 380),
+             ("PRODUCCIÓN", 395), ("DE", 450), ("LA", 465), ("PESCA", 480)],
+            [("Mes", 157), ("2024", 181), ("2025", 209), ("2026", 236)]]
+    for i, m in enumerate(months):
+        rows.append(side.get(i, []) + [(m, 159), (f"{50 + i},0", 185), (f"{60 + i},0", 212),
+                                       (f"{40 + i},0", 240), ("-28,71", 267)])
+    rows.append([("Base", 20), ("octubre", 45), ("2010", 181), ("=", 205), ("100", 212)])
+    monkeypatch.setattr(di, "_pdf_pages_words", lambda _: [_words(rows)])
+    got = di.parse_report("unused.pdf")
+    pesca = got[got["indicator_key"] == "prod_pesca"].set_index("reference_period")["value_level"]
+    assert len(pesca) == 30                                   # ten months, three years
+    assert pesca[pd.Period("2026-10", "M")] == 49.0           # the row behind the sidebar
+    assert pesca[pd.Period("2026-01", "M")] == 40.0           # January stays January
+    assert pesca[pd.Period("2026-03", "M")] == 42.0           # and March is March's own row
+    assert pesca[pd.Period("2024-10", "M")] == 59.0           # not the caption's "2010"

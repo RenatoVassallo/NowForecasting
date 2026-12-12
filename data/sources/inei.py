@@ -106,6 +106,10 @@ class IndicatorRule:
 INDICATOR_RULES: tuple[IndicatorRule, ...] = (
     IndicatorRule("prod_agropecuaria", "produccion", "Producción agropecuaria", ("AGROPECUARIA",), unit="index"),
     IndicatorRule("prod_pesca", "produccion", "Producción pesca", ("PESCA",), unit="index"),
+    # Until the September 2025 bulletin the table was "MINERIA E HIDROCARBUROS" (the whole
+    # sector); from October 2025 it is "HIDROCARBUROS" alone. Two series, never spliced.
+    IndicatorRule("prod_mineria_hidrocarburos", "produccion", "Producción minería e hidrocarburos",
+                  ("MINERIA", "HIDROCARBUROS"), unit="index"),
     IndicatorRule("prod_hidrocarburos", "produccion", "Producción hidrocarburos", ("HIDROCARBUROS",), unit="index"),
     IndicatorRule("prod_mineria", "produccion", "Producción minería metálica",
                   ("MINERIA",), exclude=("HIDROCARBUROS",), unit="index"),
@@ -639,6 +643,11 @@ def _group_lines(words: list[dict], ytol: float = 4.0) -> list[dict]:
     return sorted(lines, key=lambda ln: ln["c"])
 
 
+_MONTH_LABEL_RE = re.compile(
+    r"(ene(ro)?|feb(rero)?|mar(zo)?|abr(il)?|may(o)?|jun(io)?|jul(io)?|ago(sto)?|"
+    r"se[tp](tiembre|iembre)?|oct(ubre)?|nov(iembre)?|dic(iembre)?)\.?")
+
+
 def _month_of(word: str) -> int | None:
     return SPANISH_MONTHS.get(_normalize(word).lower()[:3])
 
@@ -673,18 +682,30 @@ def parse_report(pdf_path: str | Path) -> pd.DataFrame:
                 continue
             xs = [c[0] for c in cols]
             lo, hi = xs[0] - 40, xs[-1] + 95  # table column span; excludes the chart
+            half_gap = min(b - a for a, b in zip(xs, xs[1:])) / 2.0
 
             rows_out: dict[int, dict] = {}
             for ln2 in lines[i + 1:i + 24]:
-                head = ln2["words"][0]["text"]
+                # The row label is the last word LEFT of the first year column, not the
+                # first word of the line: on the cover page a sidebar (credits, notes)
+                # shares the line with the table ("Subjefe de Estadistica  Oct.  51,9 ..."),
+                # and reading the first word dropped those months (fishing and
+                # hydrocarbons lost their latest month in most bulletins).
+                # The label must BE a month name ("Oct.", "Octubre"), not merely start like
+                # one (sidebar words such as "Martha" or "maritima" were read as March), and
+                # a "Base octubre 2010 = 100" line is a caption, not a row.
+                left = [w for w in ln2["words"] if (w["x0"] + w["x1"]) / 2 < xs[0] - half_gap]
+                head = left[-1]["text"] if left else ln2["words"][0]["text"]
+                label_x1 = left[-1]["x1"] if left else ln2["words"][0]["x1"]
                 low = _normalize(head).lower()
                 if low.startswith("prom"):
                     break
+                caption = len(left) > 1 and _normalize(left[-2]["text"]) == "BASE"
                 if "MES" in _normalize(ln2["text"]).split() and \
                    sum(bool(re.fullmatch(r"(19|20)\d{2}", w["text"])) for w in ln2["words"]) >= 2:
                     break  # next table
                 month = _month_of(head)
-                if month is None:
+                if month is None or not _MONTH_LABEL_RE.fullmatch(low) or caption:
                     continue
                 # A value like "73 327" is emitted as two words ("73", "327"). Bin every
                 # token to its nearest year column (or the VAR% column to the right), then
@@ -693,9 +714,9 @@ def parse_report(pdf_path: str | Path) -> pd.DataFrame:
                 # number in its own column without bleeding into the neighbour.
                 half = min(b - a for a, b in zip(xs, xs[1:])) / 2.0 if len(xs) > 1 else 30.0
                 bucket: dict = {}
-                for w in ln2["words"][1:]:
+                for w in ln2["words"]:
                     xc = (w["x0"] + w["x1"]) / 2
-                    if not (lo <= xc <= hi):
+                    if w["x0"] < label_x1 or not (lo <= xc <= hi):
                         continue
                     if not (re.search(r"\d", w["text"]) or w["text"] in {"-", "−", "–"}):
                         continue
