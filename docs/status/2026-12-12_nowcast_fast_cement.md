@@ -1,6 +1,10 @@
 # Research: Peru nowcast, what earlier cement data would be worth, 2026-12-12
 
-**Status: PRE-REGISTERED 2026-12-12, before the run.** No back-test of these
+**Status: RUN 2026-12-12. Outcome: no faster cement source is worth loading
+by the rule. Cement alone early gives 1.0 to 1.6% of the ensemble's RMSE;
+cement and electricity both at 5 days give 3.3% (passes), but at realistic
+lags the pair gives 2.0 to 2.6% and fails, by a hair or since 2022.**
+Pre-registered 2026-12-12 (commits f74d147 and, for the follow-up, 7f443ed). No back-test of these
 variants had been computed when this was written. Results go in a separate
 section; nothing above it changes after seeing them.
 
@@ -92,3 +96,34 @@ SCE5): -120 1.162 / 1.146 / 1.130; -105 1.107 / 1.072 / 1.043; -90 1.069 /
   above it in 2022-2026). If SCE15 passes and SC15E5 does not, the loaders are
   worth building only with electricity HELD BACK until cement is out, which
   is SCE15 by construction.
+
+### Follow-up results
+
+Output `bt_cement2.parquet`. All-leads RMSE, bridge / ensemble:
+
+| window | S | SCE5 | SCE15 | SC15E5 |
+|:-|:-|:-|:-|:-|
+| 2010-2026 without 2020-21 | 1.043 / 0.828 | 1.011 / 0.801 | 1.002 / 0.812 | 1.028 / 0.806 |
+| 2010-2019 | 1.041 / 0.902 | 1.015 / 0.868 | 1.015 / 0.885 | 1.025 / 0.870 |
+| 2022-2026 | 1.047 / 0.645 | 1.001 / 0.636 | 0.975 / 0.631 | 1.035 / 0.650 |
+
+Ensemble against EW3 with S: SCE15 0.9803 main, 0.978 in 2022-2026; SC15E5
+0.974 main, 1.008 in 2022-2026.
+
+**Rule: both fail.** SCE15 misses the 2% by 0.03 of a point (0.8117 against
+the 0.8114 required); SC15E5 has the larger gain in the main window and is
+above S since 2022. The expectation on sizes held (SCE15 2 to 3%: 2.0%); the
+one on order did not (SC15E5 is BELOW SCE15 in the main window).
+
+### Reading
+
+- An honest summary is "about 2%, on the edge of the rule, as an upper
+  bound": the stand-ins are INEI's own indices, and industry dispatches or
+  COES demand would track them imperfectly. A real pair of loaders would
+  deliver less than 2%.
+- Against that, only the bridge was re-run: the DFM and the BVAR would read
+  the earlier data too. That side is not measured and could move the answer.
+- The whole gain is at -120 to -90 and at -30: the days right after a month
+  closes.
+- Not adopted, not rejected for good: the test to run before building
+  anything is the three-member ensemble with both series early.

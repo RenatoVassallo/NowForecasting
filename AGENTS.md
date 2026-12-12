@@ -220,7 +220,10 @@ release is at 37 to 57 days, rarely ahead of monthly GDP: a MINEM loader is not
 worth building (`docs/status/2026-12-12_nowcast_primary_mining.md`). Neither
 is a daily anchoveta-landings loader (0.6%) nor a COES electricity one
 (electricity early WITHOUT cement makes the bridge worse):
-`..._nowcast_fast_indicators.md`. El Niño is not modelled (two warm episodes
+`..._nowcast_fast_indicators.md`. Cement alone early gives 1 to 1.6%; cement
+AND electricity at 15 days about 2%, an upper bound on the edge of the rule,
+with only the bridge re-run (`..._nowcast_fast_cement.md`: open, the missing
+test is the DFM and BVAR reading them too). El Niño is not modelled (two warm episodes
 in the sample).
 When the preflight blocks, check the provider before concluding a release is
 late: both preflight stops so far (g_invq_m, us_cpi_yoy) were project defects.
