@@ -1,6 +1,9 @@
 # Research: Peru nowcast, what daily anchoveta landings and weekly electricity would be worth, 2026-12-12
 
-**Status: PRE-REGISTERED 2026-12-12, before the run.** No back-test of these
+**Status: RUN 2026-12-12. Outcome: neither loader is worth building. Faster
+electricity alone makes the bridge worse; early fishing would be worth 3% of
+the ensemble's RMSE, but the landings series delivers 0.6% of it.**
+Pre-registered 2026-12-12 (commits 7aea806 and, for the follow-up, 160adb3). No back-test of these
 variants had been computed when this was written. Results go in a separate
 section; nothing above it changes after seeing them.
 
@@ -109,3 +112,20 @@ window (SF / SA): -105 1.101 / 1.069; -90 1.069 / 1.031; -75 0.918 / 0.867;
   worth building, whatever SA says.
 - **Limit:** landings YoY is undefined or extreme around closed seasons; it
   is used as the panel carries it.
+
+### Follow-up results
+
+Landings column: 273 months, finite in 99% since 2004. All-leads RMSE,
+bridge / ensemble: main window SL 1.010 / 0.811 (SF 1.014 / 0.816, SA 0.982 /
+0.792); 2010-2019 0.989 / 0.883; 2022-2026 1.051 / 0.634. Ensemble against EW3
+with SF: 0.994 main, 0.997 in 2022-2026.
+
+**Rule: SL fails** (0.6% against the 2% required). The expectation held (under
+1.5%). Monthly anchoveta landings known at the month's close recover a fifth
+of what the fishing index itself would give: the index also carries the other
+species and direct human consumption, and landings' YoY is dominated by the
+calendar of the seasons. A daily-landings loader is not worth building.
+
+What remains true: a timely measure of the WHOLE fishing sector would be worth
+about 3% to the ensemble at 105 to 45 days before publication. No such
+measure is known to exist before the flash.

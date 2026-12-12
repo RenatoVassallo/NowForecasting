@@ -217,8 +217,11 @@ fishing (`primary_flash`, off in production) cut the bridge's RMSE 2.8% and the
 ensemble's 1.4% (`docs/status/2026-12-12_nowcast_primary_flash.md`, proposed,
 not adopted). A mining indicator would add under 1% more, and MINEM's own
 release is at 37 to 57 days, rarely ahead of monthly GDP: a MINEM loader is not
-worth building (`docs/status/2026-12-12_nowcast_primary_mining.md`). El Niño is
-not modelled (two warm episodes in the sample).
+worth building (`docs/status/2026-12-12_nowcast_primary_mining.md`). Neither
+is a daily anchoveta-landings loader (0.6%) nor a COES electricity one
+(electricity early WITHOUT cement makes the bridge worse):
+`..._nowcast_fast_indicators.md`. El Niño is not modelled (two warm episodes
+in the sample).
 When the preflight blocks, check the provider before concluding a release is
 late: both preflight stops so far (g_invq_m, us_cpi_yoy) were project defects.
 
