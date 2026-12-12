@@ -155,3 +155,37 @@ stand-in of the tests above), and the history before 2004.
 and electricity at 1 to 5 days by loader, close to SC15E5 (2.6% in the main
 window, 0.8% WORSE since 2022) unless electricity is held back until cement
 is out (SCE15, 2.0%). Both readings are upper bounds.
+
+## COES demand against INEI's electricity index (2026-12-12, descriptive)
+
+Half-hourly executed demand downloaded from the portal's public query, one
+request per month, 2001-01 to 2026-11 (308 months answered; before 2005 many
+months are incomplete and are dropped under 98% of half-hours). Monthly
+energy = mean MW times hours; October 2026 gives 5,679 GWh against the 5,617
+GWh of production in the press. Monthly file kept, git-ignored, in
+`notebooks/peru/nowcast/output/primary_flash_2026-12-12/coes_monthly.csv`.
+
+YoY of monthly energy against the flash's electricity YoY:
+
+| window | n | correlation | sd of the difference (pp) |
+|:-|:-|:-|:-|
+| all | 257 | 0.951 | 1.78 |
+| 2010-2019 | 118 | 0.771 | 2.15 |
+| 2022-2026 | 58 | 0.992 | 0.30 |
+
+Mean absolute difference by year: 0.1 to 0.5 pp in every year from 2005
+EXCEPT 2010 (4.1), 2011 (1.3) and 2012 (2.8), where the months disagree with
+alternating signs (February against March of 2010 and 2012: the portal's
+2011 values look misdated; not investigated), and 2020-21 (1.1 to 1.3).
+Without those months 2010-2019 gives correlation 0.99. Predicting the INEI
+rate of the same month from COES, out of sample from 2012 without 2020-21:
+RMSE 1.18 pp against 1.91 for an AR(1), the gap inflated by 2012.
+
+**Reading.** COES demand IS the flash's electricity index for practical
+purposes since 2013 (the flash is almost certainly built on it), available
+31 days earlier, open and loadable; the electricity stand-in of the tests
+above was fair. The binding constraint is cement, not electricity: ASOCEM
+only by hand from the press, an estimate, not every month found. With
+electricity alone early the bridge is worse, so a COES loader has no use
+without cement. The case stays where the follow-up left it: about 2% at
+best, with a hand-typed input. Not built.
