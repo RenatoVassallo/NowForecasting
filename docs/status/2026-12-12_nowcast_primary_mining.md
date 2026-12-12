@@ -1,6 +1,9 @@
 # Research: Peru nowcast, what a timely mining indicator would be worth, 2026-12-12
 
-**Status: PRE-REGISTERED 2026-12-12, before the run.** No back-test of these
+**Status: RUN 2026-12-12. Outcome: a MINEM loader is NOT worth building. A
+mining indicator at MINEM's best lag lowers the ensemble's RMSE by 0.3% over
+fishing alone (rule: 2%); even at the flash's lag it gives 0.9%. Step closed.**
+Pre-registered 2026-12-12 (commit 3a7311a), before the run. No back-test of these
 variants had been computed when this was written. Results go in a separate
 section; nothing above it changes after seeing them.
 
@@ -63,3 +66,45 @@ ahead of GDP for at most 13 of every 30 days.
 - The INEI index stands in for MINEM's volumes: same sector, not the same
   series (hydrocarbons are included, weights differ).
 - Final-vintage values; the flash assumed on time every month.
+
+## Results (computed after the pre-registration above; nothing in it was changed)
+
+Script `notebooks/peru/nowcast/eval_primary_flash.py` (`mining`,
+`score_mining`), output `primary_flash_2026-12-12/bt_mining.parquet`.
+
+All-leads RMSE (pp), bridge / ensemble:
+
+| window | S | SF (fishing) | SM32 | SM38 |
+|:-|:-|:-|:-|:-|
+| 2010-2025Q3 without 2020-21 | 1.045 / 0.838 | 1.017 / 0.826 | 1.012 / 0.819 | 1.014 / 0.823 |
+| 2010-2019 | 1.041 / 0.902 | 1.000 / 0.889 | 0.984 / 0.879 | 0.995 / 0.886 |
+| 2022-2025Q3 | 1.056 / 0.636 | 1.062 / 0.628 | 1.082 / 0.631 | 1.061 / 0.625 |
+
+Ensemble against EW3 with SF, main window: SM32 0.991, SM38 0.997. By lead
+(main window, bridge): mining at 32 days helps at -75 (1.046 to 1.011), -60
+(0.881 to 0.861) and at -15 and -1 (0.371 to 0.336), and hurts at -105 (1.409
+to 1.432); at 38 days only -60 and -1 keep the gain.
+
+### Rules applied
+
+1. **Not worth building**: EW3 with SM38 is 0.3% below EW3 with SF, against
+   the 2% required. The step is closed.
+2. What the October 2025 change of the flash cost: 0.9% of the ensemble's
+   RMSE at most (SM32 against SF), and nothing since 2022.
+
+### Reading
+
+- **Both expectations were too high** (5 to 10% for the bridge, 2 to 4% for
+  the ensemble; the run gives 3.2% and 2.3% against S, most of it already in
+  fishing).
+- **Why halving the error of monthly primary GDP moves the nowcast so
+  little.** Primary GDP is a quarter of the total, the indicator is ahead of
+  GDP only for part of each month, and the quarter's error is dominated by
+  the months for which nothing at all is out. The exploratory regression
+  measured a one-month error; the nowcast is a quarter.
+- **Since 2022 the mining index does not help at all** (bridge 1.082 against
+  1.062 with fishing alone).
+- **For the current episode** this means the model has no cheap way to see a
+  primary-sector fall before monthly GDP does. The gap to the outside
+  estimate closes when October GDP is published (about 15 December), in the
+  22 December edition, not through a new indicator.
