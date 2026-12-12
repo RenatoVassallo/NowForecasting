@@ -55,3 +55,57 @@ flash is not out.
   it); only the bridge is re-run, so the ensemble effect of SE is understated
   on that side.
 - 5 days assumes the month's total is known at once; final-vintage values.
+
+## Results (computed after the pre-registration above; nothing in it was changed)
+
+Script `eval_primary_flash.py` (`fast`, `score_fast`), output `bt_fast.parquet`.
+The stand-in electricity column equals the panel's flash column exactly.
+
+All-leads RMSE (pp), bridge / ensemble:
+
+| window | S | SF | SA (fishing at 5 days) | SE (electricity at 5 days) |
+|:-|:-|:-|:-|:-|
+| 2010-2026 without 2020-21 | 1.043 / 0.828 | 1.014 / 0.816 | 0.982 / 0.792 | 1.061 / 0.817 |
+| 2010-2019 | 1.041 / 0.902 | 1.000 / 0.889 | 0.940 / 0.862 | 1.054 / 0.876 |
+| 2022-2026 | 1.047 / 0.645 | 1.043 / 0.635 | 1.064 / 0.619 | 1.075 / 0.677 |
+
+Ensemble ratios, main window: SA against SF 0.970; SE against S 0.987. In
+2022-2026: SA against SF 0.975; SE against S 1.049. Ensemble by lead, main
+window (SF / SA): -105 1.101 / 1.069; -90 1.069 / 1.031; -75 0.918 / 0.867;
+-60 0.769 / 0.729; -45 0.599 / 0.575; equal from -30.
+
+### Rules applied
+
+1. **Anchoveta stand-in: passes** (3.0% below EW3 with SF, 2.5% below in
+   2022-2026). **Electricity stand-in: fails** (1.3% below EW3 with S in the
+   main window, 4.9% ABOVE in 2022-2026).
+
+### Reading
+
+- **Both expectations were wrong, in opposite directions.** I expected
+  electricity to matter and fishing not to.
+- **Faster electricity alone makes the bridge worse** (1.043 to 1.061). When
+  electricity is out and cement is not, the bridge switches from the
+  autoregression to a regression on electricity alone, and that regression is
+  the weaker of the two. Cement is what carries the non-primary bridge;
+  electricity without it is not worth having early. A COES loader is not
+  worth building unless cement comes early too.
+- **Fishing early is worth 3% of the ensemble's RMSE, as an upper bound.**
+  The gain is at 105 to 45 days before publication, when a month has ended
+  and nothing else about it is out. But the stand-in is the fishing index
+  itself; daily landings only track it loosely (rank correlation 0.51). The
+  follow-up below uses the landings series.
+
+## Follow-up (pre-registered 2026-12-12 after the results above, before its run)
+
+- **SL:** SF plus the project's anchoveta landings series (BCRP, the column
+  the panel carries, `g_pbim_anchoveta`) at 5 days as a second primary flash
+  column. This is what a daily-landings loader would deliver at best: the
+  month's landings, known at its close.
+- **Expectation:** less than half of SA's gain (under 1.5% against EW3 with
+  SF).
+- **Rule:** the same as rule 1 (at least 2% below EW3 with SF in the main
+  window, not above it in 2022-2026). If SL fails, the landings loader is not
+  worth building, whatever SA says.
+- **Limit:** landings YoY is undefined or extreme around closed seasons; it
+  is used as the panel carries it.
