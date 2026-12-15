@@ -110,7 +110,7 @@ def test_catalog_inei_flash_lag_matches_the_model_constant():
     peru = REPO / "data" / "targets" / "peru_gdp.py"
     lag = _module_constant(peru, "INEI_FLASH_DELAY_DAYS")
     flash = _module_constant(peru, "INEI_FLASH")
-    assert lag == 32
+    assert lag == 30
     cat = pd.read_csv(REPO / "data" / "sources" / "catalog.csv").set_index("series_id")
     for key in flash:
         assert int(cat.loc[f"inei_{key}", "publication_delay_days"]) == lag, key

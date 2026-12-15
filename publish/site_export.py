@@ -356,7 +356,10 @@ def _series_groups() -> dict:
 
 
 SERIES_GROUPS = _series_groups()
-MONTHLY_GDP_GROUP = "gdp_m"     # out on the 15th of month m+2 (INEI)
+MONTHLY_GDP_GROUP = "gdp_m"
+# INEI publishes on fixed days of month m+2; the models' lags are day counts that never
+# read a month early on an edition day (tests/test_release_lags.py), not these dates
+INEI_RELEASE_DAY = {MONTHLY_GDP_GROUP: 15, "inei_flash": 1}
 SHORT = {
     "en": {"gdp_m": "Monthly GDP", "inei_flash": "INEI flash",
            "surveys": "Business surveys", "imports": "Imports",
@@ -673,8 +676,8 @@ def in_data(group: str, month: pd.Period) -> bool:
 
 
 def released_on(month: pd.Period, delay: int, group: str | None = None) -> pd.Timestamp:
-    if group == MONTHLY_GDP_GROUP:                  # INEI's fixed day, not a day count
-        return (month + 2).to_timestamp() + pd.Timedelta(days=14)
+    if group in INEI_RELEASE_DAY:                   # INEI's fixed days, not a day count
+        return (month + 2).to_timestamp() + pd.Timedelta(days=INEI_RELEASE_DAY[group] - 1)
     return month.to_timestamp(how="end").normalize() + pd.Timedelta(days=delay)
 
 
@@ -866,7 +869,9 @@ def news_parts(news: pd.DataFrame | None, p0: dict, p1: dict, lang: str = "en") 
                      "key": STRIP_OF.get(r.group, "reest"),
                      "label": UNIT[lang].get(r.unit, r.unit) if rel else tx(lang, special[r.unit]),
                      "period": fdate(r.period, lang, "month") if rel and pd.notna(r.period) else None,
-                     "date": str(r.release_date.date()) if rel and pd.notna(r.release_date) else None,
+                     "date": (str(released_on(r.period.to_period("M"), 0, r.group).date())
+                              if rel and r.group in INEI_RELEASE_DAY and pd.notna(r.period) else
+                              str(r.release_date.date()) if rel and pd.notna(r.release_date) else None),
                      "value": float(r.value)})
     rows.sort(key=lambda x: -abs(x["value"]))
     big = [x for x in rows if abs(x["value"]) >= NEWS_MIN]

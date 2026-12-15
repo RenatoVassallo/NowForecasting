@@ -27,8 +27,11 @@ TARGET = "g_pbiq"
 TARGET_DELAY_DAYS = 51          # quarterly GDP (BCRP national accounts)
 # Monthly GDP: INEI's bulletin of the 15th of month m+2, 45 days after a 31-day month
 # and 46 after a 30-day one (43 for January), read by data/sources/inei_gdp.py until
-# BCRPData carries the month (about day 51, the lag used before 2026-12-15).
-MONTHLY_GDP_DELAY_DAYS = 45
+# BCRPData carries the month (about day 51, the lag used before 2026-12-15). 44 is the
+# largest lag with which the edition of the 16th reads every month, January included;
+# no edition and no back-test origin reads a month before its release with it
+# (tests/test_release_lags.py).
+MONTHLY_GDP_DELAY_DAYS = 44
 MONTHLY_GDP = ("g_pbim", "g_pbim_yoy", "g_pbim_prim", "g_pbim_noprim")
 TARGET_GROUP = "Real activity"
 MONTHLY_PROXY = "g_pbim_yoy"
@@ -134,16 +137,19 @@ def load_panel(extra: pd.DataFrame | None = None, extra_meta: list | None = None
 # The two GDP-composing sector production indices that the bulletin publishes
 # BEFORE monthly GDP and with a complete history in the vintage lake: electricity
 # (from 2001) and domestic cement consumption (from 2005). Agro and manufacturing
-# come out ~62 days after month end (after monthly GDP, 45d), mining is not in
+# come out ~62 days after month end (after monthly GDP, the 15th), mining is not in
 # the parsed bulletins, hydrocarbons and fishing have broken histories in the
 # lake. Release lag: 31-32 days in the six regular 2026 bulletins (published on
 # the 1st of month m+2, checked against the CDN upload stamps); historically the
 # bulletins always carry CPI one month AHEAD of electricity/cement, so the lag
 # was never below ~31 days, but the historical publication dates themselves are
 # not recoverable from the lake (gob.pe stamps are re-upload dates).
+# The lag is 30 since 2026-12-15 (32 before): the bulletin of 1 March is 29 days after
+# January, and with 32 the edition of 2 March would not read it. No edition and no
+# back-test origin reads a bulletin before its release (tests/test_release_lags.py).
 # See docs/status/2026-12-04_new_models.md.
 INEI_FLASH = ("prod_electricidad", "consumo_cemento")
-INEI_FLASH_DELAY_DAYS = 32
+INEI_FLASH_DELAY_DAYS = 30
 INEI_FLASH_GROUP = "INEI flash"
 
 

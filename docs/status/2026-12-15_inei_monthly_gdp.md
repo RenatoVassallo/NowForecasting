@@ -48,3 +48,12 @@ release about six days after everyone else.
 - Only monthly GDP comes earlier; the BCRP's other series keep their dates.
 - The lag is one number: 45 days is a day early for 30-day months and two days late
   for January (a mid-March run before the 17th would not see it).
+
+## Follow-up, same day: lags 44 and 30
+
+With 45 and 32 days the March editions (2nd and 16th) would not have read January:
+February is short. Monthly GDP goes to 44 days and the flash to 30. At the 341
+origins of the production run no cell changes, so the back-test, the bands and the
+published readings are the same; the editions of 2027 to 2032 read exactly what INEI
+has published on their day (`tests/test_release_lags.py`). The site prints INEI's
+fixed days (1st and 15th), not the day counts.

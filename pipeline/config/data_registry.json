@@ -79,7 +79,7 @@
     "rule": "period_end_plus_lag",
     "source": "INEI Producci\u00f3n Nacional, the 15th of month m+2 (data/targets/peru_gdp.py MONTHLY_GDP_DELAY_DAYS)"
    },
-   "publication_lag_days": 45,
+   "publication_lag_days": 44,
    "revision_policy": "Revisable; latest-revised cache used in historical backtests",
    "seasonal_adjustment_status": "Project-generated X13 adjustment estimated on the full cached sample",
    "vintage_availability": "Run snapshots only for the production modeling panel",
@@ -3544,7 +3544,7 @@
     "rule": "period_end_plus_lag",
     "source": "INEI Producci\u00f3n Nacional, the 15th of month m+2 (data/targets/peru_gdp.py MONTHLY_GDP_DELAY_DAYS)"
    },
-   "publication_lag_days": 45,
+   "publication_lag_days": 44,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
    "seasonal_adjustment_status": "requires seasonal adjustment (project X13 preprocess)",
    "vintage_availability": "run snapshots only",
@@ -3588,7 +3588,7 @@
     "rule": "period_end_plus_lag",
     "source": "INEI Producci\u00f3n Nacional, the 15th of month m+2 (data/targets/peru_gdp.py MONTHLY_GDP_DELAY_DAYS)"
    },
-   "publication_lag_days": 45,
+   "publication_lag_days": 44,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
    "seasonal_adjustment_status": "Project-generated X13 adjustment estimated on the full cached sample",
    "vintage_availability": "run snapshots only",
@@ -3681,7 +3681,7 @@
     "rule": "period_end_plus_lag",
     "source": "INEI Producci\u00f3n Nacional, the 15th of month m+2 (data/targets/peru_gdp.py MONTHLY_GDP_DELAY_DAYS)"
    },
-   "publication_lag_days": 45,
+   "publication_lag_days": 44,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
    "seasonal_adjustment_status": "requires seasonal adjustment (project X13 preprocess)",
    "vintage_availability": "run snapshots only",
@@ -3725,7 +3725,7 @@
     "rule": "period_end_plus_lag",
     "source": "INEI Producci\u00f3n Nacional, the 15th of month m+2 (data/targets/peru_gdp.py MONTHLY_GDP_DELAY_DAYS)"
    },
-   "publication_lag_days": 45,
+   "publication_lag_days": 44,
    "revision_policy": "latest-revised snapshot; no source-vintage archive",
    "seasonal_adjustment_status": "Project-generated X13 adjustment estimated on the full cached sample",
    "vintage_availability": "run snapshots only",
@@ -4131,7 +4131,7 @@
     "rule": "period_end_plus_lag",
     "source": "verified on the six regular 2026 bulletins (published on the 1st of month m+2, CDN upload stamps); historical lag not recoverable"
    },
-   "publication_lag_days": 32,
+   "publication_lag_days": 30,
    "revision_policy": "Revisable flash; the panel uses the cross-vintage consensus of the per-bulletin vintage lake",
    "seasonal_adjustment_status": "not seasonally adjusted (YoY)",
    "vintage_availability": "per-bulletin vintage lake under input/inei/vintages (2003 onward, sparse before 2024)",
@@ -4181,7 +4181,7 @@
     "rule": "period_end_plus_lag",
     "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: data/targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
    },
-   "publication_lag_days": 32,
+   "publication_lag_days": 30,
    "revision_policy": "Revisable flash; the panel uses the cross-vintage consensus of the per-bulletin vintage lake",
    "seasonal_adjustment_status": "NSA level; X13 run IN REAL TIME inside the challenger at every origin",
    "vintage_availability": "per-bulletin vintage lake under input/inei/vintages (2003 onward, sparse before 2024)",
@@ -4462,7 +4462,7 @@
     "rule": "period_end_plus_lag",
     "source": "verified on the six regular 2026 bulletins (published on the 1st of month m+2, CDN upload stamps); historical lag not recoverable"
    },
-   "publication_lag_days": 32,
+   "publication_lag_days": 30,
    "revision_policy": "Revisable flash; the panel uses the cross-vintage consensus of the per-bulletin vintage lake",
    "seasonal_adjustment_status": "not seasonally adjusted (YoY)",
    "vintage_availability": "per-bulletin vintage lake under input/inei/vintages (2003 onward, sparse before 2024)",
@@ -4512,7 +4512,7 @@
     "rule": "period_end_plus_lag",
     "source": "lag of the series' transform in metadata_map_spec3.csv (INEI flash: data/targets/peru_gdp.py INEI_FLASH_DELAY_DAYS)"
    },
-   "publication_lag_days": 32,
+   "publication_lag_days": 30,
    "revision_policy": "Revisable flash; the panel uses the cross-vintage consensus of the per-bulletin vintage lake",
    "seasonal_adjustment_status": "NSA level; X13 run IN REAL TIME inside the challenger at every origin",
    "vintage_availability": "per-bulletin vintage lake under input/inei/vintages (2003 onward, sparse before 2024)",
@@ -5775,7 +5775,7 @@
    "unit": "percent growth (X13-adjusted monthly GDP), spec3 processed panel",
    "transformation": "X13 seasonal adjustment of the monthly GDP level, growth transform per core.preprocess spec3",
    "start_date": "1995-01-01",
-   "publication_lag_days": 45,
+   "publication_lag_days": 44,
    "downstream_models": [
     "peru refresh due-gate (panel_release_due)",
     "g_pbim_yoy transformation input"
@@ -5821,7 +5821,7 @@
    "unit": "Index, 2007 = 100 (NSA level)",
    "transformation": "none: level; the challenger takes logs / m/m changes itself after real-time SA",
    "start_date": "1994-01-01",
-   "publication_lag_days": 45,
+   "publication_lag_days": 44,
    "downstream_models": [
     "DFM (m/m) (scoreboard-only challenger)",
     "BVAR (monthly) (scoreboard-only challenger)",
