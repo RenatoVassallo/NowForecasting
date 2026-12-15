@@ -138,6 +138,8 @@ TEXT = {
         "b_moved_h": "What moved it",
         "b_release": "{label} for {period}, released {date}.",
         "b_change": "In all, the nowcast moved {x} pp. The table shows how much each model added.",
+        "b_gdp_m": "Monthly GDP grew {v}% year on year in {period}: primary sectors {p}%, "
+                   "non-primary sectors {n}% (BCRP weights; unadjusted figures).",
         "b_norelease": "No new data arrived; the change comes from re-estimating the models.",
         "b_outlook_h": "Outlook",
         "b_annual": "GDP would grow {a}% in {y} and {b}% in {y2} (model forecast).",
@@ -147,6 +149,7 @@ TEXT = {
         "b_fc_next": "Next quarter", "b_fc_four": "Four quarters ahead",
         "b_gap_h": "Output gap",
         "b_gap": "The economy would be {gap}% {pos} its potential in {q}{band}.",
+        "b_gap_at": "The economy would be about at its potential in {q}{band}.",
         "b_gap_band": " ({lvl}% band: {lo} to {hi})",
         "b_gap_above": "above", "b_gap_below": "below",
         "b_gap_zero": " The band includes zero: the economy cannot be told apart from one at its potential.",
@@ -215,6 +218,8 @@ TEXT = {
         "b_moved_h": "Qué lo movió",
         "b_release": "{label} de {period}, publicado el {date}.",
         "b_change": "En total, el nowcast cambió {x} p.p. El cuadro muestra cuánto aportó cada modelo.",
+        "b_gdp_m": "El PBI mensual creció {v}% interanual en {period}: sectores primarios {p}%, "
+                   "no primarios {n}% (ponderaciones del BCRP; cifras sin desestacionalizar).",
         "b_norelease": "No llegó ningún dato nuevo; el cambio se debe a que los modelos se volvieron "
                        "a estimar.",
         "b_outlook_h": "Perspectivas",
@@ -225,6 +230,7 @@ TEXT = {
         "b_fc_next": "Próximo trimestre", "b_fc_four": "Dentro de cuatro trimestres",
         "b_gap_h": "Brecha del producto",
         "b_gap": "La economía estaría {gap}% {pos} de su potencial en {q}{band}.",
+        "b_gap_at": "La economía estaría en torno a su potencial en {q}{band}.",
         "b_gap_band": " (banda al {lvl}%: {lo} a {hi})",
         "b_gap_above": "por encima", "b_gap_below": "por debajo",
         "b_gap_zero": " La banda incluye el cero: no se distingue de una economía en su potencial.",
@@ -710,7 +716,7 @@ def information_clock(quarter: pd.Period, as_of, delays, lang: str = "en") -> di
             if r > as_of or not in_data(col, m):      # due, or due and late
                 upcoming.append({"date": str(r.date()), "label": SHORT[lang].get(col, col),
                                  "period": fdate(m, lang, "month"), "group": col,
-                                 "late": bool(r <= as_of)})
+                                 "late": bool(r < as_of)})     # due today is not late
     pub = quarter.to_timestamp(how="end").normalize() + pd.Timedelta(days=GDP_DELAY_DAYS)
     upcoming.append({"date": str(pub.date()), "label": tx(lang, "gdp_quarterly"),
                      "period": str(quarter), "group": "g_pbiq"})
@@ -895,10 +901,12 @@ def ledger(path: list[dict], delays, lang: str = "en", news: pd.DataFrame | None
     return moves
 
 
-def change_since(path: list[dict], days: int, delays, lang: str = "en") -> dict:
-    """Move of the headline over the last bulletin window (default two weeks)."""
+def change_since(path: list[dict], days: int, delays, lang: str = "en",
+                 since: str | None = None) -> dict:
+    """Move of the headline since the last published edition (``since``); without one,
+    over ``days`` (two weeks)."""
     t1 = pd.Timestamp(path[-1]["date"])
-    target = t1 - pd.Timedelta(days=days)
+    target = pd.Timestamp(since) if since else t1 - pd.Timedelta(days=days)
     before = [p for p in path if pd.Timestamp(p["date"]) <= target]
     p0 = before[-1] if before else path[0]
     return {"from": p0["date"], "to": path[-1]["date"], "before": p0["value"],
@@ -927,6 +935,21 @@ def accuracy_by_day(nc: pd.DataFrame, as_of, models) -> list[dict]:
             row[m] = _r(np.sqrt((e ** 2).mean())) if len(e) >= 6 else None
         out.append(row)
     return sorted(out, key=lambda r: -r["days_to_publication"])
+
+
+def gdp_month(as_of) -> dict | None:
+    """Year-on-year growth of the latest month of GDP, total, primary and non-primary
+    (BCRP index levels, unadjusted; INEI's bulletin until BCRPData has the month)."""
+    from data.targets import peru_gdp as tgt
+    cols = {"total": "pbim", "primary": "pbim_prim", "nonprimary": "pbim_noprim"}
+    f = tgt.PROCESSED_DIR / "monthly_raw_spec3.parquet"
+    if not f.exists():
+        return None
+    g = (pd.read_parquet(f)[list(cols.values())].dropna().pct_change(12, fill_method=None) * 100)
+    g = g[g.index <= pd.Timestamp(as_of)].dropna()
+    if g.empty:
+        return None
+    return {"month": str(g.index[-1].date()), **{k: _r(g[c].iloc[-1]) for k, c in cols.items()}}
 
 
 EDITIONS = REPO / "output" / "editions"   # publish/edition.py: the archive of what was published
@@ -1327,6 +1350,7 @@ def build(run: Path, uc_path: Path | None, window_days: int,
     pub = quarter.to_timestamp(how="end").normalize() + pd.Timedelta(days=GDP_DELAY_DAYS)
 
     ref, path, recon_err = quarter_path(nc, wtab, members)
+    sectors = gdp_month(as_of)
     if recon_err > 0.01:
         raise SystemExit(f"weight reconstruction off by {recon_err:.3f}pp: refusing to "
                          "publish a decomposition that does not add up")
@@ -1406,7 +1430,9 @@ def build(run: Path, uc_path: Path | None, window_days: int,
                         "publication_date": str(pub.date()),
                         "information_index": _r(off["information_index"], 3),
                         "model": DISPLAY[lang].get(COMBO, COMBO)},
-            "change": change_since(path, window_days, delays, lang),
+            "change": change_since(path, window_days, delays, lang,
+                                   max((a for a in live_editions() if a < as_of), default=None)),
+            "gdp_month": sectors,
             "ledger": ledger(path, delays, lang, news),
             "path": path,
             "fan": fan,
@@ -1658,6 +1684,11 @@ def write_bulletin(data: dict, site: Path, lang: str = "en") -> Path:
     # frozen chart and forecast table after "outlook" (layouts/nowcast/single.html)
     moved = [tx(lang, "b_release", label=r["label"], period=r["period"],
                 date=fdate(r["date"], lang, "day_long")) for r in c["releases"]]
+    sectors = data.get("gdp_month")
+    if sectors and any(r["series"] == MONTHLY_GDP_GROUP for r in c["releases"]):
+        moved.append(tx(lang, "b_gdp_m", period=fdate(sectors["month"], lang, "month"),
+                        v=m1(sectors["total"]), p=m1(sectors["primary"]),
+                        n=m1(sectors["nonprimary"])))
     moved.append(tx(lang, "b_change", x=num(c["delta"] or 0.0, lang, sign=True, minus=True))
                  if c["releases"] else tx(lang, "b_norelease"))
     sections = [{"id": "moved", "h": tx(lang, "b_moved_h"), "items": moved}]
@@ -1676,6 +1707,7 @@ def write_bulletin(data: dict, site: Path, lang: str = "en") -> Path:
         if r:
             outlook.append(tx(lang, "b_fc_item", which=tx(lang, which), q=r["quarter"],
                               v=m1(r["median"]), lo=m1(r["lo60"]), hi=m1(r["hi60"])))
+    outlook += messages.method_notes(data["as_of"], lang)
     if outlook or fc_rows:                      # the chart and table hang off this section
         sections.append({"id": "outlook", "h": tx(lang, "b_outlook_h"), "items": outlook})
     g = data["gap"]["nowcast"] if "gap" in data else None
@@ -1686,8 +1718,9 @@ def write_bulletin(data: dict, site: Path, lang: str = "en") -> Path:
         L, U = f"lo{gl}", f"hi{gl}"
         banded = gb.get(L) is not None and gb.get(U) is not None
         band = tx(lang, "b_gap_band", lvl=gl, lo=sg(gb[L]), hi=sg(gb[U])) if banded else ""
-        gap = [tx(lang, "b_gap", q=n["quarter"], gap=m1(abs(gb["median"])),
-                  pos=tx(lang, "b_gap_above" if gb["median"] >= 0 else "b_gap_below"), band=band)
+        gap = [(tx(lang, "b_gap_at", q=n["quarter"], band=band) if abs(gb["median"]) < 0.05 else
+                tx(lang, "b_gap", q=n["quarter"], gap=m1(abs(gb["median"])),
+                   pos=tx(lang, "b_gap_above" if gb["median"] >= 0 else "b_gap_below"), band=band))
                + (tx(lang, "b_gap_zero") if banded and gb[L] <= 0 <= gb[U] else ""),
                tx(lang, "b_pot", q=n["quarter"], pot=m1(g["potential_yoy"]["median"]),
                   pot2=m1(g.get("potential_2y", g["potential_yoy"])["median"]))]
@@ -1777,6 +1810,11 @@ def social_post(data: dict, lang: str = "en") -> str:
     low = lambda t: t[0].lower() + t[1:] if es and len(t) > 1 and t[1].islower() else t   # noqa: E731  ("PBI", "EE.UU." stay)
     nxt = ", ".join(f"{low(r['label'])} (~{fdate(r['date'], lang, 'day')})"
                     for r in data["clock"]["upcoming"][:3])
+    g = data.get("gdp_month")
+    sectors = ([tx(lang, "b_gdp_m", period=fdate(g["month"], lang, "month"),
+                   **{k: num(g[c], lang, nd=1, minus=True) for k, c in
+                      (("v", "total"), ("p", "primary"), ("n", "nonprimary"))}), ""]
+               if g and any(r["series"] == MONTHLY_GDP_GROUP for r in c["releases"]) else [])
     if es:
         lines = [f"Nowcast del PBI de Perú para {n['quarter']}: {num(n['value'], lang)}% interanual "
                  f"(banda al {n['level']}%: {lo} a {hi}).",
@@ -1785,6 +1823,7 @@ def social_post(data: dict, lang: str = "en") -> str:
             lines += ["Qué lo movió:"] + [f"· {lab}: {sg(v)}" for lab, v in drv] + [""]
         else:
             lines += ["Ningún dato nuevo llegó a los modelos; el cambio viene de la reestimación.", ""]
+        lines += sectors
         if an:
             lines.append(f"Con {COUNT['es'][an['published'] - 1]} y este nowcast, el PBI de "
                          f"{an['year']} crecería {num(an['value'], lang, nd=1)}%.")
@@ -1798,6 +1837,7 @@ def social_post(data: dict, lang: str = "en") -> str:
             lines += ["What moved it:"] + [f"· {lab}: {sg(v)}" for lab, v in drv] + [""]
         else:
             lines += ["No new data reached the models; the change comes from re-estimation.", ""]
+        lines += sectors
         if an:
             lines.append(f"With {COUNT['en'][an['published'] - 1]} and this nowcast, GDP would grow "
                          f"{num(an['value'], lang, nd=1)}% in {an['year']}.")

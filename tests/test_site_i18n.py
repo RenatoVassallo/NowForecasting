@@ -300,3 +300,32 @@ def test_every_release_unit_has_a_label_and_a_strip_stack():
         assert set(se.STRIP_KEYS) == set(se.STRIP_NAME[lang]), lang
     assert {g for _, g in tgt.NEWS_UNITS.values()} <= set(se.STRIP_OF)
     assert set(se.STRIP_OF.values()) <= set(se.STRIP_KEYS)
+
+
+def test_the_change_is_measured_from_the_last_edition():
+    path = [{"date": d, "value": v, "members": {}} for d, v in
+            (("2026-11-22", 3.1), ("2026-12-08", 3.2), ("2026-12-15", 2.4))]
+    import unittest.mock as mock
+    with mock.patch.object(se, "decompose", lambda *a, **k: []), \
+         mock.patch.object(se, "releases_between", lambda *a, **k: []):
+        assert se.change_since(path, 14, {}, since="2026-12-08")["from"] == "2026-12-08"
+        assert se.change_since(path, 14, {})["from"] == "2026-11-22"
+
+
+def test_a_gap_of_zero_is_not_a_change_of_sign(monkeypatch):
+    from publish import messages
+    page = lambda m: {"as_of": "2026-12-08", "nowcast": {"quarter": "2026Q4"},       # noqa: E731
+                      "gap": {"nowcast": {"gap": {"median": m, "lo60": -1.0, "hi60": 1.0}}}}
+    monkeypatch.setattr(se, "gap_level", lambda g: 60)
+    assert messages.cycle(page(-0.03), page(0.25), "es") is None
+    assert "negativa" in messages.cycle(page(-0.2), page(0.25), "es")[1]
+
+
+def test_method_notes_are_told_once(tmp_path):
+    from publish import messages
+    led = tmp_path / "ledger.csv"
+    led.write_text("as_of,event\n2026-12-08,live\n")
+    assert len(messages.method_notes("2026-12-15", "es", tmp_path)) == 2
+    assert len(messages.method_notes("2026-12-22", "es", tmp_path)) == 1    # 15 Dec never live
+    led.write_text("as_of,event\n2026-12-08,live\n2026-12-15,live\n")
+    assert messages.method_notes("2026-12-22", "en", tmp_path) == []

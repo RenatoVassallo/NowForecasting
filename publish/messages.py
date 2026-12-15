@@ -209,7 +209,7 @@ def cycle(data: dict, prev: dict | None, lang: str):
         return None
     q, m, lo, hi, lvl = now
     _, m0, lo0, hi0, _ = old
-    if (m >= 0) != (m0 >= 0):
+    if (m >= 0) != (m0 >= 0) and abs(m) >= 0.05:        # not a "-0.0%" turn
         return abs(m - m0), t(lang, "d_sign", q=q, sign=t(lang, "pos" if m >= 0 else "neg"),
                               g=se.num(m, lang, nd=1, sign=True, minus=True),
                               date=se.fdate(prev["as_of"], lang, "day_long"))
@@ -229,6 +229,30 @@ def compose(data: dict, lang: str, root: Path = EDITIONS) -> list[str]:
     cands = [c for c in cands if c is not None]
     cands.sort(key=lambda c: -c[0])
     return [text for _, text in cands[:MAX]]
+
+
+# Changes of method: (first day, last day or None, text). Told in editions dated in that
+# range and, without a last day, only in the first one published from the first day on.
+# A figure here must come from two runs on the same data, one per method.
+METHOD_NOTES = [
+    ("2026-12-11", None, {
+        "en": "From this edition the forecast model reads GDP in log levels, and its bands are "
+              "recalibrated on its own past errors.",
+        "es": "Desde esta edición, el modelo del pronóstico usa el PBI en logaritmo de su nivel, y "
+              "sus bandas se recalibran con sus propios errores pasados."}),
+    # runs 2026-12-08__124024 (2.34%) and 2026-12-15__081824 (2.29%, before October's GDP)
+    ("2026-12-15", "2026-12-15", {
+        "en": "Before October's GDP the new model gave 2.3% for 2027, as in the previous edition: "
+              "the cut comes from the data, not from the change of model.",
+        "es": "Antes del PBI de octubre, el modelo nuevo daba 2,3% para 2027, igual que la edición "
+              "anterior: el recorte viene del dato, no del cambio de modelo."}),
+]
+
+
+def method_notes(as_of: str, lang: str, root: Path = EDITIONS) -> list[str]:
+    last = max((a for a in se.live_editions(root) if a < as_of), default="")
+    return [txt[lang] for d0, d1, txt in METHOD_NOTES
+            if d0 <= as_of and ((d1 and as_of <= d1) or (not d1 and last and last < d0))]
 
 
 def numbers(s: str) -> list[str]:
