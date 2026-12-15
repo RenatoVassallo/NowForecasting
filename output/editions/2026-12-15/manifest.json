@@ -1,0 +1,73 @@
+{
+ "as_of": "2026-12-15",
+ "run_id": "2026-12-15__121259",
+ "event": "committed",
+ "archived_at": "2026-12-15T12:24:44",
+ "code_sha": "246fafdd1fe30ea1ae02faa24725e5483c8e0796",
+ "site_sha": "8e4c347f1cabc00d4027161152a682a5b0b44dcb",
+ "run_manifest_sha256": "4f33661cd2b41b79084d14f66053d3ae3ea669cd0bacedecd76922f9cabfcce0",
+ "run_code_version": "2853844",
+ "headline": {
+  "quarter": "2026Q4",
+  "value": 2.42,
+  "lo30": 2.01,
+  "hi30": 2.74,
+  "lo60": 1.53,
+  "hi60": 3.12,
+  "lo90": 0.68,
+  "hi90": 3.79
+ },
+ "annual": [
+  {
+   "year": 2026,
+   "value": 2.99,
+   "published": 3,
+   "nowcast": "2026Q4",
+   "forecast": 0,
+   "band": {
+    "lo90": 2.5,
+    "lo60": 2.72,
+    "lo30": 2.85,
+    "median": 2.95,
+    "hi30": 3.05,
+    "hi60": 3.16,
+    "hi90": 3.35
+   }
+  },
+  {
+   "year": 2027,
+   "value": 1.85,
+   "published": 0,
+   "nowcast": "2026Q4",
+   "forecast": 4,
+   "band": {
+    "lo90": 0.13,
+    "lo60": 0.98,
+    "lo30": 1.45,
+    "median": 1.84,
+    "hi30": 2.23,
+    "hi60": 2.69,
+    "hi90": 3.51
+   }
+  }
+ ],
+ "gap": {
+  "lo60": -0.9217886195306618,
+  "median": -0.027617007321964593,
+  "hi60": 0.7930502560262996
+ },
+ "files": {
+  "data/nowcast/peru.json": "9cd736b59bb9a3b7d172fd76d32ae68d391acbf500e3ee0cd54fb7cdeab4b6b2",
+  "data/nowcast/peru.es.json": "c36f0e0028f1cc806bf77057ba3b67b6026b7a4e54f5ab385de91cdc730f3863",
+  "static/data/nowcast/nowforecasting_peru_forecast.csv": "9da7b6d6bc8dc0562a3af776854b938550e4a2bdbd75ed582465b39bd35cdfa4",
+  "static/data/nowcast/nowforecasting_peru_monthly.csv": "311ec77b22fab0f27c8ae222d0e0f620aa0871e99b21439e9bc82b9cae1f8fe5",
+  "static/data/nowcast/nowforecasting_peru_quarterly.csv": "4ce08da30d12c8f9b92c3551a32e982382d5285d7c734dbd8f56d1f8a7a404e2",
+  "static/data/nowcast/nowforecasting_peru_dictionary.csv": "fbc16b2d3b379d11e7561829d40ce2e162601f9d182c1081b4ea19fbfce465fd",
+  "static/data/nowcast/scenario.json": "29a1ab5cf6a6acddcb506e522db450dff07fda92cc2167b949bf60851e4696d2",
+  "content/nowcast/bulletins/2026-12-15.md": "3ea304a8d528dbca8cc3d6a3027cc49cdf932964829862b87d5fb78ee6661186",
+  "static/images/nowcast/cards/2026-12-15.png": "b382bb400ca762b17f98864bf51d023aee38886f1b2bd0244dd2bcc2e6bb1007",
+  "content/nowcast/bulletins/2026-12-15.es.md": "931e64213515690417efe9766ac01ebcee66dd2cd508e30c82f97c231824304a",
+  "static/images/nowcast/cards/2026-12-15.es.png": "a9575dd89dd5232345e6e76b96369321a6587f273fe85441d97860aa5cdb8e17"
+ },
+ "first_releases": []
+}
