@@ -255,7 +255,7 @@ MODEL_INFO = {
                  "indicators."),
         "Bridge (INEI flash, sectoral)": ("Flash bridge, by sector", "Non-primary GDP from "
                                           "INEI's early electricity and cement readings, out "
-                                          "about three weeks before monthly GDP; primary GDP "
+                                          "about two weeks before monthly GDP; primary GDP "
                                           "from its own dynamics; recombined with sector "
                                           "shares."),
         "DFM (m/m)": ("Dynamic factor model", "Three factors (global, hard data, surveys) "
