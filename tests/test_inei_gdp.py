@@ -79,6 +79,7 @@ def test_a_failure_leaves_the_bcrp_panel(monkeypatch, capsys):
     def boom():
         raise OSError("down")
     monkeypatch.setattr(g, "list_bulletins", boom)
+    monkeypatch.setattr(g, "RETRY_WAITS", (0, 0))
     out, applied = g.fill(_monthly(), NAMES)
     assert applied == [] and out.equals(_monthly()) and "not used" in capsys.readouterr().out
 

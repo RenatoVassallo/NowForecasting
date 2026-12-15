@@ -26,6 +26,7 @@ from __future__ import annotations
 import html
 import re
 import subprocess
+import time
 import urllib.request
 from pathlib import Path
 
@@ -45,6 +46,7 @@ PRIMARY_WEIGHT = 0.25394                                # primary in total GDP, 
 SECTORS = {"agro": ("PN01755AM", 0.23495), "fishing": ("PN01758AM", 0.02912),
            "mining": ("PN01759AM", 0.56529), "primary_manuf": ("PN01763AM", 0.17064)}
 RATES = ["total", *SECTORS]
+RETRY_WAITS = (0, 5, 15)
 COLS = ["period", *RATES, "published", "url"]
 
 MONTHS = ("enero febrero marzo abril mayo junio julio agosto setiembre octubre "
@@ -200,12 +202,20 @@ def fill(monthly: pd.DataFrame, code_to_var: dict[str, str]) -> tuple[pd.DataFra
         return monthly, []
     var = names[TOTAL]
     last = pd.Period(monthly[var].dropna().index.max(), freq="M")
-    try:
-        b = list_bulletins()
-        missing = sorted(p for p in b.period if pd.Period(p, freq="M") > last)
-        rows = fill_rows(missing, bulletins=b)
-    except Exception as exc:                                   # noqa: BLE001
-        print(f"    [inei_gdp] WARNING: INEI's GDP bulletin not used ({type(exc).__name__}: {exc}); "
+    rows = None
+    for wait in RETRY_WAITS:                        # both portals fail now and then
+        time.sleep(wait)
+        try:
+            b = list_bulletins()
+            missing = sorted(p for p in b.period if pd.Period(p, freq="M") > last)
+            rows = fill_rows(missing, bulletins=b)
+            break
+        except Exception as exc:                               # noqa: BLE001
+            problem = f"{type(exc).__name__}: {exc}"
+            if isinstance(exc, SourceError) and "INEI GDP bulletin" in str(exc):
+                break                               # a bulletin refused stays refused
+    if rows is None:
+        print(f"    [inei_gdp] WARNING: INEI's GDP bulletin not used ({problem}); "
               f"monthly GDP ends at {last}, as on BCRPData", flush=True)
         return monthly, []
     out, applied = monthly.copy(), []
