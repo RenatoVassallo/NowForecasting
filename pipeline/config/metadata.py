@@ -99,11 +99,15 @@ BANDS_MAX_LEAD = {"peru_gdp": -7}
 BACKTEST = {"days_before": 120, "step_days": 15}
 
 # --- live sweep of the current, unpublished quarter ---------------------------
-# The published path of the Peru nowcast reads on the bulletin calendar (the 8th and
-# the 22nd), so its readings are evenly spaced and each matches a publication
-# (owner, 2026-12-05); "step_days" is the weekly grid of sweeps without a calendar
-# (the China satellite).
-LIVE = {"step_days": 7, "calendar_days": (8, 22)}
+# The published path of the Peru nowcast reads on the bulletin calendar, so each
+# reading matches a publication (owner, 2026-12-05). Since 2027 the 2nd and the 16th:
+# the day after INEI's flash and the day after its monthly GDP (owner, 2026-12-15);
+# before, the 8th and the 22nd, and the extraordinary edition of 15 December 2026.
+# Entries are (first date, days of the month): add one, never edit a past one.
+# "step_days" is the weekly grid of sweeps without a calendar (the China satellite).
+LIVE = {"step_days": 7, "calendar_days": (("2010-01-01", (8, 22)),
+                                          ("2026-12-15", (15,)),
+                                          ("2027-01-01", (2, 16)))}
 
 # --- dynamic evaluation window for the production report ----------------------
 METRICS_LOOKBACK_YEARS = 10      # adds a rolling "last 10y ex-COVID" scoreboard

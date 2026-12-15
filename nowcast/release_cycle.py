@@ -140,9 +140,21 @@ def require_exact_origin(origin, as_of, what: str) -> None:
 
 
 def calendar_origins(start: pd.Timestamp, today: pd.Timestamp, days) -> list[pd.Timestamp]:
-    """Every date in [start, today] whose day of the month is in ``days``."""
+    """Every date in [start, today] whose day of the month is in ``days``.
+
+    ``days`` is a tuple of days of the month, or a calendar that changed:
+    ``((first date, days), ...)``, oldest first; each date follows the entry in force,
+    so a change of calendar never rewrites the readings already published.
+    """
     rng = pd.date_range(pd.Timestamp(start).normalize(), pd.Timestamp(today).normalize(), freq="D")
-    return [d for d in rng if d.day in set(days)]
+    if all(isinstance(x, int) for x in days):
+        days = (("1900-01-01", tuple(days)),)
+    out = []
+    for d in rng:
+        in_force = [ds for since, ds in days if pd.Timestamp(since) <= d]
+        if in_force and d.day in in_force[-1]:
+            out.append(d)
+    return out
 
 
 def live_grid(panel, spec, *, step_days: int = 7, days_before: int = 120,
@@ -151,7 +163,8 @@ def live_grid(panel, spec, *, step_days: int = 7, days_before: int = 120,
 
     The ONE definition of the live sweep's grid: :func:`live_path` and the news
     decomposition (``nowcast.news``) walk the same origins on the same panel.
-    ``calendar_days`` (e.g. (8, 22)): the origins are those days of each month
+    ``calendar_days`` (e.g. (2, 16), or the dated form of
+    :func:`calendar_origins`): the origins are those days of each month
     from ``days_before`` the publication up to today, in place of the weekly
     grid; today is always the terminal origin either way, and replaces a calendar
     day less than a week before it (a run that slipped off the calendar).

@@ -1478,10 +1478,11 @@ def build(run: Path, uc_path: Path | None, window_days: int,
     return {lang: localized(lang) for lang in langs}
 
 
-# Bulletins go out on the 8th and the 22nd: the day after the business surveys (~7th)
-# and the day after monthly GDP and cement (~21st), the two monthly information events
-# that move the leading indicators (owner decision, 2026-12-04).
-PUBLICATION_DAYS = tuple(META.LIVE["calendar_days"])   # the bulletin days = the path's
+# Bulletins go out on the 2nd and the 16th: the day after INEI's flash (~1st) and the
+# day after its monthly GDP (the 15th), the two monthly events that move the nowcast
+# most (owner decision, 2026-12-15). The bulletin days are the path's.
+PUBLICATION_CALENDAR = META.LIVE["calendar_days"]
+PUBLICATION_DAYS = tuple(PUBLICATION_CALENDAR[-1][1])  # the days in force
 
 
 def next_quarter(rows: list[dict], quarter: pd.Period, as_of, publication) -> dict | None:
@@ -1500,12 +1501,12 @@ def next_quarter(rows: list[dict], quarter: pd.Period, as_of, publication) -> di
 
 
 def next_update(as_of) -> str:
+    from nowcast.release_cycle import calendar_origins
     d = pd.Timestamp(as_of).normalize()
-    for k in range(1, 40):
-        t = d + pd.Timedelta(days=k)
-        if t.day in PUBLICATION_DAYS:
-            return str(t.date())
-    raise ValueError("no publication day within 40 days")
+    nxt = calendar_origins(d + pd.Timedelta(days=1), d + pd.Timedelta(days=40), PUBLICATION_CALENDAR)
+    if not nxt:
+        raise ValueError("no publication day within 40 days")
+    return str(nxt[0].date())
 
 
 def data_name(lang: str) -> str:

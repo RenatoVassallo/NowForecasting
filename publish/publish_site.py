@@ -3,13 +3,15 @@
     python -m publish.publish_site run --site <hugo repo>
         [--push] [--skip-pipeline] [--dry-run] [--force]
     python -m publish.publish_site install --site ... [--push] [--lima-hour 8]
+        [--zone Europe/Madrid ...]
     python -m publish.publish_site uninstall
 
-Bulletins go out on the 8th and the 22nd (publish.site_export.PUBLICATION_DAYS).
+Bulletins go out on the 2nd and the 16th (publish.site_export.PUBLICATION_CALENDAR).
 ``install`` writes a macOS LaunchAgent for those days at <lima-hour>:00 LIMA time (Peru
 has no daylight saving; this machine may): launchd only speaks local time, so the agent
 fires at every local hour that can be <lima-hour> in Lima over the year (14:00 and
-15:00 in Barcelona for 08:00) and ``run --not-before-lima`` lets through only the
+15:00 in Barcelona for 08:00), in this machine's time zone and in every ``--zone``
+given (for a machine that travels), and ``run --not-before-lima`` lets through only the
 slots at or past that hour. In winter the second slot finds the cycle published and
 skips, or retries a first slot that stopped. launchd runs a missed slot when the
 machine wakes, so a run can land a day or two late. The
@@ -93,14 +95,11 @@ def sh(cmd, log, *, cwd=None, env=None, step="") -> str:
 
 
 def cycle_day(today: dt.date) -> dt.date:
-    """The publication day this run belongs to: the latest 8th/22nd on or before today."""
-    from publish.site_export import PUBLICATION_DAYS
+    """The publication day this run belongs to: the latest one on or before today."""
+    from nowcast.release_cycle import calendar_origins
+    from publish.site_export import PUBLICATION_CALENDAR
 
-    days = [today.replace(day=d) for d in PUBLICATION_DAYS if d <= today.day]
-    if days:
-        return max(days)
-    prev = today.replace(day=1) - dt.timedelta(days=1)
-    return prev.replace(day=max(PUBLICATION_DAYS))
+    return calendar_origins(today - dt.timedelta(days=45), today, PUBLICATION_CALENDAR)[-1].date()
 
 
 def published_since(site: Path, day: dt.date) -> list[str]:
@@ -145,13 +144,15 @@ def lima_now() -> dt.datetime:
     return dt.datetime.now(LIMA)
 
 
-def local_hours(lima_hour: int, year: int | None = None) -> list[int]:
-    """Every local hour of this machine that is ``lima_hour`` in Lima on some day of the year."""
+def local_hours(lima_hour: int, year: int | None = None, zone: str | None = None) -> list[int]:
+    """Every hour, in ``zone`` (default: this machine's), that is ``lima_hour`` in Lima on
+    some day of the year."""
+    tz = ZoneInfo(zone) if zone else None
     year = year or dt.date.today().year
     out = set()
     for d in range(0, 366, 7):
         t = dt.datetime(year, 1, 1, lima_hour, tzinfo=LIMA) + dt.timedelta(days=d)
-        out.add(t.astimezone().hour)
+        out.add(t.astimezone(tz).hour)
     return sorted(out)
 
 
@@ -273,7 +274,7 @@ def install(a) -> int:
     args = [sys.executable, "-m", "publish.publish_site", "run",
             "--site", str(Path(a.site).expanduser().resolve()),
             "--not-before-lima", str(a.lima_hour)] + (["--push"] if a.push else [])
-    hours = local_hours(a.lima_hour)
+    hours = sorted({h for z in (None, *(a.zone or ())) for h in local_hours(a.lima_hour, zone=z)})
     plist = {
         "Label": LABEL,
         "ProgramArguments": args,
@@ -322,6 +323,8 @@ def main(argv=None) -> int:
                    help="do nothing before this hour in Lima (set by install)")
     sub.choices["install"].add_argument("--lima-hour", type=int, default=8,
                                         help="publication hour, Lima time")
+    sub.choices["install"].add_argument("--zone", action="append",
+                                        help="also fire at that hour in this time zone (repeatable)")
     sub.add_parser("uninstall")
     a = p.parse_args(argv)
     return {"run": run, "install": install, "uninstall": uninstall}[a.cmd](a)
