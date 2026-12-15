@@ -346,6 +346,10 @@ def download_raw_inputs(
     # fill-only, reported in provisional.json beside the cache (data/sources/bcrp.py)
     from data.sources.bcrp import provisional_fill
     monthly, provisional = provisional_fill(monthly, m_bcrp)
+    # monthly GDP from INEI's bulletin of the 15th while BCRPData lacks the month
+    from data.sources.inei_gdp import fill as inei_gdp_fill
+    monthly, from_inei = inei_gdp_fill(monthly, m_bcrp)
+    provisional += from_inei
     (cache / "provisional.json").write_text(json.dumps(provisional, indent=1, ensure_ascii=False))
     if m_fred:
         api_key = _load_fred_key()

@@ -90,6 +90,10 @@ def combo(target: str) -> dict:
 # subperiods used in the research notebooks. COVID years never enter.
 BANDS = {"levels": (0.50, 0.70, 0.90), "lookback_years": 10,
          "exclude_years": (2020, 2021), "min_quarters": 6}
+# Peru: INEI's third monthly GDP comes out 6 days before the quarter's national
+# accounts, so a reading in that last week already knows the quarter. It stays out of
+# the bands' calibration (nowcast.release_cycle.conditional_bands, max_lead).
+BANDS_MAX_LEAD = {"peru_gdp": -7}
 
 # --- backtest grid ------------------------------------------------------------
 BACKTEST = {"days_before": 120, "step_days": 15}

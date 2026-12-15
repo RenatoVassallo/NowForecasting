@@ -151,7 +151,8 @@ def run(target, models: dict, *, panel=None, n_jobs: int = 8,
         n_bins=spec["n_bins"], levels=metadata.BANDS["levels"],
         lookback_years=metadata.BANDS["lookback_years"],
         exclude_years=metadata.BANDS["exclude_years"],
-        min_quarters=metadata.BANDS["min_quarters"], collect_pools=True)
+        min_quarters=metadata.BANDS["min_quarters"],
+        max_lead=metadata.BANDS_MAX_LEAD.get(target.name), collect_pools=True)
 
     subs = _production_subperiods(as_of)
     summary = scoring.subperiod_summary(rc_all, subs, baseline=target.baseline)

@@ -24,7 +24,12 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 PROCESSED_DIR = REPO_ROOT / "input" / "peru"
 
 TARGET = "g_pbiq"
-TARGET_DELAY_DAYS = 51
+TARGET_DELAY_DAYS = 51          # quarterly GDP (BCRP national accounts)
+# Monthly GDP: INEI's bulletin of the 15th of month m+2, 45 days after a 31-day month
+# and 46 after a 30-day one (43 for January), read by data/sources/inei_gdp.py until
+# BCRPData carries the month (about day 51, the lag used before 2026-12-15).
+MONTHLY_GDP_DELAY_DAYS = 45
+MONTHLY_GDP = ("g_pbim", "g_pbim_yoy", "g_pbim_prim", "g_pbim_noprim")
 TARGET_GROUP = "Real activity"
 MONTHLY_PROXY = "g_pbim_yoy"
 
@@ -36,7 +41,7 @@ _mm = (pd.read_csv(_META) if _META.exists() else
        pd.DataFrame(columns=["column", "frequency", "publication_delay_days", "group", "label"]))
 _m = _mm[_mm.frequency == "M"]
 DELAYS = {c: int(d) for c, d in zip(_m.column, _m.publication_delay_days)}
-DELAYS["g_pbim_yoy"] = 51
+DELAYS.update({c: MONTHLY_GDP_DELAY_DAYS for c in MONTHLY_GDP})
 GROUPS = dict(zip(_m.column, _m.group))
 GROUPS["g_pbim_yoy"] = "Sectoral activity"
 LABELS = dict(zip(_mm.column, _mm.label))
@@ -129,7 +134,7 @@ def load_panel(extra: pd.DataFrame | None = None, extra_meta: list | None = None
 # The two GDP-composing sector production indices that the bulletin publishes
 # BEFORE monthly GDP and with a complete history in the vintage lake: electricity
 # (from 2001) and domestic cement consumption (from 2005). Agro and manufacturing
-# come out ~62 days after month end (after monthly GDP, 51d), mining is not in
+# come out ~62 days after month end (after monthly GDP, 45d), mining is not in
 # the parsed bulletins, hydrocarbons and fishing have broken histories in the
 # lake. Release lag: 31-32 days in the six regular 2026 bulletins (published on
 # the 1st of month m+2, checked against the CDN upload stamps); historically the
@@ -263,7 +268,7 @@ def sector_level_block(m_sa: pd.DataFrame | None = None):
         raise KeyError(f"SA cache lacks {missing}")
     lv = m_sa[list(SECTOR_LEVELS.values())].rename(columns={v: k for k, v in SECTOR_LEVELS.items()})
     metas = [VariableMeta(column=c, frequency="M", group="Sectoral activity",
-                          publication_delay_days=TARGET_DELAY_DAYS) for c in lv.columns]
+                          publication_delay_days=MONTHLY_GDP_DELAY_DAYS) for c in lv.columns]
     return lv, metas
 
 
@@ -310,13 +315,13 @@ def panel_release_due(as_of=None) -> tuple[bool, str]:
 
     The gate watches the raw monthly GDP proxy (``g_pbim``) in the processed
     snapshot, the slowest required series and the one the whole ladder hangs
-    off; its delay equals the target's 51 days.
+    off; it comes out on the 15th (MONTHLY_GDP_DELAY_DAYS).
     """
     as_of = pd.Timestamp.now().normalize() if as_of is None else pd.Timestamp(as_of)
     monthly, _, _, _ = load_processed()
     col = "g_pbim" if "g_pbim" in monthly.columns else MONTHLY_PROXY
     last = monthly[col].dropna().index.max()
-    return _release_due(last, as_of, TARGET_DELAY_DAYS)
+    return _release_due(last, as_of, MONTHLY_GDP_DELAY_DAYS)
 
 
 def rebuild_panel(*, refresh_downloads: bool = True) -> list[str]:

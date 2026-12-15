@@ -205,6 +205,13 @@ provider_code, country, frequency, group, publication_delay_days, transform,
 active). `data.sources.available(p)` / `data.sources.fetch(p, series)` are uniform across
 providers; `data.sources.registry.ingest(cat)` is the monthly-automation entry point.
 Open metadata gap: publication delays are missing for the INEI/NBS blocks.
+**Monthly GDP comes from INEI first** (since 2026-12-15): `data/sources/inei_gdp.py`
+reads the bulletin of the 15th and fills, in BCRP concept (fixed 2007 weights), the
+months BCRPData lacks (it loads them about five days later and then wins). Lag 45
+days for MONTHLY GDP, 51 still for the quarterly target. First releases are kept in
+`input/inei/gdp/rates.csv`; growth is mostly revised UP later (eight of nine months
+of 2026). A bulletin that fails its checks is not used
+(`docs/status/2026-12-15_inei_monthly_gdp.md`).
 Known permanent source gap: BLS never published the October 2025 CPI (2025
 shutdown; FRED CPIAUCSL is blank there). `data/targets/usa.py:bridge_skipped_months`
 fills that single interior month geometrically before the 12-month YoY, else
@@ -340,8 +347,8 @@ are those of their date (`sources/` is now `data/sources/`, `targets/` is
   indicator-driven. The winner **flips by regime**: RW ties in the calm 2010-2019,
   the activity/leaders bridges crush it post-COVID. Adaptive-IC is the robust
   product (near-best every subperiod, fires the whole cycle, calibrated bands).
-- **Peru domestic:** HAS a timely monthly-GDP proxy (`g_pbim_yoy`; proxy and GDP
-  both ~51d), so the proxy bridge beats RW by ~34% in *every* regime, but only
+- **Peru domestic:** HAS a timely monthly-GDP proxy (`g_pbim_yoy`; proxy
+  45d, quarterly GDP 51d), so the proxy bridge beats RW by ~34% in *every* regime, but only
   fires the second half of the cycle (`finite ~0.47`). **Since 2026-12-04 the
   headline is `Ensemble`, the equal-weight mean of DFM (m/m), BVAR (monthly) and
   the sectoral INEI flash bridge**; RW and M-AR are benchmarks only

@@ -357,7 +357,7 @@ def adaptive_combine(bt: pd.DataFrame, panel, members: list[str], *,
 def conditional_bands(rc: pd.DataFrame, model: str, *, index_col: str = "info_index",
                       n_bins: int = 4, levels=(0.5, 0.7, 0.9),
                       lookback_years: int | None = None, exclude_years=(),
-                      min_quarters: int = 6,
+                      min_quarters: int = 6, max_lead: int | None = None,
                       collect_pools: bool = False):
     """Real-time empirical bands conditioned on the information index.
 
@@ -366,13 +366,17 @@ def conditional_bands(rc: pd.DataFrame, model: str, *, index_col: str = "info_in
     calibration (production uses 10; ``None`` = full history). One residual per
     (past quarter, bin); ``exclude_years`` (e.g. COVID) never enter. With
     ``collect_pools`` also returns ``{(quarter, bin): residuals}`` for density plots.
+    ``max_lead`` (e.g. -7) keeps later readings out of the CALIBRATION: once the
+    quarter's three months of GDP are published its error is near zero, and averaging
+    it in would narrow the band of every earlier reading of the bin.
     """
 
     d = rc[rc["model"] == model].copy()
     edges = np.linspace(0.0, 1.0, n_bins + 1)
     d["bin"] = np.clip(np.digitize(d[index_col].to_numpy(), edges[1:-1]), 0, n_bins - 1)
     d["resid"] = d["y_true"] - d["y_hat"]
-    perqb = d.groupby(["ref_quarter", "bin"], as_index=False)["resid"].mean()
+    cal = d if max_lead is None else d[d["days_to_publication"] <= max_lead]
+    perqb = cal.groupby(["ref_quarter", "bin"], as_index=False)["resid"].mean()
     perqb["yr"] = pd.to_datetime(perqb["ref_quarter"]).dt.year
 
     out, pools = [], {}

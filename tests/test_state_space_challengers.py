@@ -166,7 +166,7 @@ def test_new_columns_present_in_the_default_panel():
         pytest.skip("private data layer absent (public clone)")
     monthly, _, panel = tgt.load_panel()
     assert set(NEW_COLUMNS) <= set(monthly.columns)
-    assert panel.delay_of("nsa_pbim") == tgt.TARGET_DELAY_DAYS
+    assert panel.delay_of("nsa_pbim") == tgt.MONTHLY_GDP_DELAY_DAYS
     assert all(panel.delay_of(c) == tgt.INEI_FLASH_DELAY_DAYS for c in tgt.INEI_NSA_LEVELS)
     m0, _, _ = tgt.load_panel(level_challengers=False)
     assert not set(NEW_COLUMNS) & set(m0.columns)

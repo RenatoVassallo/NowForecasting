@@ -18,8 +18,8 @@ after the end of the reference month.
 \toprule
 \nfth{Series} & \nfth{Source} & \nfth{Code} & \nfth{$\delta_i$} & \nfth{Used by}\\
 \midrule
-Monthly GDP index, total & BCRP & PN01770AM & 51 & DFM, BVAR, M-AR\\
-Monthly GDP index, primary and non-primary & BCRP & PN01771AM, 72AM & 51 & bridge\\
+Monthly GDP index, total & BCRP, INEI & PN01770AM & 45 & DFM, BVAR, M-AR\\
+Monthly GDP index, primary and non-primary & BCRP, INEI & PN01771AM, 72AM & 45 & bridge\\
 Electricity production; cement consumption (flash) & INEI & Avance coyuntural & 32 & DFM, BVAR, bridge\\
 Imports: capital, intermediate, consumer goods & BCRP & PN38719BM to 21BM & 40 & DFM\\
 Public gross fixed capital formation & BCRP & PN38635FM & 17 & DFM\\
@@ -32,7 +32,13 @@ Business expectations: current activity & BCRP & PD38044AM & 7 & DFM\\
 \begin{tablenotes}\footnotesize
 \item The forecast (Section~\ref{sec:forecast}) uses the terms of trade, the
 economy-in-3-months expectation (PD38045AM) and China's real GDP growth
-(NBS; lag 18 days). M-AR: monthly autoregression benchmark.
+(NBS; lag 18 days). M-AR: monthly autoregression benchmark. Monthly GDP is
+the BCRP series; until the BCRP carries a month, its level is computed from the
+growth rates of INEI's bulletin of the 15th and the BCRP's fixed 2007 weights.
+Up to December 11, 2026 the lag was 51 days, and the back-tests of
+Section~\ref{sec:eval} use it; with 45 days the ensemble's RMSE falls from 0.78
+to 0.66 pp 60 days before publication and is the same at the other horizons of
+15 days or more.
 \end{tablenotes}
 \end{threeparttable}
 \end{table}

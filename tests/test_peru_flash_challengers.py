@@ -47,7 +47,7 @@ def test_missing_inei_store_does_not_fail_the_panel(tmp_path, monkeypatch, capsy
 
     models = modelset.build({k: metadata.MODELS["peru_gdp"][k]
                              for k in ("M-AR", SECTORAL)})
-    info = RealtimeEngine(panel).information_set(pd.Timestamp("2019-12-20"), tgt.TARGET,
+    info = RealtimeEngine(panel).information_set(pd.Timestamp("2019-12-10"), tgt.TARGET,
                                                  target_period=pd.Timestamp("2019-12-01"))
     sect = models[SECTORAL].fit(info).nowcast(info)
     assert np.isnan(sect.mean) and sect.extra["absent_inputs"] == FLASH
@@ -63,7 +63,7 @@ def test_flash_present_in_the_default_panel():
     m0, _, _ = tgt.load_panel(inei_flash=False)
     assert not set(FLASH) & set(m0.columns)
     assert set(LEVELS) <= set(monthly.columns)
-    assert all(panel.delay_of(c) == tgt.TARGET_DELAY_DAYS for c in LEVELS)
+    assert all(panel.delay_of(c) == tgt.MONTHLY_GDP_DELAY_DAYS for c in LEVELS)
 
 
 def test_sectoral_challenger_present_by_default_and_finite():
@@ -74,7 +74,7 @@ def test_sectoral_challenger_present_by_default_and_finite():
 
     _, _, panel = tgt.load_panel()
     mod = modelset.build({SECTORAL: metadata.MODELS["peru_gdp"][SECTORAL]})[SECTORAL]
-    info = RealtimeEngine(panel).information_set(pd.Timestamp("2019-12-20"), tgt.TARGET,
+    info = RealtimeEngine(panel).information_set(pd.Timestamp("2019-12-10"), tgt.TARGET,
                                                  target_period=pd.Timestamp("2019-12-01"))
     res = mod.fit(info).nowcast(info)
     assert np.isfinite(res.mean)
@@ -99,7 +99,7 @@ def test_missing_sector_levels_give_nan_and_a_warning(monkeypatch, capsys):
     assert set(FLASH) <= set(monthly.columns)
     assert "primary/non-primary GDP levels block unavailable" in capsys.readouterr().out
     models = modelset.build({k: metadata.MODELS["peru_gdp"][k] for k in (SECTORAL, "M-AR")})
-    info = RealtimeEngine(panel).information_set(pd.Timestamp("2019-12-20"), tgt.TARGET,
+    info = RealtimeEngine(panel).information_set(pd.Timestamp("2019-12-10"), tgt.TARGET,
                                                  target_period=pd.Timestamp("2019-12-01"))
     sect = models[SECTORAL].fit(info).nowcast(info)
     assert np.isnan(sect.mean) and sect.extra["absent_inputs"] == LEVELS

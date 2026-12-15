@@ -328,11 +328,11 @@ class SectoralFlashBridgeNowcaster(BaseNowcaster):
 
     Panel inputs (all masked by their own release lags): the SA LEVELS of
     primary and non-primary monthly GDP (``primary_level`` / ``nonprimary_level``,
-    51-day lag like total GDP), the flash columns, and total ``monthly_gdp``
+    lag of total monthly GDP), the flash columns, and total ``monthly_gdp``
     (YoY). Per unreleased month of the path: non-primary YoY from a
     :class:`FlashBridgeNowcaster` on non-primary YoY (flash if released, else
-    its M-AR step); primary YoY from a :class:`MonthlyYoYARNowcaster` (no timely
-    primary indicator exists in the panel: mining is absent from the flash).
+    its M-AR step); primary YoY from a :class:`MonthlyYoYARNowcaster`, or, when
+    ``primary_flash`` names flash columns, a second flash bridge (research).
     The total is the share-weighted aggregate with LAGGED level shares
     ``s_t = w_p P_{t-12} / (w_p P_{t-12} + w_n N_{t-12})``::
 

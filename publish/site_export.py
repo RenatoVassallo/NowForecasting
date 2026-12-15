@@ -350,6 +350,7 @@ def _series_groups() -> dict:
 
 
 SERIES_GROUPS = _series_groups()
+MONTHLY_GDP_GROUP = "gdp_m"     # out on the 15th of month m+2 (INEI)
 SHORT = {
     "en": {"gdp_m": "Monthly GDP", "inei_flash": "INEI flash",
            "surveys": "Business surveys", "imports": "Imports",
@@ -480,7 +481,8 @@ def bin_sigmas(run: Path, off):
                                  levels=META.BANDS["levels"],
                                  lookback_years=META.BANDS["lookback_years"],
                                  exclude_years=META.BANDS["exclude_years"],
-                                 min_quarters=META.BANDS["min_quarters"], collect_pools=True)
+                                 min_quarters=META.BANDS["min_quarters"],
+                                 max_lead=META.BANDS_MAX_LEAD.get("peru_gdp"), collect_pools=True)
     def for_quarter(quarter=None) -> dict:
         out = {}
         for b in range(nb):
@@ -613,7 +615,7 @@ def column_delay(c: str) -> int:
     if c in tgt.INEI_NSA_LEVELS or c.startswith("inei_"):
         return int(tgt.INEI_FLASH_DELAY_DAYS)
     if c in ("g_pbim_yoy",) or c in tgt.SECTOR_LEVELS:
-        return int(tgt.TARGET_DELAY_DAYS)
+        return int(tgt.MONTHLY_GDP_DELAY_DAYS)
     return int(tgt.DELAYS[c])
 
 
@@ -664,7 +666,9 @@ def in_data(group: str, month: pd.Period) -> bool:
     return group not in THROUGH or month <= THROUGH[group]
 
 
-def released_on(month: pd.Period, delay: int) -> pd.Timestamp:
+def released_on(month: pd.Period, delay: int, group: str | None = None) -> pd.Timestamp:
+    if group == MONTHLY_GDP_GROUP:                  # INEI's fixed day, not a day count
+        return (month + 2).to_timestamp() + pd.Timedelta(days=14)
     return month.to_timestamp(how="end").normalize() + pd.Timedelta(days=delay)
 
 
@@ -674,7 +678,7 @@ def releases_between(t0, t1, delays, lang: str = "en") -> list[dict]:
     out = []
     for col, d in delays.items():
         for m in pd.period_range(t0 - pd.DateOffset(months=4), t1, freq="M"):
-            r = released_on(m, d)
+            r = released_on(m, d, col)
             if t0 < r <= t1 and in_data(col, m):
                 out.append({"series": col, "label": SHORT[lang].get(col, col),
                             "period": fdate(m, lang, "month"), "date": str(r.date())})
@@ -694,7 +698,7 @@ def information_clock(quarter: pd.Period, as_of, delays, lang: str = "en") -> di
     for col, d in delays.items():
         cells = []
         for m in months:
-            r = released_on(m, d)
+            r = released_on(m, d, col)
             cells.append({"month": fdate(m, lang, "mon"), "in": bool(r <= as_of and in_data(col, m)),
                           "date": str(r.date())})
         rows.append({"series": col, "label": SHORT[lang].get(col, col), "delay_days": d,
@@ -702,7 +706,7 @@ def information_clock(quarter: pd.Period, as_of, delays, lang: str = "en") -> di
     upcoming = []
     for col, d in delays.items():
         for m in pd.period_range(as_of.to_period("M") - 3, as_of.to_period("M") + 4, freq="M"):
-            r = released_on(m, d)
+            r = released_on(m, d, col)
             if r > as_of or not in_data(col, m):      # due, or due and late
                 upcoming.append({"date": str(r.date()), "label": SHORT[lang].get(col, col),
                                  "period": fdate(m, lang, "month"), "group": col,
