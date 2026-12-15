@@ -291,7 +291,7 @@ MODEL_INFO = {
                  "indicadores."),
         "Bridge (INEI flash, sectoral)": ("Bridge con flash, por sectores", "PBI no primario a "
                                           "partir de las lecturas tempranas de electricidad y "
-                                          "cemento del INEI, disponibles unas tres semanas "
+                                          "cemento del INEI, disponibles unas dos semanas "
                                           "antes del PBI mensual; PBI primario a partir de su "
                                           "propia dinámica; ambos se recombinan con las "
                                           "participaciones sectoriales."),
