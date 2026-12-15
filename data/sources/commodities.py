@@ -72,7 +72,7 @@ def fetch_prices() -> pd.DataFrame:
 def fetch_bcrp() -> pd.DataFrame:
     """Gold/silver quotations and Peru's export, import and terms-of-trade indices."""
 
-    from MacroPy import get_bcrp_data
+    from .bcrp import get_bcrp_data
 
     raw = get_bcrp_data(list(BCRP_SERIES), frequency="M", start_period="1994-1")
     if raw is None or not len(raw):
@@ -96,7 +96,7 @@ def load() -> pd.DataFrame:
 def fetch_daily() -> pd.DataFrame:
     """Daily quotations from BCRP, cached; ~27 years of history."""
 
-    from MacroPy import get_bcrp_data
+    from .bcrp import get_bcrp_data
 
     raw = get_bcrp_data(list(DAILY_SERIES), frequency="D", start_period="2000-01-01")
     if raw is None or not len(raw):

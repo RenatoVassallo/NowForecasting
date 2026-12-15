@@ -310,7 +310,9 @@ def download_raw_inputs(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Download or load cached raw monthly and quarterly inputs."""
 
-    from MacroPy import get_bcrp_data, get_fred_data
+    from MacroPy import get_fred_data
+
+    from data.sources.bcrp import get_bcrp_data
 
     monthly_meta, quarterly_meta = _load_metadata(metadata_path)
     cache = CACHE_DIR if cache_dir is None else Path(cache_dir)

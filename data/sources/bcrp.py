@@ -11,6 +11,7 @@ published.
 from __future__ import annotations
 
 import json
+import time
 import urllib.request
 from pathlib import Path
 
@@ -49,11 +50,33 @@ _PROBE_SPACING_S = 1.6      # the portal rate-limits rapid API calls
 _last_probe_at = 0.0
 
 
+# seconds before each attempt of a download: the portal drops connections now and then
+RETRY_WAITS = (0, 5, 20, 60)
+
+
+def get_bcrp_data(*args, **kwargs) -> pd.DataFrame:
+    """``MacroPy.get_bcrp_data`` with retries; every BCRPData download goes through here.
+
+    MacroPy makes one request and returns ``None`` when it fails (connection dropped,
+    timeout, HTTP error, a page instead of JSON). On 2026-12-15 one dropped connection
+    left the Peru panel without its newest month. Any other exception is a defect, not
+    the network, and is raised at once; after the last attempt it raises ``SourceError``.
+    """
+    import MacroPy
+
+    for n, wait in enumerate(RETRY_WAITS, 1):
+        time.sleep(wait)
+        raw = MacroPy.get_bcrp_data(*args, **kwargs)
+        if raw is not None:
+            if n > 1:
+                print(f"    [bcrp] download succeeded at attempt {n}", flush=True)
+            return raw
+    raise SourceError(f"BCRPData download failed after {len(RETRY_WAITS)} attempts")
+
+
 def _probe_fetch(url: str) -> str:
     """Paced fetch with one retry: burst probing trips the portal's
     anti-bot challenge (an HTML interstitial instead of JSON)."""
-    import time
-
     global _last_probe_at
     wait = _PROBE_SPACING_S - (time.monotonic() - _last_probe_at)
     if wait > 0:
@@ -161,8 +184,6 @@ def available(frequency: str | None = None, **kw) -> pd.DataFrame:
 def fetch(series=None, *, frequency: str = "M", start=None, end=None, refresh: bool = False,
           **kw) -> pd.DataFrame:
     """Wide frame of BCRP series. ``series`` is a list of codes or {code: name}."""
-    from MacroPy import get_bcrp_data
-
     if series is None:
         raise SourceError("`series` is required for the BCRP provider")
     mapping = series if isinstance(series, dict) else {s: s for s in series}
