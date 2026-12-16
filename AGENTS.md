@@ -232,7 +232,9 @@ is a daily anchoveta-landings loader (0.6%) nor a COES electricity one
 `..._nowcast_fast_indicators.md`. Cement alone early gives 1 to 1.6%; cement
 AND electricity at 15 days about 2%, an upper bound on the edge of the rule,
 with only the bridge re-run (`..._nowcast_fast_cement.md`: open, the missing
-test is the DFM and BVAR reading them too). El Niño is not modelled (two warm episodes
+test is the DFM and BVAR reading them too). SUNAT's imports at 7 or 17
+days instead of the BCRP's 40 do not lower the error either
+(`docs/status/2026-12-15_nowcast_fast_imports.md`). El Niño is not modelled (two warm episodes
 in the sample).
 When the preflight blocks, check the provider before concluding a release is
 late: both preflight stops so far (g_invq_m, us_cpi_yoy) were project defects.
