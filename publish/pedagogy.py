@@ -57,10 +57,28 @@ def _style(ax, size=16):
 
 
 # ------------------------------------------------------------------ charts
+def calendar_rows(data: dict) -> list[dict]:
+    """The release clock's rows with INEI's true days (the 15th, the 1st) in place of the
+    models' day counts; ``lag`` is the shortest of the quarter, in days."""
+    import pandas as pd
+    from publish.site_export import INEI_RELEASE_DAY, released_on
+    months = pd.period_range(pd.Period(data["nowcast"]["quarter"], "Q").asfreq("M", "start"), periods=3)
+    rows = []
+    for r in data["clock"]["rows"]:
+        cells = [dict(c) for c in r["cells"]]
+        if r["series"] in INEI_RELEASE_DAY:
+            for c, m in zip(cells, months):
+                c["date"] = str(released_on(m, 0, r["series"]).date())
+        lag = min(date.fromisoformat(c["date"]).toordinal() - m.end_time.date().toordinal()
+                  for c, m in zip(cells, months))
+        rows.append({**r, "cells": cells, "lag": lag})
+    return sorted(rows, key=lambda r: r["lag"])
+
+
 def draw_calendar(ax, data: dict, lang: str):
     """The jagged edge: when each month of the quarter arrives, per indicator, against
     the quarter's end and the GDP release."""
-    rows = sorted(data["clock"]["rows"], key=lambda r: r["delay_days"])
+    rows = calendar_rows(data)
     q = data["nowcast"]["quarter"]
     pub = date.fromisoformat(data["nowcast"]["publication_date"]).toordinal()
     first = min(date.fromisoformat(c["date"]).toordinal() for r in rows for c in r["cells"])
@@ -77,7 +95,7 @@ def draw_calendar(ax, data: dict, lang: str):
             ax.text(x, yy + 0.32, c["month"][:1].upper(), ha="center", va="bottom", color="#555555",
                     zorder=4, bbox=dict(boxstyle="square,pad=0.15", fc="white", ec="none"),
                     **_serif(11))
-        ax.text(qs - 50, yy, f"{r['label']} ({r['delay_days']} d)", ha="left", va="center", color=INK,
+        ax.text(qs - 73, yy, f"{r['label']} ({r['lag']} d)", ha="left", va="center", color=INK,
                 **_serif(15))
     ax.axvline(qe, color=INK, lw=0.8, ls=(0, (2, 3)), zorder=1)
     ax.axvline(pub, color=FC["light"], lw=1.4, zorder=1)
@@ -86,7 +104,7 @@ def draw_calendar(ax, data: dict, lang: str):
     ax.text(qe - 3, top, T[0], ha="right", va="bottom", color=INK, **_serif(14, style="italic"))
     ax.text(pub - 3, top, T[1], ha="right", va="bottom", color=FC["light"], **_serif(14, "bold"))
     ax.set_ylim(0.4, len(rows) + 1.6)
-    ax.set_xlim(qs - 52, max(pub, first) + 8)
+    ax.set_xlim(qs - 75, max(pub, first) + 8)
     ax.set_yticks([])
     months = []
     for k in range(0, 6):
@@ -229,20 +247,20 @@ def p_nowcasting(out, data, lang):
     f = _dec(lang)
     T = {"es": dict(
         title="Nowcasting: no solo importa qué se mide, sino cuándo llega",
-        chart=f"Cuándo llega cada mes de {data['nowcast']['quarter']}, por indicador (rezago en días)",
+        chart=f"Cuándo llega cada mes de {data['nowcast']['quarter']}, por indicador (rezago aproximado en días)",
         points=[f"El PBI trimestral llega entre 51 y 54 días después de cerrar el trimestre; las encuestas, a los 7.",
                 "Cada dato que llega antes permite actualizar la estimación del trimestre en curso.",
-                f"En la evaluación retrospectiva con cifras revisadas, el RMSE pasa de {f(e[120])} p.p. "
-                f"a 120 días de la publicación a {f(e[1])} p.p. el día anterior."],
+                f"En pseudo tiempo real, el error (RMSE) baja de {f(e[120])} p.p. a 120 días del dato a "
+                f"{f(e[15])} a 15 días, y a {f(e[1])} el día anterior, ya con el PBI de los tres meses."],
         note="Notas: la franja gris es el trimestre; cada punto, el día en que llega un mes (O, N, D) según su "
              "rezago habitual."),
         "en": dict(
         title="Nowcasting: it is not only what is measured but when it arrives",
-        chart=f"When each month of {data['nowcast']['quarter']} arrives, by indicator (lag in days)",
+        chart=f"When each month of {data['nowcast']['quarter']} arrives, by indicator (approximate lag in days)",
         points=["Quarterly GDP arrives 51 to 54 days after the quarter ends; business surveys after 7.",
                 "Every earlier release lets the estimate of the current quarter be updated.",
-                f"In the back-test on revised data, the RMSE goes from {f(e[120])} pp 120 days before "
-                f"the release to {f(e[1])} pp the day before."],
+                f"In pseudo real time, the error (RMSE) falls from {f(e[120])} pp 120 days before the release "
+                f"to {f(e[15])} at 15 days, and {f(e[1])} the day before, with all three months of GDP out."],
         note="Notes: the grey span is the quarter; each dot is the day a month (O, N, D) arrives at its usual lag.")}[lang]
     # US industrial production comes from the Federal Reserve, via FRED
     src = {"es": "Fuentes: BCRP, INEI, Reserva Federal (FRED); estimaciones de NowForecasting.",
@@ -546,7 +564,7 @@ def d_nowcasting(out, data, lang="es"):
         dict(heading="No solo importa qué se mide, sino cuándo llega",
              blocks=[("chart", lambda ax: draw_calendar(ax, data, "es"), 600),
                      ("text", ["Las encuestas a empresas llegan a los 7 días; el PBI mensual, a "
-                               "los 51. Cada dato que llega antes actualiza la estimación."])],
+                               "los 45. Cada dato que llega antes actualiza la estimación."])],
              note=f"Notas: la franja gris es {q}; cada punto, el día en que llega un mes según su rezago habitual."),
         dict(heading="Cuánto se gana",
              blocks=[("chart", lambda ax: draw_ensemble_error(ax, data, "es"), 560),
@@ -779,8 +797,8 @@ def d_dfm(out, data, lang="es"):
                  "este tipo (Bok y otros, 2018)."])],
              note="Referencias completas en el texto de la publicación."),
         dict(heading="Las trece series",
-             blocks=[("text", ["Ocho datos duros: PBI mensual (51 días), electricidad y cemento del "
-                               "INEI (32), importaciones de bienes de capital, insumos y consumo (40), "
+             blocks=[("text", ["Ocho datos duros: PBI mensual (45 días), electricidad y cemento del "
+                               "INEI (31), importaciones de bienes de capital, insumos y consumo (40), "
                                "inversión pública (17) y producción industrial de EE.UU. (15).",
                                "Cinco encuestas del BCRP a empresas (7 días): expectativas del sector "
                                "y de la economía a tres meses, situación actual, órdenes de compra y "
