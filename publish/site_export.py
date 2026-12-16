@@ -1854,14 +1854,17 @@ def social_post(data: dict, lang: str = "en") -> str:
 
 def social_bundle(datas: dict, site: Path) -> Path:
     """Everything needed to post one bulletin, in one dated folder outside the site:
-    output/social/<as_of>/ with post.<lang>.txt, card.<lang>.png (copies of the cards
+    output/social/<as_of>/ with post.<lang>.txt (LinkedIn), thread.<lang>.txt (X),
+    card.<lang>.png (copies of the cards
     the site serves) and run.txt. Nothing here is posted automatically."""
     import shutil
+    from publish import x_thread
     first = next(iter(datas.values()))
     out = SOCIAL / first["as_of"]
     out.mkdir(parents=True, exist_ok=True)
     for lang, d in datas.items():
         (out / f"post.{lang}.txt").write_text(social_post(d, lang))
+        x_thread.write(out, d, lang)
         src = site / "static" / "images" / "nowcast" / "cards" / \
             f"{d['as_of']}{'' if lang == LANGS[0] else '.' + lang}.png"
         if src.exists():

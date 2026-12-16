@@ -27,7 +27,9 @@ The cover keeps its content right of x = 480, clear of the profile photo.
 
 `publish/site_export.py` writes one folder per bulletin, `output/social/<date>/`:
 `post.es.txt` and `post.en.txt` (built from the bulletin's own numbers), `card.es.png` and
-`card.en.png` (copies of the cards the site serves) and `run.txt`. Post the text with the
+`card.en.png` (copies of the cards the site serves) and `run.txt`. `thread.es.txt` and `thread.en.txt` are
+the X drafts (`publish/x_thread.py`): three or four posts under 280 characters, the card on the
+first; the bracketed line above each post is not part of it. Post the text with the
 card of the same language. The first line is the number and its band, the second the
 change; then what moved it. The year's growth appears only when it needs no forecast
 quarter; the forecast and the output gap stay on the site (owner decision, 2026-12-05).

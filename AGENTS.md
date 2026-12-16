@@ -283,7 +283,7 @@ late: both preflight stops so far (g_invq_m, us_cpi_yoy) were project defects.
   (`OPEN_EXCLUDED`: Cboe VIX, J.P. Morgan EMBIG). Brand assets (website
   `static/images/brand/`) and the bulletin's share card (`static/images/nowcast/cards/`,
   generated and committed by `publish_site.py`) come from `publish/brand.py`; each
-  bulletin's LinkedIn folder (post text, card copies, run id) goes to the git-ignored
+  bulletin's social folder (LinkedIn post, X thread from `publish/x_thread.py`, card copies, run id) goes to the git-ignored
   `output/social/<as_of>/` (`docs/comms/linkedin.md`). Card and post carry the nowcast
   and what moved it, never the forecast. Share images are drawn as
   working-paper figures (Times-like STIX serif, booktabs table), not dashboards.
